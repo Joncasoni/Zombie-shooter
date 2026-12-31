@@ -2,6 +2,13 @@
 
 ## Dead Signal • Relay Nine
 
+### LAN friends
+
+On the same private Wi-Fi or wired network, open **LAN friends** from the main or pause menu. Choose a callsign and the network adapter used to reach your roommates. Copy your code and share it privately. The other player pastes it into **Add friend**, then you accept their request. Keep both games open. Use **Copy IP** for an online friend who chose **Host squad**, then paste into **Join squad**.
+
+The profile, identity key and contacts live on this computer in user://lan_profile.cfg. Signing out stops presence. There is no central account, public matchmaking or automatic squad invite. Friend codes include a private IPv4 address, display name and device identifier. This is for trusted home LANs only. Use UDP 24681 for the friends list and UDP 24680 for the game on the private network. Guest networks with client isolation can prevent discovery. If the address changes, select the new address and share the updated code again. Keep the profile file private.
+
+
 Open project.godot in Godot 4.8 and press F5. Choose Deploy solo or Host squad.
 Each friend runs the same build on a separate computer, chooses Join squad, enters the host's reachable IP and selects Connect. Once everyone has loaded, the host presses F or D-pad up to begin. One playable host plus up to three guests. Leave the host running for the entire match.
 
@@ -120,6 +127,7 @@ godot --headless --script tests/loadout.gd
 godot --headless --script tests/ammo.gd
 godot --headless --script tests/drops.gd
 godot --headless --script tests/foundry.gd
+godot --headless --script tests/friends.gd
 godot --headless --script tests/hands.gd
 godot --headless --script tests/music.gd
 godot --headless --script tests/controls.gd

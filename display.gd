@@ -15,6 +15,8 @@ var options := VBoxContainer.new()
 var join_panel := VBoxContainer.new()
 var opt_button := Button.new()
 var go_join := Button.new()
+var friends_button := Button.new()
+var friends_panel := preload("res://friends_panel.gd").new()
 var exit_button := Button.new()
 var back := Button.new()
 var overlay := Control.new()
@@ -201,6 +203,9 @@ func setup(session):
 	button(solo,"Deploy solo",func(): game.begin("solo"))
 	button(host,"Host squad",func(): game.begin("host"))
 	button(go_join,"Join squad",func(): subpage(join_panel))
+	button(friends_button,"LAN friends",func(): subpage(friends_panel))
+	column.add_child(friends_panel)
+	friends_panel.setup(self)
 	column.add_child(join_panel)
 	text(Label.new(),join_panel,"HOST ADDRESS     /     UDP 24680",15)
 	join_panel.add_child(address)
@@ -358,11 +363,14 @@ func capture(event: InputEvent):
 	save_bindings(note)
 
 func subpage(page: Control):
-	for item in [solo,host,go_join,resume,opt_button,cancel,exit_button,status]:
+	for item in [solo,host,go_join,resume,opt_button,cancel,exit_button,status,friends_button]:
 		item.hide()
 	back.show()
 	page.show()
-	if page==options:
+	if page==friends_panel:
+		heading.hide()
+		friends_panel.open()
+	elif page==options:
 		sensitivity.grab_focus()
 	else:
 		address.grab_focus()
@@ -374,6 +382,8 @@ func menu(note: String):
 	heading.show()
 	options.hide()
 	join_panel.hide()
+	friends_panel.hide()
+	friends_button.visible = game.active or not game.online
 	back.hide()
 	exit_button.show()
 	opt_button.visible = game.active or not game.online

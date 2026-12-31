@@ -61,6 +61,7 @@ var spawn_delay := 0.0
 var serial := 0
 var finished := false
 var view: Display
+var social := preload("res://social.gd").new()
 var sequence := 0
 var history := []
 var waiting := false
@@ -68,6 +69,7 @@ var send_timer := 0.0
 var input_age := {}
 
 func _ready():
+	add_child(social)
 	add_child(bolts)
 	add_child(feedback)
 	feedback.setup(station)

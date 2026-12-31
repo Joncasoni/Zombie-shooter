@@ -1,5 +1,9 @@
 # Unreleased
 
+## LAN friends
+
+- Added device-local profiles, friend requests by code, online status, removal and copying a friend’s LAN address from the main and pause menus. No hosted service is required.
+
 ## Relay Nine pass 3.5 and Aegis Foundry
 
 - Added Aegis Foundry beyond Garrison. Restore Power Hall to purchase a regenerating 50-point shield for 1,000 points.
