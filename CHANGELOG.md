@@ -1,5 +1,11 @@
 # Unreleased
 
+## Relay Nine graphics pass 2
+
+- Rebuilt Hunter skull plates, jaws, claws and luminous ribs.
+- Updated operator armor and helmet, articulated legs and travel-driven movement.
+- Added directional sunset shafts on the Watch Floor and weathered station finishes.
+
 ## Relay Nine graphics pass 1
 
 - Added support frames, cable runs, service channels, warm window light and cargo hardware on the Watch Floor.

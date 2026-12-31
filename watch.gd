@@ -20,6 +20,7 @@ func rod(a: Vector3,b: Vector3,r: float,tint: Color):
 	panel((a+b)/2,Vector3(delta.length()+0.012,r,r),tint,atan2(delta.y,delta.x))
 
 func build(room: Node3D):
+	sunset(room)
 	# Localized ambient occlusion around the wide bases of equipment racks.
 	var falloff := GradientTexture2D.new()
 	falloff.gradient = Gradient.new()
@@ -108,7 +109,7 @@ func build(room: Node3D):
 				panel(Vector3(side*5.5+0.21*k,1.36,face*2.55),Vector3(0.16,0.05,1.45),FRAME)
 		# Window light falls across the silhouettes in the central lane.
 		var glow := OmniLight3D.new()
-		glow.position = Vector3(1.3*face,4.18,face*4.28)
+		glow.position = Vector3(-2.85*face,4.18,face*4.28)
 		glow.light_color = Color("ff935a") if face<0 else Color("6cc1eb")
 		glow.omni_range = 8.2
 		glow.light_energy = 4.8 if face<0 else 3.4
@@ -123,7 +124,7 @@ func build(room: Node3D):
 	rim.spot_angle = 34
 	rim.spot_attenuation = 0.75
 	rim.light_color = Color("ffae6b")
-	rim.light_energy = 6.8
+	rim.light_energy = 8.0
 	rim.shadow_enabled = true
 	rim.shadow_bias = 0.035
 	for tint in batches:
@@ -149,3 +150,21 @@ func build(room: Node3D):
 			batch.set_instance_transform(i,batches[tint][i])
 		node.multimesh = batch
 		room.add_child(node)
+
+# Parallel shafts split by the window frame. Fade near the camera and at both ends.
+func sunset(room: Node3D):
+	var direction := Vector3(-4.7,-4.63,5.27).normalized()
+	for spec in [Vector3(2.68,3.1,0.14),Vector3(3.34,0.37,0.095),Vector3(1.77,0.73,0.075),Vector3(4.94,1.36,0.09)]:
+		var beam := MeshInstance3D.new()
+		var card := QuadMesh.new()
+		card.size = Vector2(spec.y,9.0)
+		var mist := ShaderMaterial.new()
+		mist.shader = preload("res://shaft.gdshader")
+		mist.set_shader_parameter("strength", spec.z)
+		card.material = mist
+		beam.mesh = card
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.position = Vector3(spec.x,5.9,-5.28)+direction*4.5
+		beam.quaternion = Quaternion(Vector3.UP,-direction)
+		beam.extra_cull_margin = 2.0
+		room.add_child(beam)

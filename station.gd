@@ -60,7 +60,18 @@ func block(pos: Vector3, size: Vector3, color: Color, solid := true, slope := 0.
 		elif color == CONCRETE or color == STEEL or color == DECK:
 			mat.albedo_texture = preload("res://art/hull.webp") if color==CONCRETE else preload("res://art/deck.webp")
 			mat.metallic = 0.18
-			mat.roughness = 0.27 if color==DECK else 0.55
+			# Break up repeating panels with a second, world-aligned wear pattern.
+			mat.roughness_texture = preload("res://art/cast.webp")
+			mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			mat.roughness = 0.55 if color==DECK else 0.97
+			mat.detail_enabled = true
+			mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			mat.detail_albedo = mat.roughness_texture
+			mat.detail_mask = mat.roughness_texture
+			mat.uv2_triplanar = true
+			mat.uv2_world_triplanar = true
+			mat.uv2_scale = Vector3(0.31,0.17,0.31)
 			var bump := mat.albedo_texture.get_image()
 			if bump.is_compressed():
 				bump.decompress()
@@ -119,7 +130,7 @@ func _ready():
 	env.background_color = Color("1e272e")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("abb9cb")
-	env.ambient_light_energy = 0.52
+	env.ambient_light_energy = 0.39
 	env.fog_enabled = true
 	env.fog_density = 0.009
 	env.fog_light_color = Color("446684")
