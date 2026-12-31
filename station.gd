@@ -263,8 +263,11 @@ func _ready():
 	block(BREAKER+Vector3.UP*1.22,Vector3(1.55,1.64,0.21),STEEL,false)
 	for x in [-0.57,0.57]:
 		block(BREAKER+Vector3(x,1.22,-0.13),Vector3(0.065,1.32,0.04),AMBER,false,0,true)
-	for y in [0.9,1.15,1.4]:
-		block(BREAKER+Vector3(0,y,-0.15),Vector3(0.7,0.13,0.18),BLACK,false)
+	# The plinth keeps the player clear of the moving handle.
+	block(BREAKER+Vector3(0,0.31,-0.29),Vector3(1.57,0.62,0.69),STEEL)
+	block(BREAKER+Vector3(0,0.55,-0.645),Vector3(1.48,0.038,0.028),AMBER,false)
+	breaker.position = BREAKER
+	add_child(breaker)
 	grid_sign = sign_at("",BREAKER+Vector3(0,2.26,-0.21),AMBER,PI)
 	grid_sign.pixel_size = 0.003
 	set_power(false)
@@ -608,6 +611,7 @@ func show_vents(seals: Array, pressure: Array,dt: float):
 
 
 const BREAKER := Vector3(0,0,21.35)
+var breaker := preload("res://breaker.gd").new()
 var powered := false
 var grid_lamps: Array[OmniLight3D] = []
 var grid_sign: Label3D
@@ -616,6 +620,10 @@ var vendor: Sprite3D
 
 func at_breaker(pos: Vector3) -> bool:
 	return not powered and accessible(BREAKER) and pos.distance_to(BREAKER)<2.25
+
+func facing_breaker(p: Node3D) -> bool:
+	var offset := BREAKER-p.position
+	return at_breaker(p.position) and offset.z>0.65 and absf(offset.x)<1.1 and -p.basis.z.dot(offset.normalized())>0.76
 
 func set_power(on: bool):
 	if power_glow:

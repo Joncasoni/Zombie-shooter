@@ -1,5 +1,9 @@
 # Unreleased
 
+## Power Hall breaker
+
+- Face the handle and hold Interact to pull it down. Releasing early cancels the pull. The host synchronizes lever movement and grid power for the squad.
+
 ## Relay Nine graphics pass 4
 
 - Added damaged Watch Floor glazing and hanging cables, vent colonies, Garrison bunk gear, Long Range radio equipment, a moving orbital display and Power Hall alternator lights linked to the breaker. These are visual details only.

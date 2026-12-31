@@ -534,11 +534,20 @@ func update_display(p: Actor,dt: float):
 		knife.pose(1.0-p.blade_time/Actor.SWING,p.sword_time>0)
 	var ads := aiming and p.reload_time<=0 and not knife.visible
 	camera.fov = lerpf(camera.fov,54 if ads else 78,minf(dt*14,1))
-	camera.rotation.x = p.pitch
-	camera.position.y = p.eye if p.hp else 0.55
-	weapon.visible = p.hp>0 and p.blade_time<0.5 and p.sword_time<=0
+	camera.transform = Transform3D(Basis(Vector3.RIGHT,p.pitch),Vector3.UP*(p.eye if p.hp else 0.55))
+	var lever = game.station.breaker
+	lever.pose(game.station.powered,lever.owner_id==multiplayer.get_unique_id(),dt)
+	var focus := smoothstep(0,1,lever.reach)
+	if focus>0:
+		var target := Transform3D(Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-0.23),game.Station.BREAKER+Vector3(0,1.53,-1.22))
+		camera.global_transform = camera.global_transform.interpolate_with(target,focus)
+		camera.fov = lerpf(camera.fov,78,focus)
+		knife.visible = false
+	reticle.visible = focus<0.1
+	weapon.visible = focus<0.6 and p.hp>0 and p.blade_time<0.5 and p.sword_time<=0
 	weapon.show_charge(1.0 if p.infinite_time>0 else float(p.magazines[p.slot])/Actor.GUNS[current][2],kick)
 	var dest := Vector3(0,-Hands.SIGHT[current],-0.31) if ads else Vector3(0.21,-0.215,-0.385)
+	dest.y -= focus*0.7
 	dest.y -= 0.48*smoothstep(0.0,0.12,p.blade_time)
 	dest.y += 0.005*sin(p.step)
 	var progress := 1.0-p.reload_time/float(Actor.GUNS[current][4]) if p.reload_time>0 else 0.0
@@ -604,7 +613,12 @@ func update_display(p: Actor,dt: float):
 	elif game.ally_near(p):
 		prompt.text = key+"Revive teammate"
 	elif game.station.at_breaker(p.position):
-		prompt.text = key+"Power up Night Shift and Aegis Foundry"
+		if lever.owner_id:
+			prompt.text = "PULLING BREAKER    /    %d%%"%roundi(100*lever.elapsed/lever.DURATION)
+		elif game.station.facing_breaker(p):
+			prompt.text = "Hold "+key+"Pull breaker down"
+		else:
+			prompt.text = "Face the breaker from in front"
 	elif game.station.at_shields(p.position):
 		if p.shield>=0:
 			prompt.text = "PLASMA SHIELD   /   EQUIPPED"
@@ -644,7 +658,7 @@ func update_display(p: Actor,dt: float):
 		elif shop==2:
 			prompt.modulate = Actor.TINTS[p.quality]
 
-	prompt.visible = not prompt.text.is_empty()
+	prompt.visible = not prompt.text.is_empty() and focus==0
 
 func refill_prompt(p: Actor,slot: int,key: String):
 	var spec: Array = Actor.GUNS[p.guns[slot]]

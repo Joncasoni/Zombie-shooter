@@ -49,7 +49,10 @@ func run():
 	game.handle_gun(p,0.016)
 	check(p.shield<0 and p.points==3000,"unpowered dispenser")
 	ally.position = station.BREAKER+Vector3.FORWARD
+	ally.rotation.y = PI
+	ally.buttons = game.REPAIR
 	game.handle_gun(ally,0.016)
+	game.advance_breaker(0.8)
 	check(station.powered,"teammate restores grid")
 	p.points = 999
 	game.handle_gun(p,0.016)

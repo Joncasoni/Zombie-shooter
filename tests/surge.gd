@@ -41,7 +41,22 @@ func run():
 	g.handle_gun(p,0.016)
 	check(p.slot==0 and p.points==950,"offline")
 	p.position = g.Station.BREAKER+Vector3.FORWARD
+	p.buttons = g.REPAIR
+	p.rotation.y = 0
 	g.handle_gun(p,0.016)
+	check(g.station.breaker.owner_id==0,"must face breaker")
+	p.rotation.y = PI
+	g.handle_gun(p,0.016)
+	g.advance_breaker(0.45)
+	check(not g.station.powered and g.station.breaker.owner_id==1,"mid pull")
+	p.buttons = 0
+	g.advance_breaker(0.4)
+	check(not g.station.powered and g.station.breaker.owner_id==0,"release cancels")
+	p.buttons = g.REPAIR
+	g.handle_gun(p,0.016)
+	g.advance_breaker(0.8)
+	p.buttons = g.USE
+	p.rotation.y = 0
 	p.position = g.Station.STATIONS[2]+Vector3.BACK
 	g.handle_gun(p,0.016)
 	check(g.station.powered and p.slot==1 and p.points==0,"grid purchase")

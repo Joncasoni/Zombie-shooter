@@ -38,6 +38,7 @@ func reset_station():
 		item.queue_free()
 	drops.clear()
 	station.set_doors(0)
+	station.breaker.reset()
 	station.set_power(false)
 	seals.resize(Station.VENTS.size())
 	pressure.resize(seals.size())
@@ -239,7 +240,7 @@ func broadcast_state():
 		var item: Pickup = drops[id]
 		loot[id] = [item.kind,item.position,item.life]
 	# Compact the repeated actor fields before ENet packs the unreliable update.
-	var state := var_to_bytes([squad,horde,wave,remaining,countdown,finished,waiting,station.opened,seals,pressure,station.powered,loot])
+	var state := var_to_bytes([squad,horde,wave,remaining,countdown,finished,waiting,station.opened,seals,pressure,station.powered,loot,station.breaker.owner_id,station.breaker.elapsed])
 	snapshot.rpc(state.compress(FileAccess.COMPRESSION_ZSTD),state.size())
 
 @rpc("authority","call_remote","unreliable_ordered",2)
@@ -247,10 +248,10 @@ func snapshot(packet: PackedByteArray, size: int):
 	if size<=0 or size>65536:
 		return
 	var state = bytes_to_var(packet.decompress(size,FileAccess.COMPRESSION_ZSTD))
-	if state is Array and state.size()==12:
+	if state is Array and state.size()==14:
 		apply_state.callv(state)
 
-func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wait: float, over: bool, lobby: bool, doors: int, plates: Array, hits: Array, power_on: bool, loot := {}):
+func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wait: float, over: bool, lobby: bool, doors: int, plates: Array, hits: Array, power_on: bool, loot := {}, operator := 0, pull := 0.0):
 	var local := multiplayer.get_unique_id()
 	if not squad.has(local):
 		return
@@ -265,6 +266,8 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 	waiting = lobby
 	station.set_doors(doors)
 	station.set_power(power_on)
+	station.breaker.owner_id = operator
+	station.breaker.elapsed = pull
 	seals = plates
 	pressure = hits
 	for id in drops.keys():
@@ -376,6 +379,21 @@ func clear_path(a: Actor,b: Actor) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a.position+Vector3.UP,b.position+Vector3.UP,1)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
+func advance_breaker(dt: float):
+	var lever := station.breaker
+	if lever.owner_id==0:
+		return
+	var p: Actor = players.get(lever.owner_id)
+	if not p or p.hp<=0 or not (p.buttons & REPAIR) or not station.facing_breaker(p) or p.slide_left>0:
+		lever.owner_id = 0
+		lever.elapsed = 0
+		return
+	lever.elapsed += dt
+	if lever.elapsed>=lever.DURATION:
+		station.set_power(true)
+		lever.owner_id = 0
+		lever.elapsed = 0
+
 func simulate(dt: float):
 	var live := []
 	for id in players:
@@ -394,6 +412,7 @@ func simulate(dt: float):
 			p.sword_time = 0.0
 			p.infinite_time = maxf(0.0,p.infinite_time-dt)
 		p.buttons &= ~EDGES
+	advance_breaker(dt)
 	if live.is_empty():
 		finished = true
 		return
@@ -421,6 +440,14 @@ func handle_gun(p: Actor,dt: float):
 	if p.hurt < 0:
 		p.hp = mini(100,p.hp+1)
 		p.hurt = 0.045
+	var lever := station.breaker
+	if lever.owner_id and players.get(lever.owner_id)==p:
+		return
+	if p.buttons & REPAIR and not lever.owner_id and p.blade_time<=0 and p.slide_left<=0 and station.facing_breaker(p) and not ally_near(p):
+		lever.owner_id = players.find_key(p)
+		p.reload_time = 0
+		p.patch_time = 0
+		return
 	if (p.buttons&Actor.KNIFE or (p.sword_time>0 and p.buttons&FIRE)) and p.blade_time<=0:
 		p.blade_time = Actor.SWING
 		p.reload_time = 0.0
@@ -437,8 +464,6 @@ func handle_gun(p: Actor,dt: float):
 		if ally:
 			ally.hp = 75
 			ally.hurt = 0.8
-		elif station.at_breaker(p.position):
-			station.set_power(true)
 		elif station.at_shields(p.position):
 			if station.powered and p.shield<0 and p.points>=Station.SHIELD_PRICE:
 				p.points -= Station.SHIELD_PRICE
