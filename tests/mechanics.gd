@@ -65,10 +65,12 @@ func run():
 	check(p.weapon==1 and p.points==1950,"carbine")
 	p.buy(1)
 	check(p.weapon==2 and p.points==1150,"shotgun")
+	p.offer = 3 # Exercise the gun path independently of equipment offers.
 	var item = p.offer
 	p.buy(2)
 	check(p.weapon==item and p.points==200 and p.offer!=item,"vending machine")
 	p.points = 950
+	p.offer = 4
 	var next_item = p.offer
 	p.buy(2)
 	check(p.points==0 and p.weapon==next_item,"same-round repurchase")

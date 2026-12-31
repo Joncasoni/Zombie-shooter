@@ -73,13 +73,13 @@ func present(round_id: int, rows: Array, squad: bool, local_id: int, arena := fa
 		sheet.remove_child(child)
 		child.queue_free()
 	if arena:
-		rows.sort_custom(func(a,b): return a[2]>b[2])
+		rows.sort_custom(func(a,b): return a[6]>b[6] if a[6]!=b[6] else a[2]>b[2])
 		caption(sheet,"RELAY 09   /   GUN GAME",14,ICE)
 		caption(sheet,"VICTORY" if rows[0][0]==local_id else rows[0][1]+" WINS",32,LIGHT)
-		line(["PLAYER","KILLS","DEATHS"],true,false)
+		line(["PLAYER","CLEARED","KILLS","DEATHS"],true,false)
 		for record in rows:
 			var mine: bool = record[0]==local_id
-			line([("YOU   /   " if mine else "")+record[1],record[2],record[5]],false,mine)
+			line([("YOU   /   " if mine else "")+record[1],record[6],record[2],record[5]],false,mine)
 	else:
 		caption(sheet,"RELAY  09     /     AFTER ACTION     •     "+("SQUAD" if squad else "SOLO"),14,ICE)
 		caption(sheet,"SQUAD LOST" if squad else "SIGNAL LOST",42,LIGHT)

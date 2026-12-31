@@ -60,3 +60,11 @@ Rebuild the breaker lamp and scatter profile with `blender -b --factory-startup 
 ## Pickup models
 
 Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- drops` to rebuild the rewards. In drops.blend, isolate Frame for Infinite Ammo, Slide for Plasma Sword, Magazine for Max Ammo or Pump for the shared floor projection. All four use the same local origin. Import in Godot, then open `tests/preview_drops.tscn` with F6 for a 25-second collection test.
+
+## Cyber Grenades
+
+Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- capacitor` and import in Godot. The Frame collection contains the capsule shared by the vending hologram and projectile. Slide contains the discharge shell.
+
+## Ranger armor
+
+Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- ranger` to rebuild the armor. In ranger.blend, isolate Frame for the chest and neck seal, Slide for the helmet, Magazine for a shoulder cup and Pump for the pressure pack. The torso and pack use a one-meter mount height. Helmet and shoulder geometry use local joint origins. Use F6 on `tests/preview_armor.tscn` to inspect both loadouts in solo.

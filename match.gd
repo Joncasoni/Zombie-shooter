@@ -14,10 +14,11 @@ const SWITCH := 16
 const AIM := 32
 const REPAIR := 64
 const INPUT_MASK := FIRE|SPRINT|AIM|REPAIR|Actor.CROUCH
-const EDGES := USE|SWITCH|RELOAD|Actor.JUMP|Actor.KNIFE
+const EDGES := Actor.THROW|USE|SWITCH|RELOAD|Actor.JUMP|Actor.KNIFE
 const Plasma = preload("res://plasma.gd")
 @onready var station: Station = $Station
 var bolts := Node3D.new()
+var cyber := preload("res://cyber.gd").new()
 var feedback := preload("res://feedback.gd").new()
 var seals := []
 var pressure := []
@@ -37,11 +38,15 @@ var loot_rng := RandomNumberGenerator.new()
 const ArenaBot = preload("res://arena_bot.gd")
 var bots := {}
 var gun_game := false
-const ARENA_STARTS = [Vector3(-16,0.1,0),Vector3(16,0.1,0),Vector3(0,0.1,11),Vector3(0,0.1,-11)]
+const ARENA_STARTS = [
+	Vector3(-26,0.1,-17), Vector3(22,0.1,16), Vector3(-4,0.1,28),
+	Vector3(4,4.1,-18), Vector3(-28,0.1,0), Vector3(28,0.1,0),
+	Vector3(0,0.1,18), Vector3(-4,4.1,-18)
+]
 const RESPAWN_DELAY := 3.0
 
-func equip_stage(p: Actor):
-	p.guns[0] = p.kills
+func equip_stage(p: Actor, stage: int):
+	p.guns[0] = stage
 	p.magazines[0] = Actor.GUNS[p.weapon][2]
 	p.reserves[0] = Actor.GUNS[p.weapon][6]
 	p.reload_time = 0
@@ -64,7 +69,7 @@ func arena_spawn(p: Actor):
 	p.exhausted = false
 	p.slide_left = 0
 	p.buttons = 0
-	equip_stage(p)
+	equip_stage(p,p.weapon)
 
 func launch_match():
 	if gun_game and players.size()<2:
@@ -78,7 +83,12 @@ func launch_match():
 func arena_hit(p: Actor, victim: Actor, bolt: Plasma, head: bool):
 	if finished or waiting or countdown>0 or p.dead or p==victim or bolt.weapon_id!=p.weapon or not players.values().has(p):
 		return
-	victim.take_hit(roundi(bolt.damage*(2.2 if head else 1.0)))
+	arena_damage(p,victim,roundi(bolt.damage*(2.2 if head else 1.0)),false)
+
+func arena_damage(p: Actor, victim: Actor, damage: int, melee: bool):
+	if finished or waiting or countdown>0 or p.dead or victim.dead or victim==p:
+		return
+	victim.take_hit(damage)
 	p.hit += 1
 	if victim.hp>0:
 		return
@@ -88,16 +98,20 @@ func arena_hit(p: Actor, victim: Actor, bolt: Plasma, head: bool):
 	victim.bleed_left = RESPAWN_DELAY
 	victim.reload_time = 0
 	p.kills += 1
-	if p.kills==Actor.GUNS.size():
-		end_run()
+	victim.blade_time = 0
+	if melee:
+		equip_stage(victim,maxi(0,victim.weapon-1))
+	elif p.weapon==Actor.GUNS.size()-1:
+		end_run(p)
 	else:
-		equip_stage(p)
+		equip_stage(p,p.weapon+1)
 
 func reset_station():
 	gun_game = false
 	bots.clear()
 	station.arena_layout(false)
 	feedback.reset()
+	cyber.reset()
 	for item in drops.values():
 		item.queue_free()
 	drops.clear()
@@ -139,6 +153,7 @@ var input_age := {}
 func _ready():
 	add_child(social)
 	add_child(bolts)
+	add_child(cyber)
 	add_child(feedback)
 	feedback.setup(station)
 	reset_station()
@@ -449,6 +464,7 @@ func _physics_process(dt: float):
 	station.show_vents(seals,pressure,dt)
 	if not finished:
 		advance_bolts(dt)
+		cyber.advance(self,dt)
 		if waiting and multiplayer.is_server() and not view.overlay.visible:
 			if view.controls.down("launch"):
 				launch_match()
@@ -552,16 +568,19 @@ func advance_breaker(dt: float):
 		lever.owner_id = 0
 		lever.elapsed = 0
 
-func score_row(id: int) -> Array:
+func score_row(id: int, winner: Actor = null) -> Array:
 	var p: Actor = players[id]
-	return [id,p.callsign,p.kills,p.revives,p.downs,p.deaths]
+	var row := [id,p.callsign,p.kills,p.revives,p.downs,p.deaths]
+	if gun_game:
+		row.append(p.weapon+int(p==winner))
+	return row
 
-func end_run():
+func end_run(winner: Actor = null):
 	if finished:
 		return
 	var rows := []
 	for id in players:
-		rows.append(score_row(id))
+		rows.append(score_row(id,winner))
 	rows.append_array(departed)
 	if online and multiplayer.get_peers().size()>0:
 		show_results.rpc(wave,rows,gun_game)
@@ -632,6 +651,7 @@ func simulate(dt: float):
 
 func handle_gun(p: Actor,dt: float):
 	p.recharge(dt)
+	p.throw_delay = maxf(0,p.throw_delay-dt)
 	p.infinite_time = maxf(0.0,p.infinite_time-dt)
 	if p.sword_time>0:
 		p.sword_time = maxf(0.0,p.sword_time-dt)
@@ -640,7 +660,7 @@ func handle_gun(p: Actor,dt: float):
 	p.cooldown -= dt
 	p.recover_health(dt)
 	if gun_game:
-		p.buttons &= ~(USE|REPAIR|SWITCH|Actor.KNIFE)
+		p.buttons &= ~(USE|REPAIR|SWITCH|Actor.THROW)
 		p.reserves[0] = Actor.GUNS[p.weapon][6]
 	if p.buttons & REPAIR and p.blade_time<=0 and ally_near(p):
 		p.reload_time = 0
@@ -689,6 +709,11 @@ func handle_gun(p: Actor,dt: float):
 				if shop!=2 or station.powered:
 					p.buy(shop)
 	if p.sword_time>0:
+		return
+	if p.buttons & Actor.THROW and p.grenades>0 and p.throw_delay<=0 and not waiting and p.hp>0:
+		p.grenades -= 1
+		p.throw_delay = 0.55
+		cyber.launch(p)
 		return
 	if p.buttons & SWITCH:
 		p.swap_guns()
@@ -838,7 +863,10 @@ func knife_contact(p: Actor):
 	var forward := -p.basis.z
 	var best: Actor
 	var distance := 3.15 if p.sword_time>0 else 1.65
-	for z: Actor in infected.values():
+	var targets := players if gun_game else infected
+	for z: Actor in targets.values():
+		if z==p or z.dead:
+			continue
 		var delta := z.position-p.position
 		var flat := delta.slide(Vector3.UP)
 		if delta.length()>distance or absf(delta.y)>1.05:
@@ -855,6 +883,9 @@ func knife_contact(p: Actor):
 			best = z
 			distance = delta.length()
 	if best:
+		if gun_game:
+			arena_damage(p,best,120,true)
+			return
 		best.hp -= 120
 		p.hit += 1
 		p.award(10)

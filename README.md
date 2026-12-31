@@ -6,7 +6,7 @@
 
 Choose **Gun Game** and select Easy, Medium, or Hard for a solo match against three bots. For a human free-for-all, choose **Host LAN**. Friends on the same build use **Join squad or Gun Game** and the host IP. With 2–4 players connected, the host presses F or D-pad up.
 
-Everyone starts with a Pip-9. Each kill gives you the next weapon. Get a kill with Null Choir to win. Death costs three seconds and keeps your gun. Reload as usual with unlimited reserve ammo. All doors start open and everyone has pressure access. There are no aliens, pickups, purchases, or melee attacks.
+Everyone starts with a Pip-9. Each gun kill gives you the next weapon. Get a kill with Null Choir to win. A knife kill counts on the scoreboard and knocks the victim back one weapon, down to the Pip-9. The attacker keeps their current gun. Respawns take three seconds and favor the point farthest from the nearest living opponent. Reload as usual with unlimited reserve ammo. All doors start open and everyone has pressure access. There are no aliens, pickups, or purchases.
 
 ### LAN friends
 
@@ -29,6 +29,7 @@ This is direct ENet on UDP 24680. Start on the same LAN. Internet play needs an 
 | Crouch or slide from sprint | Hold C or Ctrl | Hold LB (LT with bumper firing) |
 | Fire / aim | Left / right mouse | RT / LT |
 | Jump | Space | A |
+| Throw Cyber Grenade | G | D-pad right |
 | Cyber knife | V or middle click | Right stick click |
 | Reload | R | B |
 | Buy, unlock or revive | E | X |
@@ -108,7 +109,11 @@ Bleeding out removes purchased weapons. If a teammate clears the current round, 
 
 Each alien pursues the nearest standing player. Moving closer can draw an alien away from a squadmate without resetting its attack cooldown. Hunters wind up for 0.55, 0.46 and 0.38 seconds on rounds one through three. The knife makes contact after 0.192 seconds. From round four the first hit is immediate. Alien footsteps are louder behind the listener. Hunters rake, Siphons lunge and Wardens strike with both arms. Their brief collapse animations cannot block shots or delay the next round.
 
-Night Shift upstairs offers unlimited purchases at 950 points each while powered. Each purchase reveals a different gun. Each model always has the same rarity and stats, including when bought from a wall. The first purchase fills slot two. After that, the equipped gun is replaced, including the pistol if selected. The other slot keeps its magazine, reserve and rarity. Switch before buying to protect a favorite.
+Night Shift upstairs offers unlimited purchases at 950 points each while powered. Purchases refresh the offer. Each model always has the same rarity and stats, including when bought from a wall. The first gun purchase fills slot two. After that, the equipped gun is replaced, including the pistol if selected. The other slot keeps its magazine, reserve and rarity. Switch before buying to protect a favorite.
+
+Cyber Grenades appear on 12% of Night Shift rolls until purchased. Spend 950 points for a dedicated two-charge slot. The slot and remaining charges persist through downs, deaths and round changes for the rest of the run. Max Ammo restores both charges for each owner. Infinite Ammo applies to guns only.
+
+Press G or D-pad right to throw in an arc. Impact or a 1.35-second fuse releases a pulse that hits aliens within 4.5 metres, with damage falling from 440 to 100. Solid cover blocks it. Teammates and the thrower are safe. For a guaranteed test offer open tests/preview_cyber.tscn with F6.
 
 Each reload transfers only the available rounds needed to fill the magazine. Switching or using the knife cancels a reload without spending extra rounds. Clearing a round does not replenish reserves.
 

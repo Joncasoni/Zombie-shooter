@@ -16,12 +16,15 @@ func run():
 		assert(game.bots.size()==3 and game.bots[2].skill==level)
 		assert(game.station.opened==127 and not game.station.wall_displays[0].visible)
 		assert(game.players[1].weapon==0)
+		for a in game.players.values():
+			for b in game.players.values():
+				assert(a==b or a.position.distance_to(b.position)>28)
 		for i in 7200:
 			await physics_frame
 			if game.finished:
 				break
 		print("level ",level," finished ",game.finished)
-		assert(game.finished and game.final_scores[0][2]==8)
+		assert(game.finished and game.final_scores[0][6]==8)
 		assert(game.infected.is_empty() and game.wave==0)
 		assert(game.players.values().any(func(p):return p.kills>0))
 		game.leave()

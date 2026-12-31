@@ -2,8 +2,18 @@
 
 ## Gun Game
 
+- Spread starts and respawns across Relay Nine. Knife kills drop the victim one weapon without advancing the attacker. The scoreboard now separates kills from weapon progress.
+
 - Added a free-for-all on Relay Nine with eight weapon stages, three-second respawns, and a final scoreboard.
 - Play against three bots on Easy, Medium, or Hard, or host a 2–4 player LAN match. All players need the same build.
+
+## Relay Nine graphics pass 15
+
+- New multiplayer helmet, armor and pressure tanks. The helmet follows aim and lifts while crawling. The gun and hands pitch together. Open tests/preview_armor.tscn with F6 to preview solo.
+
+## Cyber Grenades
+
+- Night Shift now offers a two-charge grenade slot for 950 points. Max Ammo replenishes it for the squad. Added configurable throw controls, a vending hologram and a charge counter.
 
 ## Squad survival and movement
 

@@ -9,6 +9,7 @@ const BRASS := Color("ac6335")
 const UV_LIGHT := Color("ae64ff")
 var batches := {}
 var models := {}
+const Cyber := preload("res://cyber.gd")
 var display := MeshInstance3D.new()
 var readout := Label3D.new()
 var live := Node3D.new()
@@ -45,7 +46,7 @@ func model(gun: int) -> ArrayMesh:
 	return models[gun]
 
 func fit(item: MeshInstance3D, gun: int, center: Vector3, width: float, height: float):
-	item.mesh = model(gun)
+	item.mesh = Cyber.kit.geometry(Cyber.MODEL,"Frame") if gun==Actor.CYBER else model(gun)
 	var bounds := item.mesh.get_aabb()
 	var scale := minf(width/bounds.size.x,height/bounds.size.y)
 	item.scale = Vector3.ONE*scale
@@ -160,12 +161,12 @@ func cabinet(station: Node3D, pos: Vector3):
 	display.material_override = tint
 
 func preview(gun: int):
-	if not live.visible or gun==offered or gun<1 or gun>=Actor.GUNS.size():
+	if not live.visible or gun==offered or gun<1 or gun>Actor.CYBER:
 		return
 	offered = gun
-	var tier: int = Actor.RARITY[gun]
+	var tier: int = Actor.Rarity.RARE if gun==Actor.CYBER else Actor.RARITY[gun]
 	var hue: Color = Actor.TINTS[tier]
-	readout.text = (Actor.TIERS[tier]+"   /   "+Actor.GUNS[gun][0]).to_upper()
+	readout.text = "CYBER GRENADES   /   ×2" if gun==Actor.CYBER else (Actor.TIERS[tier]+"   /   "+Actor.GUNS[gun][0]).to_upper()
 	readout.modulate = hue
 	tint.set_shader_parameter("hue",hue)
 	fit(display,gun,Vector3(0,1.117,0.297),1.285,0.414)
