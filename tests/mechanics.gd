@@ -78,9 +78,10 @@ func run():
 	game.add_player(2)
 	var ally = game.players[2]
 	ally.position = p.position+Vector3.RIGHT*0.6
-	ally.hp = 0
-	p.buttons = 8
-	game.handle_gun(p,0.01)
+	ally.down(game.BLEED_SECONDS)
+	p.buttons = game.REPAIR
+	game.advance_revives(game.REVIVE_SECONDS,[p])
+	p.buttons = 0
 	check(ally.hp==75,"revive")
 	game.countdown = 0
 	game.remaining = 0

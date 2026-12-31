@@ -55,7 +55,15 @@ const SHIELD_RATE := 10.0
 var shield := -1 # A depleted emitter stays equipped at zero.
 var shield_delay := 0.0
 var shield_fraction := 0.0
+const HEAL_DELAY := 2.8
+const HEAL_RATE := 28.0
+var heal_fraction := 0.0
 var hp := 100
+var dead := false
+var bleed_left := 0.0
+var revive_progress := 0.0
+var rescuer_id := 0
+var rescue_sign: Label3D
 var points := 0
 var earned := 0
 var scored := []
@@ -89,6 +97,7 @@ var last_action := 0
 var target := Vector3.ZERO
 var path := PackedVector3Array()
 var path_time := 0.0
+var prey_id := 0
 var step := 0.0
 var model := Node3D.new()
 var legs: Array[Node3D] = []
@@ -103,7 +112,59 @@ func take_hit(damage: int):
 		shield_delay = SHIELD_DELAY
 		shield_fraction = 0.0
 	hp = maxi(0,hp-(damage-absorbed))
-	hurt = 3.4
+	hurt = HEAL_DELAY
+	heal_fraction = 0
+
+func recover_health(dt: float):
+	if hp<=0:
+		return
+	var active_time := maxf(0,dt-hurt)
+	hurt = maxf(0,hurt-dt)
+	if hp>=100:
+		heal_fraction = 0
+		return
+	heal_fraction += active_time*HEAL_RATE
+	var restored := floori(heal_fraction+0.000001)
+	heal_fraction -= restored
+	hp = mini(100,hp+restored)
+
+func down(seconds: float):
+	hp = 0
+	bleed_left = seconds
+	shield = -1
+	shield_delay = 0
+	shield_fraction = 0
+	blade_time = 0
+	sword_time = 0
+	reload_time = 0
+	patch_time = 0
+	slide_left = 0
+	buttons = 0
+	revive_progress = 0
+	rescuer_id = 0
+
+func bleed_out():
+	dead = true
+	bleed_left = 0
+	revive_progress = 0
+	rescuer_id = 0
+	slot = 0
+	guns = [0,EMPTY]
+	magazines = [GUNS[0][2],0]
+	reserves = [GUNS[0][6],0]
+	infinite_time = 0
+	cooldown = 0
+	collision_layer = 0
+
+func stand_up(health: int):
+	dead = false
+	bleed_left = 0
+	revive_progress = 0
+	rescuer_id = 0
+	collision_layer = 2
+	hp = health
+	hurt = 0.8 if health<100 else 0.0
+	heal_fraction = 0
 
 func recharge(dt: float):
 	if shield<0 or shield>=SHIELD_CAPACITY or hp<=0:
@@ -444,26 +505,19 @@ func animate(dt: float, _speed: float):
 	if distance>0.0001:
 		stride_direction = stride_direction.lerp(flat.normalized(),minf(dt*16,1))
 	stride_blend = move_toward(stride_blend,clampf(distance/maxf(dt,0.001)/3.7,0,1),dt*8)
-	step = fmod(step+distance*3.65,TAU)
+	var cadence := 3.65
+	if enemy:
+		cadence = 4.38 if species==Species.SIPHON else (3.02 if species==Species.WARDEN else 3.65)
+	step = fmod(step+distance*cadence,TAU)
 	var sway := sin(step)*stride_blend
 	var bounce := absf(cos(step))*stride_blend
 	var pulse := sin(Time.get_ticks_msec()*0.004 + get_instance_id()%13)
 	if enemy:
-		skull.rotation.z = pulse*0.067
-		skull.rotation.y = 0.055*sway+0.02*pulse
-		model.rotation.z = sway*0.055
-		for i in 2:
-			var side := 1 if i else -1
-			mandibles[i].rotation.z = side*(0.12+0.09*pulse)
-			legs[i].rotation.x = sway*0.55*side
-			arms[i].rotation.x = -0.22-0.39*sway*side
-			arms[i].rotation.y = 0.14*sway*side
-		model.rotation.x = -0.115
-		model.position.y = 0.034*bounce
+		animate_alien(dt,pulse)
 		return
 	sword_hilt.visible = sword_time>0 and hp>0
 	blade_mesh.visible = blade_time>0 and hp>0 and not sword_hilt.visible
-	held_gun.visible = not sword_hilt.visible and not blade_mesh.visible
+	held_gun.visible = hp>0 and not sword_hilt.visible and not blade_mesh.visible
 	arms[0].rotation = Vector3.ZERO
 	arms[1].rotation = Vector3.ZERO
 	if sword_hilt.visible:
@@ -501,6 +555,88 @@ func animate(dt: float, _speed: float):
 		legs[i].rotation.z = sign_side*0.038+swing*stride_direction.x*0.49
 		shins[i].rotation.x = -2*bend
 		boots[i].rotation.x = -legs[i].rotation.x+2*bend-lift*0.33
+
+# Combat clocks are visual only. The host still resolves damage on contact.
+var flinch := 0.0
+var falling := false
+var fall_time := 0.0
+var fall_side := 1.0
+var last_hp := -1
+const HIP := Vector3(0,0.848,0.044)
+const STRIKE_INTERVAL := 1.12
+
+func animate_alien(dt: float, pulse: float):
+	var heavy := species==Species.WARDEN
+	var swift := species==Species.SIPHON
+	if last_hp>hp:
+		flinch = 1.0
+	last_hp = hp
+	flinch = move_toward(flinch,0,dt*(5.6 if heavy else 7.8))
+	var kick := sin(flinch*PI)* (0.075 if heavy else 0.17)
+	var arc := sin(step)*stride_blend
+	var plant := absf(cos(step))*stride_blend
+	var breath := pulse*0.018
+	var elapsed := STRIKE_INTERVAL-cooldown
+	# An initial rake, then a visible windup before the next contact.
+	var duration := 0.57 if heavy else (0.29 if swift else 0.42)
+	var strike := 1.0-smoothstep(0.015,duration,elapsed)
+	var coil := smoothstep(0.0,0.21,cooldown)*(1.0-smoothstep(0.21,0.42,cooldown))
+	var sweep := sin(PI*clampf(elapsed/duration,0.0,1.0))
+	var bank := arc*(0.092 if heavy else 0.048)
+	var pitch_angle := -0.06 if heavy else (-0.23 if swift else -0.115)
+	pitch_angle += breath+kick+0.14*coil-strike*(0.34 if swift else 0.23)
+	var twist := arc*(0.22 if swift else 0.13)
+	if not heavy and not swift:
+		twist += 0.38*coil-0.47*strike
+	model.rotation = Vector3(pitch_angle,twist,bank-0.045*flinch)
+	var hips := HIP+Vector3(-bank*0.47,plant*(0.057 if heavy else 0.035)-0.052*strike,0)
+	model.position = hips-model.basis*HIP
+	skull.rotation = Vector3(-pitch_angle*0.63+0.15*coil-0.22*sweep+kick,-twist*0.66,0.04*pulse-bank)
+	skull.position.z = -0.18-(0.22 if swift else 0.08)*strike
+	for i in 2:
+		var side := 1.0 if i else -1.0
+		var swing := arc*side
+		var lift := maxf(0,cos(step)*side)*stride_blend
+		mandibles[i].rotation.z = side*(0.13+0.08*pulse+0.43*coil+0.31*strike-0.13*sweep+kick)
+		# Counter-rotate at the hip so a lunge does not drag both feet.
+		var stride := swing*(0.39 if heavy else (0.65 if swift else 0.51))
+		var flex := lift*(0.53 if heavy else 0.82)
+		legs[i].basis = model.basis.inverse()*Basis(Vector3.RIGHT,stride+flex*0.55)
+		shins[i].rotation.x = -flex
+		var reach := -0.19-0.39*swing+kick
+		if heavy:
+			# Both fists rise together, drop hard, and settle at different speeds.
+			arms[i].rotation = Vector3(-0.46-0.18*swing+1.38*coil+0.69*strike-0.62*sweep,side*(0.34*strike-0.22*coil),side*(0.19+0.35*coil))
+		elif swift:
+			arms[i].rotation = Vector3(reach-0.12+0.51*strike,side*(0.56*strike-0.44*coil),side*(0.23+0.18*plant))
+		else:
+			var rake := 1.0 if i else 0.27
+			arms[i].rotation = Vector3(reach+rake*(0.78*coil+0.56*strike-0.34*sweep),side*rake*(0.87*strike-0.64*coil),side*(0.12+coil*0.35))
+
+func collapse(dt: float) -> bool:
+	fall_time += dt
+	var heavy := species==Species.WARDEN
+	var swift := species==Species.SIPHON
+	var t := clampf(fall_time/(0.83 if heavy else (0.49 if swift else 0.64)),0,1)
+	var buckle := smoothstep(0.02,0.73,t)
+	var land := smoothstep(0.17,0.84,t)
+	var recoil := sin(PI*smoothstep(0,0.47,t))
+	var bounce := sin(PI*smoothstep(0.84,1.0,t))
+	var tilt := -1.31 if heavy else (0.62 if swift else 1.37)
+	model.rotation = Vector3(tilt*land+0.26*recoil,fall_side*0.28*buckle,fall_side*land*(1.36 if swift else 0.33))
+	var hips := Vector3(fall_side*0.18*buckle,0.848-0.594*buckle+0.046*bounce,0.13*recoil)
+	model.position = hips-model.basis*HIP
+	skull.rotation.x = 0.38*recoil-0.35*land
+	for i in 2:
+		var side := 1.0 if i else -1.0
+		arms[i].rotation = arms[i].rotation.lerp(Vector3(-0.74+0.55*land,side*0.34,side*(0.29+recoil)),minf(1,dt*12))
+		legs[i].basis = model.basis.inverse()*Basis(Vector3.RIGHT,(1.36+side*0.15)*buckle)
+		shins[i].rotation.x = -(0.75 if heavy else 0.38)*buckle
+		mandibles[i].rotation.z = side*(0.43-0.38*land)
+	materials[CORONA].emission_energy_multiplier = 1.0-smoothstep(0.12,0.8,t)
+	var sink := smoothstep(0.95,1.44,fall_time)
+	model.position.y -= 1.1*sink
+	return sink>=1.0
 
 func walk(dt: float):
 	var dir := basis * Vector3(move.x,0,move.y)
@@ -544,7 +680,7 @@ func walk(dt: float):
 	move_and_slide()
 
 func pack() -> Array:
-	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time,max_ammo_notice,shield,shield_delay]
+	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time,max_ammo_notice,shield,shield_delay,bleed_left,revive_progress,dead,rescuer_id]
 
 func unpack(s: Array):
 	target = s[0]
@@ -578,6 +714,11 @@ func unpack(s: Array):
 	max_ammo_notice = s[30]
 	shield = s[31]
 	shield_delay = s[32]
+	bleed_left = s[33]
+	revive_progress = s[34]
+	dead = s[35]
+	rescuer_id = s[36]
+	collision_layer = 0 if dead else 2
 
 var skull: Node3D
 var mandibles: Array[Node3D] = []
@@ -605,7 +746,7 @@ func spur(parent: Node3D, start: Vector3, end: Vector3, base: float, tip: float,
 static var hunter_pose := []
 
 func save_pose():
-	var joints := [model,skull]+mandibles+arms+legs
+	var joints := [model,skull]+mandibles+arms+legs+shins
 	for joint in joints:
 		var meshes := []
 		for piece in joint.get_children():
@@ -631,6 +772,7 @@ func restore_pose():
 	mandibles.assign(joints.slice(2,4))
 	arms.assign(joints.slice(4,6))
 	legs.assign(joints.slice(6,8))
+	shins.assign(joints.slice(8,10))
 
 # A series of tapered elliptical rings follows each limb, horn or tooth.
 # Transport the across-axis between tangents so the profile tracks the bend.
@@ -759,6 +901,14 @@ func make_hunter():
 		sheath(arm,[elbow,elbow.lerp(palm,0.26),elbow.lerp(palm,0.69),palm],[0.079,0.119,0.083,0.058],CARAPACE,1.12)
 		sheath(arm,[elbow.lerp(palm,0.52),elbow+Vector3(0.074*s,0.03,0),elbow+Vector3(0.156*s,0.084,0.146)],[0.095,0.067,0.001],CARAPACE)
 		part(arm,palm,Vector3(0.167,0.139,0.201),JOINT,true)
+		# Exposed flexors fan out over the wrist into the roots of the talons.
+		for tendon_side in [-1.0,1.0]:
+			var ridge := elbow.lerp(palm,0.37)+Vector3(0.093*s,0.057*tendon_side,-0.01)
+			var wrist := palm+Vector3(0.052*s,0.046*tendon_side,0.07)
+			sheath(arm,[elbow,ridge,wrist,palm],[0.02,0.031,0.014,0.006],JOINT)
+		for barb in 3:
+			var barb_root := elbow.lerp(palm,0.3+0.18*barb)+Vector3(0.046*s,0.055,0)
+			sheath(arm,[barb_root,barb_root+Vector3(0.043*s,0.059,0.04),barb_root+Vector3(0.064*s,0.096,0.112)],[0.043,0.031,0.001],CARAPACE)
 		for j in [-1.0,0.0,1.0]:
 			var hook := palm+Vector3(j*0.076,0.041-absf(j)*0.021,-0.139+absf(j)*0.039)
 			sheath(arm,[palm+Vector3(j*0.037,0,0),hook,hook+Vector3(j*0.02,-0.042,-0.069)],[0.047,0.036,0.025],CARAPACE)
@@ -772,13 +922,22 @@ func make_hunter():
 		var heel := Vector3(0.064*s,-0.765,-0.04)
 		sheath(leg,[Vector3.ZERO,knee*0.41,knee*0.73,knee],[0.108,0.144,0.124,0.091],JOINT)
 		sheath(leg,[Vector3(0.047*s,0.013,-0.066),knee*0.47+Vector3(0.044*s,0,-0.064),knee+Vector3(0,0,-0.054),knee+Vector3(0,-0.101,-0.099)],[0.05,0.119,0.091,0.001],CARAPACE)
-		sheath(leg,[knee,knee.lerp(hock,0.31),hock,hock+Vector3(0,0.036,0.146)],[0.104,0.117,0.062,0.001],CARAPACE)
-		sheath(leg,[hock,hock.lerp(heel,0.61),heel],[0.069,0.046,0.072],JOINT)
+		var shin := Node3D.new()
+		shins.append(shin)
+		leg.add_child(shin)
+		shin.position = knee
+		sheath(shin,[knee,knee.lerp(hock,0.31),hock,hock+Vector3(0,0.036,0.146)],[0.104,0.117,0.062,0.001],CARAPACE)
+		sheath(shin,[hock,hock.lerp(heel,0.61),heel],[0.069,0.046,0.072],JOINT)
+		var calf := knee.lerp(hock,0.48)+Vector3(s*0.094,0.009,-0.03)
+		sheath(shin,[knee,calf,hock+Vector3(s*0.054,-0.01,-0.036),heel],[0.052,0.049,0.023,0.008],JOINT)
+		sheath(shin,[hock,hock+Vector3(s*0.039,-0.056,0.026),hock+Vector3(s*0.07,-0.124,0.115)],[0.058,0.043,0.001],CARAPACE)
 		for j in [-1.0,0.0,1.0]:
 			var toe := heel+Vector3(j*0.085,-0.025,-0.158+absf(j)*0.041)
-			sheath(leg,[heel,toe,toe+Vector3(0.011*j,-0.022,-0.062)],[0.056,0.039,0.002],CARAPACE)
+			sheath(shin,[heel,toe,toe+Vector3(0.011*j,-0.022,-0.062)],[0.056,0.039,0.002],CARAPACE)
+		for piece in shin.get_children():
+			piece.position -= knee
 	batch_parts(model)
-	for limb in arms+legs+mandibles+[skull]:
+	for limb in arms+legs+shins+mandibles+[skull]:
 		batch_parts(limb)
 	save_pose()
 
@@ -790,14 +949,61 @@ func specialize(kind: int):
 	var tint := Color("ff48bf") if heavy else Color("48faff")
 	materials[CORONA].albedo_color = tint
 	materials[CORONA].emission = tint
-	materials[CARAPACE].albedo_color = Color("836798") if heavy else Color("69adb7")
-	for side in [-1,1]:
-		for j in 3:
-			var base := Vector3(side*0.23,1.45-j*0.14,0.12)
-			var end := base+Vector3(side*(0.49-j*0.08),0.54-j*0.14,0.24)
-			if heavy:
-				spur(model,base,end,0.21,0.026,CARAPACE)
-				part(model,base+Vector3(side*0.18,0.06,-0.18),Vector3(0.24,0.09,0.13),CORONA,true)
-			else:
-				spur(model,base,end,0.062,0.015,JOINT)
-				spur(model,end,end+Vector3(-side*0.12,0.34,0.19),0.034,0.002,CORONA)
+	materials[CARAPACE].albedo_color = Color("ba93cd") if heavy else Color("70c7ce")
+	materials[JOINT].albedo_color = Color("743357") if heavy else Color("27626d")
+	# Bake only the extra growths. Keep the common rig and per-actor paints.
+	var mantle := Node3D.new()
+	var crown := Node3D.new()
+	model.add_child(mantle)
+	skull.add_child(crown)
+	var roots := [mantle,crown]
+	if growth_cache.has(kind):
+		for entry in growth_cache[kind]:
+			var piece := MeshInstance3D.new()
+			piece.mesh = entry[1]
+			piece.material_override = materials[entry[2]]
+			roots[entry[0]].add_child(piece)
+		return
+	for s in [-1.0,1.0]:
+		if heavy:
+			warden_shell(mantle,crown,s)
+		else:
+			siphon_fronds(mantle,crown,s)
+	growth_cache[kind] = []
+	for i in roots.size():
+		batch_parts(roots[i])
+		for piece in roots[i].get_children():
+			growth_cache[kind].append([i,piece.mesh,materials.find_key(piece.material_override)])
+
+static var growth_cache := {}
+
+func warden_shell(mantle: Node3D, crown: Node3D, s: float):
+	# Nested shields curve around the shoulder, leaving luminous gill slits.
+	for j in 3:
+		var base := Vector3(s*0.175,1.42-j*0.122,0.04)
+		var ridge := base+Vector3(s*0.208,0.135,-0.06)
+		var edge := ridge+Vector3(s*(0.194-j*0.035),0.086-j*0.052,0.038)
+		var peak := edge+Vector3(s*0.173,0.137-j*0.066,0.17)
+		sheath(mantle,[base,ridge,edge,peak,peak+Vector3(s*0.022,0.106,0.12)],[0.119,0.219,0.18,0.083,0.002],CARAPACE,1.17)
+		sheath(mantle,[base+Vector3(0,0,-0.203),ridge+Vector3(0,-0.02,-0.255),edge+Vector3(0,-0.02,-0.213),peak+Vector3(0,0,-0.081)],[0.002,0.025,0.016,0.001],CORONA)
+	# A deep brow sprouts a pair of inward curling horns.
+	var temple := Vector3(s*0.139,0.116,-0.063)
+	var bend := Vector3(s*0.299,0.291,0.012)
+	sheath(crown,[Vector3(s*0.02,0.089,-0.177),temple,bend,Vector3(s*0.26,0.45,0.021),Vector3(s*0.178,0.526,-0.055)],[0.049,0.108,0.075,0.043,0.001],CARAPACE)
+	sheath(crown,[temple+Vector3(0,0,-0.102),bend+Vector3(0,0,-0.074),Vector3(s*0.254,0.443,-0.023)],[0.003,0.014,0.001],CORONA)
+
+func siphon_fronds(mantle: Node3D, crown: Node3D, s: float):
+	# Slender sensory streamers sweep rearward with a bright hooked tip.
+	for j in 3:
+		var root := Vector3(s*0.216,1.448-j*0.153,0.108)
+		var bend := root+Vector3(s*0.348,0.19-j*0.072,0.228)
+		var flare := bend+Vector3(s*0.238,0.263-j*0.126,0.217)
+		var hook := flare+Vector3(s*0.014,0.179-j*0.071,0.14)
+		sheath(mantle,[root,root.lerp(bend,0.49)+Vector3(0,-0.058,0),bend,flare,hook],[0.081,0.083,0.049,0.039,0.019],CARAPACE)
+		sheath(mantle,[bend+Vector3(0,0,-0.048),flare+Vector3(0,0,-0.035),hook,hook+Vector3(-s*0.132,0.105,0.156)],[0.002,0.022,0.029,0.001],CORONA)
+	# Paired feeding hooks hug the outside of the jaws.
+	var cheek := Vector3(s*0.139,0.048,-0.07)
+	var joint := Vector3(s*0.245,-0.102,-0.195)
+	var lip := Vector3(s*0.196,-0.287,-0.342)
+	sheath(crown,[cheek,joint,lip,Vector3(s*0.079,-0.308,-0.43)],[0.069,0.058,0.028,0.001],CARAPACE)
+	sheath(crown,[cheek+Vector3(0,0,-0.068),joint+Vector3(0,0,-0.062),lip+Vector3(0,0,-0.026)],[0.002,0.018,0.002],CORONA)

@@ -8,6 +8,8 @@ const FIRE := 1
 const SPRINT := 2
 const RELOAD := 4
 const USE := 8
+const BLEED_SECONDS := 45.0
+const REVIVE_SECONDS := 3.0
 const SWITCH := 16
 const AIM := 32
 const REPAIR := 64
@@ -53,6 +55,7 @@ func reset_station():
 
 var players := {}
 var infected := {}
+var fallen: Array[Actor] = []
 var active := false
 var online := false
 var wave := 0
@@ -128,6 +131,9 @@ func leave(reason := ""):
 		for actor in group.values():
 			actor.queue_free()
 		group.clear()
+	for body in fallen:
+		body.queue_free()
+	fallen.clear()
 	history.clear()
 	waiting = false
 	input_age.clear()
@@ -187,14 +193,21 @@ func next_wave():
 	countdown = 7 if wave>1 else 5
 	remaining = 4+2*players.size()+(wave-1)*(2+players.size())
 	spawn_delay = 0
-	for p in players.values():
+	for id in players:
+		var p: Actor = players[id]
 		p.patches = 0
 		if wave==2:
 			# Count spent points toward the catch-up threshold as well.
 			p.award(maxi(0,750-p.earned))
 		elif wave>2:
 			p.award(150)
-		p.hp = 100
+		# A round boundary only brings back players who already bled out.
+		if p.dead:
+			p.position = Station.STARTS[players.keys().find(id)]
+			p.velocity = Vector3.ZERO
+			p.stand_up(100)
+		elif p.hp>0:
+			p.hp = 100
 		p.stamina = 4.0
 		p.roll()
 	print("Wave ",wave," / ",remaining)
@@ -234,7 +247,7 @@ func broadcast_state():
 		squad[id] = p.pack()+[p.last_action]
 	for id in infected:
 		var z: Actor = infected[id]
-		horde[id] = [z.position,z.rotation.y,z.species]
+		horde[id] = [z.position,z.rotation.y,z.species,maxf(z.cooldown,0.0),z.hp]
 	var loot := {}
 	for id in drops:
 		var item: Pickup = drops[id]
@@ -303,7 +316,7 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 			p.rotation.y = data[1]
 	for id in infected.keys():
 		if not horde.has(id):
-			infected[id].queue_free()
+			retire_alien(infected[id],id)
 			infected.erase(id)
 	for id in horde:
 		var data: Array = horde[id]
@@ -312,6 +325,8 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 			infected[id].specialize(data[2])
 		infected[id].target = data[0]
 		infected[id].rotation.y = data[1]
+		infected[id].cooldown = data[3]
+		infected[id].hp = data[4]
 
 func _physics_process(dt: float):
 	if not active:
@@ -354,7 +369,13 @@ func _physics_process(dt: float):
 			if not multiplayer.is_server() and a != mine:
 				speed = a.position.distance_to(a.target)*15
 				a.position = a.position.lerp(a.target,minf(dt*15,1))
+			if not a.enemy:
+				a.model.visible = a!=mine and not a.dead
 			a.animate(dt,speed)
+	for i in range(fallen.size()-1,-1,-1):
+		if fallen[i].collapse(dt):
+			fallen[i].queue_free()
+			fallen.remove_at(i)
 	if not finished or feedback.last_vitals_changed(mine):
 		feedback.tick(self,mine,dt)
 	for item in drops.values():
@@ -371,9 +392,32 @@ func station_near(p: Actor) -> int:
 
 func ally_near(p: Actor) -> Actor:
 	for b: Actor in players.values():
-		if b.hp<=0 and b!=p and b.position.distance_to(p.position)<2.2 and clear_path(p,b):
+		if b.bleed_left>0 and b!=p and b.position.distance_to(p.position)<2.2 and clear_path(p,b):
 			return b
 	return null
+
+# Count a single continuous hold per casualty, even with multiple helpers.
+func advance_revives(dt: float, live: Array):
+	for patient: Actor in players.values():
+		if patient.bleed_left<=0:
+			continue
+		var helper := 0
+		for teammate: Actor in live:
+			if teammate.buttons & REPAIR and teammate.blade_time<=0 and ally_near(teammate)==patient:
+				helper = players.find_key(teammate)
+				if helper==patient.rescuer_id:
+					break
+		if helper!=patient.rescuer_id or helper==0:
+			patient.revive_progress = 0
+		patient.rescuer_id = helper
+		if helper:
+			patient.revive_progress += minf(dt,patient.bleed_left)
+			if patient.revive_progress+0.00001>=REVIVE_SECONDS:
+				patient.stand_up(75)
+				continue
+		patient.bleed_left -= dt
+		if patient.bleed_left<=0.00001:
+			patient.bleed_out()
 
 func clear_path(a: Actor,b: Actor) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a.position+Vector3.UP,b.position+Vector3.UP,1)
@@ -413,6 +457,7 @@ func simulate(dt: float):
 			p.infinite_time = maxf(0.0,p.infinite_time-dt)
 		p.buttons &= ~EDGES
 	advance_breaker(dt)
+	advance_revives(dt,live)
 	if live.is_empty():
 		finished = true
 		return
@@ -425,7 +470,9 @@ func simulate(dt: float):
 	breaches(dt,live)
 	for z in infected.values():
 		chase(z,live,dt)
-	if round_cleared():
+	if not live.any(func(person): return person.hp>0):
+		finished = true
+	elif round_cleared():
 		next_wave()
 
 func handle_gun(p: Actor,dt: float):
@@ -436,10 +483,11 @@ func handle_gun(p: Actor,dt: float):
 		if p.sword_time==0:
 			p.blade_time = 0.0
 	p.cooldown -= dt
-	p.hurt -= dt
-	if p.hurt < 0:
-		p.hp = mini(100,p.hp+1)
-		p.hurt = 0.045
+	p.recover_health(dt)
+	if p.buttons & REPAIR and p.blade_time<=0 and ally_near(p):
+		p.reload_time = 0
+		p.patch_time = 0
+		return
 	var lever := station.breaker
 	if lever.owner_id and players.get(lever.owner_id)==p:
 		return
@@ -460,11 +508,9 @@ func handle_gun(p: Actor,dt: float):
 		return
 	patch(p,dt)
 	if p.buttons & USE:
-		var ally := ally_near(p)
-		if ally:
-			ally.hp = 75
-			ally.hurt = 0.8
-		elif station.at_shields(p.position):
+		if ally_near(p):
+			return
+		if station.at_shields(p.position):
 			if station.powered and p.shield<0 and p.points>=Station.SHIELD_PRICE:
 				p.points -= Station.SHIELD_PRICE
 				p.shield = Actor.SHIELD_CAPACITY
@@ -549,14 +595,24 @@ func advance_bolts(dt: float):
 func round_cleared() -> bool:
 	return remaining==0 and infected.is_empty() and incoming()==0
 
+# Separate short-lived visual remains from the live roster immediately.
+func retire_alien(z: Actor, id: int):
+	z.falling = true
+	z.fall_side = 1.0 if id%2 else -1.0
+	z.collision_layer = 0
+	z.collision_mask = 0
+	fallen.append(z)
+	if fallen.size()>12:
+		fallen.pop_front().queue_free()
+
 func resolve_kill(p: Actor,z: Actor):
-	if z.hp>0 or z.is_queued_for_deletion():
+	if z.hp>0 or z.falling or z.is_queued_for_deletion():
 		return
 	p.award(100)
 	p.kills += 1
-	infected.erase(infected.find_key(z))
-	z.collision_layer = 0
-	z.queue_free()
+	var victim: int = infected.find_key(z)
+	infected.erase(victim)
+	retire_alien(z,victim)
 	# Check after removing this victim. Pending vent breaches count as enemies.
 	if wave>0 and wave%MAX_AMMO_INTERVAL==0 and round_cleared():
 		spawn_drop(Pickup.MAX_AMMO,z.position)
@@ -722,24 +778,39 @@ func incoming() -> int:
 	return n
 
 func chase(z: Actor,live: Array,dt: float):
-	var prey: Actor = live[0]
-	for p in live:
-		if p.position.distance_squared_to(z.position)<prey.position.distance_squared_to(z.position):
+	# Re-evaluate between attacks, including allies downed earlier this tick.
+	var prey: Actor
+	var nearest := INF
+	for p: Actor in live:
+		if p.hp<=0 or p.dead:
+			continue
+		var distance := p.position.distance_squared_to(z.position)
+		if distance<nearest or (distance==nearest and p.get_instance_id()==z.prey_id):
+			nearest = distance
 			prey = p
+	if not prey:
+		z.velocity = Vector3.ZERO
+		return
+	if z.prey_id!=prey.get_instance_id():
+		z.prey_id = prey.get_instance_id()
+		z.path.clear()
+		z.path_time = 0
 	z.cooldown -= dt
 	z.path_time -= dt
 	var delta := prey.position-z.position
 	if delta.length()<1.35 and clear_path(z,prey):
+		z.path_time = 0
+		if delta.slide(Vector3.UP).length_squared()>0.001:
+			z.rotation.y = atan2(-delta.x,-delta.z)
 		if z.cooldown<=0 and prey.hp>0:
 			prey.take_hit(34)
 			if prey.hp==0:
-				prey.sword_time = 0.0
-				prey.blade_time = 0.0
+				prey.down(BLEED_SECONDS if players.size()>1 else 0.0)
 			if z.species==Actor.Species.SIPHON:
 				prey.stamina = 0
 				prey.recovery = 1.4
 				prey.exhausted = true
-			z.cooldown = 1.12
+			z.cooldown = Actor.STRIKE_INTERVAL
 		z.velocity = Vector3.ZERO
 		return
 	if z.path_time<=0:

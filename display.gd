@@ -511,11 +511,36 @@ func read(p: Actor,dt: float):
 	p.buttons = flags & ~(held & game.EDGES)
 	held = flags
 
+func rescue_markers(mine: Actor):
+	for teammate: Actor in game.players.values():
+		if teammate==mine:
+			continue
+		if teammate.bleed_left<=0:
+			if teammate.rescue_sign:
+				teammate.rescue_sign.hide()
+			continue
+		if not teammate.rescue_sign:
+			var tag := Label3D.new()
+			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			tag.no_depth_test = true
+			tag.fixed_size = true
+			tag.pixel_size = 0.00145
+			tag.font_size = 33
+			tag.outline_size = 9
+			tag.position = Vector3(0,1.12,0)
+			teammate.add_child(tag)
+			teammate.rescue_sign = tag
+		var signpost := teammate.rescue_sign
+		signpost.show()
+		signpost.modulate = Color("6fffe5") if teammate.revive_progress>0 else Color("ff9568")
+		signpost.text = "+  DOWN   %ds    /    %dm"%[ceili(teammate.bleed_left),roundi(teammate.position.distance_to(mine.position))]
+
 func update_display(p: Actor,dt: float):
 	if game.finished:
 		if not overlay.visible or resume.visible:
 			menu("Squad lost   •   Round %d   •   %d kills"%[game.wave,p.kills])
 		return
+	rescue_markers(p)
 	if current!=p.weapon or current_tier!=p.tier:
 		equip(p)
 	var fired := last_shot!=p.shots
@@ -543,7 +568,7 @@ func update_display(p: Actor,dt: float):
 		camera.global_transform = camera.global_transform.interpolate_with(target,focus)
 		camera.fov = lerpf(camera.fov,78,focus)
 		knife.visible = false
-	reticle.visible = focus<0.1
+	reticle.visible = focus<0.1 and p.hp>0
 	weapon.visible = focus<0.6 and p.hp>0 and p.blade_time<0.5 and p.sword_time<=0
 	weapon.show_charge(1.0 if p.infinite_time>0 else float(p.magazines[p.slot])/Actor.GUNS[current][2],kick)
 	var dest := Vector3(0,-Hands.SIGHT[current],-0.31) if ads else Vector3(0.21,-0.215,-0.385)
@@ -553,7 +578,7 @@ func update_display(p: Actor,dt: float):
 	var progress := 1.0-p.reload_time/float(Actor.GUNS[current][4]) if p.reload_time>0 else 0.0
 	hands.animate(dt,fired,progress,ads,dest,p.slide_left)
 	reticle.text = "×" if marker>0 else "+"
-	reticle.modulate = Color.ORANGE_RED if marker>0 or p.hurt>2.85 else Color.WHITE
+	reticle.modulate = Color.ORANGE_RED if marker>0 or p.hurt>Actor.HEAL_DELAY-0.55 else Color.WHITE
 	wave.text = "ROUND %02d    /    %d LEFT    •    %d/4"%[game.wave,game.remaining+game.incoming()+game.infected.size(),game.players.size()]
 	wave.text += "    /    "+game.Station.ZONES[game.Station.sector(p.position)]
 	if game.waiting:
@@ -566,7 +591,7 @@ func update_display(p: Actor,dt: float):
 	vitals.text = "%d HP    /    %d KILLS\n%d PTS"%[p.hp,p.kills,p.points]
 	var stance := "SLIDE" if p.slide_left>0 else ("LOW" if p.crouched else "SPRINT")
 	vitals.text += "    /    %s %d%%"%[stance,roundi(p.stamina*25)]
-	vitals.modulate = Color.ORANGE_RED if p.hurt>2.8 else Color.WHITE
+	vitals.modulate = Color.ORANGE_RED if p.hurt>Actor.HEAL_DELAY-0.6 else Color.WHITE
 	field.visible = p.shield>=0
 	if field.visible:
 		var state := "SHIELD" if p.shield==Actor.SHIELD_CAPACITY else ("RECHARGE IN %ds"%ceili(p.shield_delay) if p.shield_delay>0 else "CHARGING")
@@ -600,7 +625,8 @@ func update_display(p: Actor,dt: float):
 	if p.guns[other]>=0:
 		reserve.text = "[%s]    %d    %s    %d/%d"%[controls.label_for("swap",driven),other+1,Actor.GUNS[p.guns[other]][0],p.magazines[other],p.reserves[other]]
 		reserve.modulate = Actor.TINTS[Actor.RARITY[p.guns[other]]]
-	reserve.visible = p.sword_time<=0
+	ammo.visible = not p.dead
+	reserve.visible = p.sword_time<=0 and not p.dead
 	prompt.text = ""
 	prompt.modulate = Color.WHITE
 	var key := "["+controls.label_for("use",driven)+"]  "
@@ -608,10 +634,22 @@ func update_display(p: Actor,dt: float):
 	var shop: int = game.station_near(p)
 	var gate: int = game.gate_near(p)
 	var vent: int = game.vent_near(p)
-	if p.hp<=0:
-		prompt.text = "DOWN   /   Wait for a revive or the next round"
-	elif game.ally_near(p):
-		prompt.text = key+"Revive teammate"
+	var ally: Actor = game.ally_near(p)
+	if p.dead:
+		prompt.text = "BLED OUT    /    Return next round with Pip-9"
+		prompt.modulate = Color.SALMON
+	elif p.hp<=0:
+		prompt.text = "DOWN    /    %ds left    •    Shield lost"%ceili(p.bleed_left)
+		prompt.modulate = Color.SALMON
+		if p.revive_progress>0:
+			prompt.text += "\nReviving    %d%%"%floori(100*p.revive_progress/game.REVIVE_SECONDS)
+			prompt.modulate = Color.AQUAMARINE
+	elif ally:
+		if ally.revive_progress>0:
+			prompt.text = "Reviving    %d%%    /    %ds left"%[floori(100*ally.revive_progress/game.REVIVE_SECONDS),ceili(ally.bleed_left)]
+			prompt.modulate = Color.AQUAMARINE
+		else:
+			prompt.text = "Hold "+key+"Revive teammate    •    %ds"%int(game.REVIVE_SECONDS)
 	elif game.station.at_breaker(p.position):
 		if lever.owner_id:
 			prompt.text = "PULLING BREAKER    /    %d%%"%roundi(100*lever.elapsed/lever.DURATION)

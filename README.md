@@ -36,7 +36,7 @@ Open Controls & settings → Edit bindings to reassign keyboard, mouse or contro
 
 Use this version on every computer. The network format has changed.
 
-Sprint lasts four seconds. Crouch during a grounded sprint to spend 0.6 seconds of stamina on a slide. Hold crouch to finish low. Stamina starts recovering after 0.85 seconds off sprint. Three quick hits down a healthy player. Break contact for 3.4 seconds to start healing.
+Sprint lasts four seconds. Crouch during a grounded sprint to spend 0.6 seconds of stamina on a slide. Hold crouch to finish low. Stamina starts recovering after 0.85 seconds off sprint. Three quick hits down a healthy player. After 2.8 seconds without a hit, health recovers at 28 HP per second. Another hit restarts the delay.
 
 Every fifth round mixes in stronger aliens. Cyan Siphons drain stamina on contact. Magenta Wardens accelerate ordinary Hunters within five metres and line of sight by 30%. Solo introduces the Siphon on round 5 and both on round 10. Every round adds 9 base HP and 0.12 m/s to Hunters until speed caps at 4.55 m/s. There is no final round.
 
@@ -69,13 +69,21 @@ A remote military watch station tracks ships and relays signals between planets.
 | Power Hall | 24 × 16 m | Four illuminated power columns |
 | Aegis Foundry | 20 × 16 m | Shield emitter, paired induction columns and two air returns |
 
-Restore the grid in Power Hall, enter Garrison and head through its north door to Aegis Foundry. The shield station beneath the suspended ring charges 1,000 points once per player per match. It supplies 50 points of protection before health takes damage. After four seconds without a hit it restores 10 shield points per second. The emitter stays equipped through revives and round changes.
+Restore the grid in Power Hall, enter Garrison and head through its north door to Aegis Foundry. The shield station beneath the suspended ring charges 1,000 points per shield. It supplies 50 points of protection before health takes damage. After four seconds without a hit it restores 10 shield points per second. Going down removes the emitter immediately. Buy it again after a rescue or respawn.
 
 Only unlocked sectors spawn attackers. The station has 14 air returns. Red strobes warn that a breach is underway. Once the attacker gets out, hold interact nearby to restore up to three panels. Each panel slows the next breach by 0.62 s. The first six panels per player per round award 10 points each. Further repairs still delay enemies.
 
 The Pip-9 starts with 12 shots loaded and 60 in reserve. Plasma bolts travel at 48 m/s with swept collision checks. First-round enemies have 120 HP and the pistol deals 42 per hit, including headshots in the first round. The pistol gets its headshot multiplier back from round two.
 
-Start at zero points. A damaging shot gives 10 points once, even if multiple pellets hit. The shooter receives 100 more on a kill. Six three-hit kills earn 780 solo, enough for a 750-point door or the Bandrunner wall buy in Watch Floor for 650. The first clear brings every player's cumulative earnings to at least 750 to account for shared kills, counting points already spent. Later clears award 150. Revive downed teammates up close or wait until the next round.
+Start at zero points. A damaging shot gives 10 points once, even if multiple pellets hit. The shooter receives 100 more on a kill. Six three-hit kills earn 780 solo, enough for a 750-point door or the Bandrunner wall buy in Watch Floor for 650. The first clear brings every player's cumulative earnings to at least 750 to account for shared kills, counting points already spent. Later clears award 150.
+
+### Squad survival
+
+When a teammate goes down, their 45-second bleed timer continues during round changes and intermissions. Stay within 2.2 metres with a clear path and hold Interact (E or X by default) for three uninterrupted seconds. Timely revives restore 75 HP and preserve both guns and ammunition. Multiple rescuers cannot accelerate the timer.
+
+Bleeding out removes purchased weapons. If a teammate clears the current round, the fallen player returns at the Watch Floor with a loaded Pip-9, 60 reserve rounds and an empty second slot. Points and kills carry over. If nobody remains standing, the run ends. Solo runs still end at zero HP.
+
+Each alien pursues the nearest standing player. Moving closer can draw an alien away from a squadmate without resetting its attack cooldown. Hunters rake, Siphons lunge and Wardens strike with both arms. Their brief collapse animations cannot block shots or delay the next round.
 
 Night Shift upstairs offers unlimited purchases at 950 points each while powered. Each purchase reveals a different gun. Each model always has the same rarity and stats, including when bought from a wall. The first purchase fills slot two. After that, the equipped gun is replaced, including the pistol if selected. The other slot keeps its magazine, reserve and rarity. Switch before buying to protect a favorite.
 
@@ -114,6 +122,7 @@ Import the project once before running tests. Run from the project root.
 ```sh
 godot --headless --editor --quit
 godot --headless --script tests/mechanics.gd
+godot --headless --script tests/revive.gd
 godot --headless --script tests/opening.gd
 godot --headless --script tests/actions.gd
 godot --headless --script tests/surge.gd

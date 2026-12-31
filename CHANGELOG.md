@@ -1,5 +1,12 @@
 # Unreleased
 
+## Relay Nine graphics pass 5 and squad survival
+
+- Hunters, Siphons and Wardens have distinct silhouettes, jointed strides, attack poses, hit reactions and nonblocking collapses. Aliens immediately repath to the nearest standing player.
+- Downed teammates lose their shields. Hold Interact for three seconds to rescue them before 45 seconds expire. Changing rounds does not cancel or reset bleeding. Players who bleed out return with a Pip-9 on the next surviving round.
+- Health regenerates at 28 HP per second after 2.8 seconds without damage. Shield recharge is unchanged.
+- All peers should use this build for the expanded multiplayer snapshots.
+
 ## Fixed weapon rarities
 
 - Each gun has one rarity across wall purchases, Night Shift and both slots. Rarer models appear less often. Removed the random damage bonus and retained each model’s base stats.
