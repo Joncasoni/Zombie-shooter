@@ -1,0 +1,81 @@
+extends SceneTree
+
+const Station = preload("res://station.gd")
+var errors := 0
+func check(ok: bool,message: String):
+	if not ok:
+		printerr("FAIL: "+message)
+		errors += 1
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	game.begin("solo")
+	await physics_frame
+	await physics_frame
+	var p = game.players[1]
+	check(p.weapon==0 and p.points==500,"starting kit")
+	var nav = game.get_world_3d().navigation_map
+	for i in 12:
+		await physics_frame
+	print("polys ",game.get_node("Station").navigation_mesh.get_polygon_count()," iter ",NavigationServer3D.map_get_iteration_id(nav))
+	for from in Station.VENTS:
+		for to in Station.STATIONS+Station.STARTS:
+			var path = NavigationServer3D.map_get_path(nav,from,to,true)
+			check(path.size()>0 and path[-1].distance_to(to)<1.1,str(from," -> ",to))
+	for side in [-1,1]:
+		p.position = Vector3(10.5*side,0.05,4)
+		for i in 151:
+			p.move = Vector2.UP
+			p.walk(1.0/60)
+		check(p.position.y>3.95 and p.position.z < -3.0,"upstairs "+str(p.position))
+		for i in 164:
+			p.move = Vector2.DOWN
+			p.walk(1.0/60)
+		check(absf(p.position.y)<0.2,"downstairs "+str(p.position))
+	p.buy(0)
+	check(p.weapon==0 and p.points==500,"cannot overspend")
+	p.points = 2600
+	p.buy(0)
+	check(p.weapon==1 and p.points==1950,"carbine")
+	p.buy(1)
+	check(p.weapon==2 and p.points==1150,"shotgun")
+	var item = p.offer
+	p.buy(2)
+	check(p.weapon==item and p.points==200 and p.sold,"vending machine")
+	p.points = 950
+	p.buy(2)
+	check(p.points==950,"only one purchase")
+	p.buttons = 16
+	game.handle_gun(p,0.01)
+	check(p.weapon==0,"swap back to pistol")
+	game.add_player(2)
+	var ally = game.players[2]
+	ally.position = p.position+Vector3.RIGHT*0.6
+	ally.hp = 0
+	p.buttons = 8
+	game.handle_gun(p,0.01)
+	check(ally.hp==75,"revive")
+	game.countdown = 0
+	game.remaining = 0
+	game.simulate(0.016)
+	check(game.wave==2 and not p.sold and game.remaining==12,"next round and restock")
+	game.remove_player(2)
+	p.position = Station.STARTS[0]
+	p.move = Vector2.ZERO
+	game.countdown = 150
+	for point in Station.VENTS:
+		var z = game.spawn_at(point,true)
+		for i in 1400:
+			game.chase(z,[p],1.0/60)
+			if p.hp<100:
+				break
+		check(p.hp<100,"enemy from "+str(point)+" stuck at "+str(z.position))
+		p.hp = 100
+		z.free()
+	print("Mechanics failures: ",errors)
+	game.leave()
+	quit(1 if errors else 0)
