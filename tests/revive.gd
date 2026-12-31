@@ -101,6 +101,7 @@ func run():
 	rescuer.buttons = 0
 	advance(0.15)
 	check(guest.hp==0 and guest.revive_progress==0,"releasing interact cancels revive")
+	check(rescuer.revives==0,"partial rescue gives no credit")
 	rescuer.buttons = game.REPAIR
 	advance(game.REVIVE_SECONDS+0.1)
 	rescuer.buttons = 0
@@ -132,6 +133,20 @@ func run():
 	down(rescuer)
 	game.simulate(0.05)
 	check(game.finished,"no standing players ends the run")
+	check(game.view.results.visible and game.final_scores.size()==2,"two-player report")
+	check(game.final_scores[0].slice(2)==[0,1,1,0],"rescuer receives one revive and one final down")
+	check(game.final_scores[1].slice(2)==[0,0,4,1],"only bleed-out counts as death")
+	game.remove_player(2)
+	check(game.final_scores.size()==2,"report survives disconnection")
+	game.view.results.leave.pressed.emit()
+	check(not game.view.results.visible and game.final_scores.is_empty(),"return to menu clears results")
+	game.begin("solo")
+	var solo = game.players[1]
+	check(solo.revives==0 and solo.kills==0 and solo.downs==0 and solo.deaths==0,"fresh run resets counters")
+	solo.kills = 21
+	solo.down(0)
+	game.simulate(0.016)
+	check(game.view.results.visible and game.final_scores.size()==1 and game.final_scores[0][2]==21,"solo result")
 	enemy.queue_free()
 	game.leave()
 	game.feedback.menu_music.stop()

@@ -1,5 +1,9 @@
 # Unreleased
 
+## End-of-run results
+
+- Solo shows the round reached and kill total. Squad results show per-player kills, completed revives, downs and bleed-out deaths. Scores stay visible after other players leave.
+
 ## Relay Nine graphics pass 5 and squad survival
 
 - Hunters, Siphons and Wardens have distinct silhouettes, jointed strides, attack poses, hit reactions and nonblocking collapses. Aliens immediately repath to the nearest standing player.

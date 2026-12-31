@@ -71,6 +71,11 @@ var patches := 0
 var patching := -1
 var patch_time := 0.0
 var kills := 0
+# Match totals belong to the host. Send them once when the run ends.
+var revives := 0
+var downs := 0
+var deaths := 0
+var callsign := ""
 const EMPTY := -1
 var slot := 0
 var guns := [0,EMPTY]
@@ -129,6 +134,9 @@ func recover_health(dt: float):
 	hp = mini(100,hp+restored)
 
 func down(seconds: float):
+	if dead or bleed_left>0:
+		return
+	downs += 1
 	hp = 0
 	bleed_left = seconds
 	shield = -1
@@ -144,6 +152,9 @@ func down(seconds: float):
 	rescuer_id = 0
 
 func bleed_out():
+	if dead:
+		return
+	deaths += 1
 	dead = true
 	bleed_left = 0
 	revive_progress = 0

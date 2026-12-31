@@ -77,6 +77,10 @@ The Pip-9 starts with 12 shots loaded and 60 in reserve. Plasma bolts travel at 
 
 Start at zero points. A damaging shot gives 10 points once, even if multiple pellets hit. The shooter receives 100 more on a kill. Six three-hit kills earn 780 solo, enough for a 750-point door or the Bandrunner wall buy in Watch Floor for 650. The first clear brings every player's cumulative earnings to at least 750 to account for shared kills, counting points already spent. Later clears award 150.
 
+### End-of-run results
+
+Solo displays the round reached and kills. Squad results include total kills and one row per player, with your row highlighted. A down counts when you fall, a death when you bleed out, and a revive when you complete a rescue. The final squad wipe does not turn unexpired downs into deaths. Signed-in LAN callsigns are shared with the squad for the report. Players without a profile have numbered labels or Host. Return to the main menu when ready.
+
 ### Squad survival
 
 When a teammate goes down, their 45-second bleed timer continues during round changes and intermissions. Stay within 2.2 metres with a clear path and hold Interact (E or X by default) for three uninterrupted seconds. Timely revives restore 75 HP and preserve both guns and ammunition. Multiple rescuers cannot accelerate the timer.

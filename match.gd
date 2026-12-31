@@ -64,6 +64,8 @@ var countdown := 0.0
 var spawn_delay := 0.0
 var serial := 0
 var finished := false
+var departed := []
+var final_scores := []
 var view: Display
 var social := preload("res://social.gd").new()
 var sequence := 0
@@ -84,8 +86,10 @@ func _ready():
 	feedback.set_in_map(false)
 	multiplayer.peer_disconnected.connect(remove_player)
 	multiplayer.connection_failed.connect(leave.bind("Connection failed. Check the address and UDP port."))
-	multiplayer.server_disconnected.connect(leave.bind("Host disconnected."))
-	multiplayer.connected_to_server.connect(func(): ready_to_play.rpc_id(1))
+	multiplayer.server_disconnected.connect(func():
+		if final_scores.is_empty():
+			leave("Host disconnected."))
+	multiplayer.connected_to_server.connect(func(): ready_to_play.rpc_id(1,social.name_tag if social.signed_in else ""))
 	var args := OS.get_cmdline_user_args()
 	if "--host" in args:
 		begin("host")
@@ -110,7 +114,7 @@ func begin(mode: String, address := ""):
 		if mode == "join":
 			view.menu("Connecting…")
 			return
-	add_player(1)
+	add_player(1,social.name_tag if social.signed_in else "")
 	active = true
 	feedback.set_in_map(true)
 	view.enter()
@@ -140,14 +144,19 @@ func leave(reason := ""):
 	sequence = 0
 	wave = 0
 	finished = false
+	departed.clear()
+	final_scores = []
 	view.menu(reason)
 
 @rpc("any_peer","call_remote","reliable")
-func ready_to_play():
+func ready_to_play(tag: String):
+	if multiplayer.is_server() and active and finished:
+		multiplayer.multiplayer_peer.disconnect_peer(multiplayer.get_remote_sender_id())
+		return
 	if multiplayer.is_server() and active and players.size()<4:
 		var id := multiplayer.get_remote_sender_id()
 		if not players.has(id):
-			add_player(id)
+			add_player(id,tag)
 
 func spawn_at(pos: Vector3, enemy: bool) -> Actor:
 	var actor := Actor.new()
@@ -157,7 +166,7 @@ func spawn_at(pos: Vector3, enemy: bool) -> Actor:
 	actor.target = pos
 	return actor
 
-func add_player(id: int):
+func add_player(id: int, tag: String = ""):
 	var location: Vector3 = Station.STARTS[players.size()]
 	for point in Station.STARTS:
 		var available := true
@@ -168,6 +177,7 @@ func add_player(id: int):
 			location = point
 			break
 	var p := spawn_at(location,false)
+	p.callsign = tag if social.valid_name(tag) else ("Host" if id==1 else "Player %d"%(players.size()+departed.size()+1))
 	# Late joins share the squad's remaining time, never a fresh duration.
 	if not players.is_empty():
 		p.infinite_time = players.values()[0].infinite_time
@@ -181,6 +191,8 @@ func add_player(id: int):
 
 func remove_player(id: int):
 	if players.has(id):
+		if active and not waiting and not finished and multiplayer.is_server():
+			departed.append(score_row(id))
 		players[id].queue_free()
 		players.erase(id)
 		input_age.erase(id)
@@ -258,6 +270,8 @@ func broadcast_state():
 
 @rpc("authority","call_remote","unreliable_ordered",2)
 func snapshot(packet: PackedByteArray, size: int):
+	if not final_scores.is_empty():
+		return
 	if size<=0 or size>65536:
 		return
 	var state = bytes_to_var(packet.decompress(size,FileAccess.COMPRESSION_ZSTD))
@@ -329,7 +343,7 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 		infected[id].hp = data[4]
 
 func _physics_process(dt: float):
-	if not active:
+	if not active or not final_scores.is_empty():
 		return
 	if view.overlay.visible and not online:
 		return
@@ -413,6 +427,7 @@ func advance_revives(dt: float, live: Array):
 		if helper:
 			patient.revive_progress += minf(dt,patient.bleed_left)
 			if patient.revive_progress+0.00001>=REVIVE_SECONDS:
+				players[helper].revives += 1
 				patient.stand_up(75)
 				continue
 		patient.bleed_left -= dt
@@ -438,6 +453,30 @@ func advance_breaker(dt: float):
 		lever.owner_id = 0
 		lever.elapsed = 0
 
+func score_row(id: int) -> Array:
+	var p: Actor = players[id]
+	return [id,p.callsign,p.kills,p.revives,p.downs,p.deaths]
+
+func end_run():
+	if finished:
+		return
+	var rows := []
+	for id in players:
+		rows.append(score_row(id))
+	rows.append_array(departed)
+	if online and multiplayer.get_peers().size()>0:
+		show_results.rpc(wave,rows)
+	show_results(wave,rows)
+
+# A reliable, frozen report survives players leaving the lobby at different times.
+@rpc("authority","call_remote","reliable")
+func show_results(round_id: int, rows: Array):
+	if not final_scores.is_empty():
+		return
+	finished = true
+	final_scores = rows
+	view.show_results(round_id,rows,online or rows.size()>1)
+
 func simulate(dt: float):
 	var live := []
 	for id in players:
@@ -459,7 +498,7 @@ func simulate(dt: float):
 	advance_breaker(dt)
 	advance_revives(dt,live)
 	if live.is_empty():
-		finished = true
+		end_run()
 		return
 	if waiting:
 		return
@@ -471,7 +510,7 @@ func simulate(dt: float):
 	for z in infected.values():
 		chase(z,live,dt)
 	if not live.any(func(person): return person.hp>0):
-		finished = true
+		end_run()
 	elif round_cleared():
 		next_wave()
 

@@ -20,6 +20,7 @@ var friends_panel := preload("res://friends_panel.gd").new()
 var exit_button := Button.new()
 var back := Button.new()
 var overlay := Control.new()
+var results := preload("res://results.gd").new()
 var column := VBoxContainer.new()
 var status := Label.new()
 var address := LineEdit.new()
@@ -184,6 +185,9 @@ func setup(session):
 	scroll.offset_bottom = -12
 	scroll.follow_focus = true
 	scroll.add_child(column)
+	add_child(results)
+	results.hide()
+	results.closed.connect(func(): game.leave())
 	column.custom_minimum_size.x = 392
 	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	column.add_theme_constant_override("separation",9)
@@ -376,7 +380,15 @@ func subpage(page: Control):
 		address.grab_focus()
 		address.select_all()
 
+func show_results(round_id: int, rows: Array, squad: bool):
+	listening = ""
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	hud.hide()
+	overlay.hide()
+	results.present(round_id,rows,squad,multiplayer.get_unique_id())
+
 func menu(note: String):
+	results.hide()
 	listening = ""
 	bindings.hide()
 	heading.show()
@@ -444,6 +456,11 @@ func equip(p: Actor):
 	flash.light_color = Armory.Plasma.COLORS[current]
 
 func _input(event):
+	if results.visible:
+		if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.button_index==JOY_BUTTON_START and event.pressed):
+			get_viewport().set_input_as_handled()
+			game.leave()
+		return
 	if listening!="":
 		capture(event)
 		get_viewport().set_input_as_handled()
@@ -537,8 +554,6 @@ func rescue_markers(mine: Actor):
 
 func update_display(p: Actor,dt: float):
 	if game.finished:
-		if not overlay.visible or resume.visible:
-			menu("Squad lost   •   Round %d   •   %d kills"%[game.wave,p.kills])
 		return
 	rescue_markers(p)
 	if current!=p.weapon or current_tier!=p.tier:
