@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 17
+
+- Hunters rake across the body, Siphons lunge and Wardens slam with both arms. The new Blender animations follow the existing damage timing. Open tests/preview_strikes.tscn with F6 to compare them.
+
 ## Relay Nine graphics pass 15
 
 - New multiplayer helmet, armor and pressure tanks. The helmet follows aim and lifts while crawling. The gun and hands pitch together. Open tests/preview_armor.tscn with F6 to preview solo.

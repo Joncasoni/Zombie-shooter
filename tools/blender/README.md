@@ -68,3 +68,17 @@ Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py
 ## Ranger armor
 
 Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- ranger` to rebuild the armor. In ranger.blend, isolate Frame for the chest and neck seal, Slide for the helmet, Magazine for a shoulder cup and Pump for the pressure pack. The torso and pack use a one-meter mount height. Helmet and shoulder geometry use local joint origins. Use F6 on `tests/preview_armor.tscn` to inspect both loadouts in solo.
+
+## Relay Nine pass 17
+
+Open `strikes.blend` alongside the linked Hunter, Siphon and Warden source files.
+Frames 1–27 drive the existing segmented GLB rigs. Frame 13 marks contact.
+After editing and saving the keys, bake the rotations from the repository root with
+
+```sh
+blender -b tools/blender/strikes.blend --python-exit-code 1 -P tools/blender/strikes.py -- --bake-only
+```
+
+Running the script without --bake-only rebuilds the Blender scene from the
+original keys and replaces any manual edits. Use F6 on `tests/preview_strikes.tscn`
+in Godot to see the three attacks together on the Watch Floor.

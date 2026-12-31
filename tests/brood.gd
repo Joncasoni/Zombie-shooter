@@ -36,6 +36,19 @@ func run():
 		alien.cooldown = alien.STRIKE_INTERVAL
 		alien.animate(0.05,0)
 		check(alien.forearms[1].rotation!=resting,"strike pose")
+		if kind < 3:
+			var anchor := alien.transform
+			alien.sample_attack(0.0)
+			var contact := alien.joint_angle(0)
+			alien.sample_attack(-0.55)
+			var idle := alien.joint_angle(0)
+			check(contact.distance_to(idle)>0.1,"body commits at contact")
+			alien.sample_attack(alien.RECOVERY[kind])
+			check(idle.is_equal_approx(alien.joint_angle(0)),"returns to idle")
+			for frame in 102:
+				alien.cooldown = maxf(0,alien.STRIKE_INTERVAL+0.55-frame/60.0)
+				alien.animate(1.0/60,0)
+				check(alien.transform==anchor and alien.skull.global_transform.is_finite(),"stable strike root")
 		alien.collapse(0.81)
 		check(alien.brood_material.get_shader_parameter("life")==0.0,"glow extinguished")
 		alien.free()
