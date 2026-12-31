@@ -21,6 +21,7 @@ func rod(a: Vector3,b: Vector3,r: float,tint: Color):
 
 func build(room: Node3D):
 	sunset(room)
+	damage(room)
 	# Localized ambient occlusion around the wide bases of equipment racks.
 	var falloff := GradientTexture2D.new()
 	falloff.gradient = Gradient.new()
@@ -168,3 +169,42 @@ func sunset(room: Node3D):
 		beam.quaternion = Quaternion(Vector3.UP,-direction)
 		beam.extra_cull_margin = 2.0
 		room.add_child(beam)
+
+func damage(room: Node3D):
+	# Local impact spidering on the left pane, leaving the horizon and sun visible.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1908
+	var center := Vector3(-5.68,5.69,-5.55)
+	var last_ring: Array[Vector3] = []
+	for i in 13:
+		var a := TAU*i/13.0+rng.randf_range(-0.17,0.17)
+		var dir := Vector3(cos(a),sin(a),0)
+		var normal := Vector3(-dir.y,dir.x,0)
+		var prev := center
+		var reach := rng.randf_range(0.45,1.42)
+		for n in 6:
+			var p := center+dir*reach*(n+1)*0.16+normal*rng.randf_range(-0.07,0.07)
+			rod(prev,p,0.023-n*0.002,CABLE)
+			rod(prev+Vector3.UP*0.011,p+Vector3.UP*0.011,0.01,LIP)
+			if n==1:
+				if last_ring and i%3!=0:
+					rod(last_ring.back(),p,0.013,LIP)
+				last_ring.append(p)
+			if n==3:
+				rod(p,p+dir*0.19+normal*0.23,0.011,LIP)
+			prev = p
+	# A ripped-out inspection plate and hanging wiring beneath the break.
+	panel(Vector3(-5.85,3.91,-4.94),Vector3(1.36,0.29,0.13),CABLE)
+	for j in 5:
+		var prev := Vector3(-6.4+0.2*j,3.95,-4.8)
+		for n in range(1,13):
+			var t := float(n)/12
+			var pt := Vector3(prev.x+0.043*sin(t*7+j),3.9-t*(0.62+0.26*j),-4.8)
+			rod(prev,pt,0.045,CABLE if j!=2 else PAINT)
+			prev = pt
+		panel(prev,Vector3(0.056,0.088,0.057),BEACON if j==2 else LIP)
+	panel(Vector3(-6.36,3.43,-4.71),Vector3(1.03,0.33,0.094),FRAME,0.69)
+	for j in 6:
+		panel(Vector3(-6.64+j*0.11,3.2+j*0.09,-4.65),Vector3(0.049,0.21,0.03),CABLE,0.69)
+	var warning = room.sign_at("SEAL FAULT    /    01",Vector3(-5.78,4.28,-4.91),BEACON)
+	warning.pixel_size = 0.0017

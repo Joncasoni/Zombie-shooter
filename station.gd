@@ -256,6 +256,9 @@ func _ready():
 	cargo(Vector3(22,0,0),ICE)
 	preload("res://watch.gd").new().build(self)
 	build_foundry()
+	preload("res://barracks.gd").new().build(self)
+	preload("res://operations.gd").new().build(self)
+	power_glow = preload("res://powerworks.gd").new().build(self)
 	install_shops()
 	block(BREAKER+Vector3.UP*1.22,Vector3(1.55,1.64,0.21),STEEL,false)
 	for x in [-0.57,0.57]:
@@ -265,7 +268,10 @@ func _ready():
 	grid_sign = sign_at("",BREAKER+Vector3(0,2.26,-0.21),AMBER,PI)
 	grid_sign.pixel_size = 0.003
 	set_power(false)
-	shell.albedo_color = Color("634a6b")
+	shell.albedo_color = Color("986d86")
+	shell.emission_enabled = true
+	shell.emission = Color("51253c")
+	shell.emission_energy_multiplier = 0.34
 	shell.roughness = 0.24
 	shell.albedo_texture = preload("res://art/chitin.webp")
 	spore.albedo_color = Color("69ffcc")
@@ -536,7 +542,7 @@ func fit_vent(i: int):
 	root.position = Vector3(point.x,point.y-0.1,point.z+signf(point.z)*(0.61 if i<4 else 0.79))
 	root.rotation.y = PI if point.z>0 else 0
 	vent_roots.append(root)
-	infestation(root,i)
+	colony.build(root,i,shell,spore)
 	box_in(root,Vector3(0,1.14,0),Vector3(1.94,2.28,0.07),Color("081017"))
 	var rotor := Node3D.new()
 	root.add_child(rotor)
@@ -612,6 +618,8 @@ func at_breaker(pos: Vector3) -> bool:
 	return not powered and accessible(BREAKER) and pos.distance_to(BREAKER)<2.25
 
 func set_power(on: bool):
+	if power_glow:
+		power_glow.visible = on
 	shield_sign.text = "PLASMA SHIELD    /    %d PTS"%SHIELD_PRICE if on else "OFFLINE    /    POWER HALL"
 	shield_sign.modulate = ICE if on else AMBER
 	emitter.visible = on
@@ -624,36 +632,8 @@ func set_power(on: bool):
 	vendor_sign.text = "950 PTS" if on else "OFFLINE   /   POWER HALL"
 	vendor.modulate = Color.WHITE if on else Color("575767")
 
-# Chitin and luminous spore sacs thread around the vent frame, clear of the panels.
-func infestation(root: Node3D, index: int):
-	for side in [-1,1]:
-		var prev := Vector3(side*1.04,1.96,0.23)
-		for j in 9:
-			var angle: float = 0.72*j+index+side
-			var tip := Vector3(side*(1.13+j*0.125+0.16*sin(angle)),2.16+j*0.2+0.19*cos(angle),0.22+0.09*sin(angle))
-			var stem := MeshInstance3D.new()
-			var bone := CylinderMesh.new()
-			bone.radial_segments = 7
-			bone.bottom_radius = 0.15-0.015*j
-			bone.top_radius = 0.135-0.015*j
-			bone.height = prev.distance_to(tip)+0.035
-			stem.mesh = bone
-			stem.material_override = shell
-			stem.quaternion = Quaternion(Vector3.UP,prev.direction_to(tip))
-			stem.position = (prev+tip)/2
-			root.add_child(stem)
-			if j%2==0:
-				var pod := MeshInstance3D.new()
-				pod.mesh = SphereMesh.new()
-				pod.mesh.radial_segments = 10
-				pod.mesh.rings = 5
-				pod.position = tip+Vector3(0,0,0.072)
-				pod.rotation.z = side*0.48
-				pod.scale = Vector3(0.105,0.16,0.096)*(1.0-0.065*j)
-				pod.material_override = spore
-				root.add_child(pod)
-			prev = tip
-
+var colony := preload("res://growth.gd").new()
+var power_glow: Node3D
 var shell := StandardMaterial3D.new()
 var spore := StandardMaterial3D.new()
 

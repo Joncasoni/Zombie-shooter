@@ -1,5 +1,8 @@
 # Unreleased
 
+## Relay Nine graphics pass 4
+
+- Added damaged Watch Floor glazing and hanging cables, vent colonies, Garrison bunk gear, Long Range radio equipment, a moving orbital display and Power Hall alternator lights linked to the breaker. These are visual details only.
 ## LAN friends
 
 - Added device-local profiles, friend requests by code, online status, removal and copying a friend’s LAN address from the main and pause menus. No hosted service is required.
