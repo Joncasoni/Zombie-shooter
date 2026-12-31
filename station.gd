@@ -618,6 +618,7 @@ func pose_gate(i: int,mask: int):
 		parts[3].visible = not parts[2].visible
 
 func advance(dt: float):
+	lighting.advance(dt)
 	outfitter.advance(dt)
 	for arm in scopes:
 		arm.rotation.z -= dt*1.6

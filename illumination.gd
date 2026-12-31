@@ -3,6 +3,12 @@ extends RefCounted
 const EMERGENCY := Color("ff8137")
 const LIVE := Color("61f9e4")
 var active := -1
+var current := ShaderMaterial.new()
+var elapsed := 0.0
+
+func _init():
+	current.shader = preload("res://bus.gdshader")
+
 var grid: Array[Callable] = []
 var emergency_finish: ShaderMaterial
 var profile: Mesh
@@ -22,6 +28,8 @@ func set_power(on: bool):
 	if active == int(on):
 		return
 	active = int(on)
+	elapsed = 0.0
+	current.set_shader_parameter("elapsed",elapsed)
 	for update in grid:
 		update.call(on)
 
@@ -29,6 +37,7 @@ func install(s):
 	var source = s.kit.GUIDE.instantiate()
 	profile = source.get_node("Slide_glow").mesh
 	source.free()
+	install_dynamo(s)
 	for x in [-1.75,1.75]:
 		var pos := Vector3(x,1.62,21.37)
 		var beacon: MeshInstance3D = s.kit.mount(s,s.kit.GUIDE,pos,LIVE)
@@ -38,6 +47,9 @@ func install(s):
 		spill.omni_range = 3.65
 		s.add_child(spill)
 		connect_grid(beacon,spill,LIVE,2.5)
+	column(s,Vector3(22,6.22,0),Color("9df3bc"),true)
+	column(s,Vector3(-22,6.22,0),Color("ffb268"),true)
+	column(s,Vector3(0,6.22,-11),Color("9abaff"),true)
 	column(s,Vector3(0,6.24,0),Color("80d4ff"),false)
 	column(s,Vector3(0,6.26,19.1),LIVE,true)
 	column(s,Vector3(-22,6.8,-18.6),Color("ac95ff"),true)
@@ -81,3 +93,68 @@ func column(s, pos: Vector3, tint: Color, switched: bool):
 		grid.append(update)
 	else:
 		update.call(true)
+
+var rotor: Node3D
+var copper: Node3D
+var flux: Node3D
+var core := StandardMaterial3D.new()
+var charge := 0.0
+var motes: Array[MultiMeshInstance3D] = []
+
+func install_dynamo(s):
+	var assembly := preload("res://art/dynamo.glb").instantiate()
+	s.add_child(assembly)
+	assembly.position = Vector3(0,5.03,20.94)
+	rotor = assembly.get_node("Rotor")
+	copper = assembly.get_node("Copper")
+	flux = assembly.get_node("Flux")
+	core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core.emission_enabled = true
+	flux.material_override = core
+	for node in assembly.get_children():
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	advance(0)
+	# Localised pools under fixtures, away from the deck and spawn vents.
+	for center in [Vector3(0,1.35,0),Vector3(0,1.35,17.7),Vector3(-22,1.35,-18.6),
+			Vector3(22,1.35,0),Vector3(-22,1.35,0),Vector3(0,1.35,-11)]:
+		add_motes(s,center)
+
+func add_motes(s, center: Vector3):
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = profile
+	batch.instance_count = 96
+	var cloud := MultiMeshInstance3D.new()
+	cloud.multimesh = batch
+	cloud.position = center
+	cloud.custom_aabb = AABB(Vector3(-3,-0.2,-3),Vector3(6,5.1,6))
+	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud.visibility_range_end = 27
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://motes.gdshader")
+	cloud.material_override = finish
+	for i in batch.instance_count:
+		var r := sqrt((i+0.5)/batch.instance_count)*2.45
+		var offset := Vector3(r*cos(2.4*i),0,r*sin(2.4*i))
+		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,offset))
+	s.add_child(cloud)
+	motes.append(cloud)
+	var hue := Color("b4deff") if center.z<10 else LIVE
+	if center.x==0 and center.z==0:
+		finish.set_shader_parameter("tint",hue)
+	else:
+		grid.append(func(on: bool): finish.set_shader_parameter("tint",hue if on else EMERGENCY))
+
+func advance(dt: float):
+	if active==1:
+		elapsed += dt
+		current.set_shader_parameter("elapsed",elapsed)
+	var target := 1.0 if active==1 else 0.0
+	charge = move_toward(charge,target,dt*(0.72 if target>0 else 1.1))
+	var speed := smoothstep(0.0,1.0,charge)
+	rotor.rotate_z(dt*speed*1.28)
+	copper.rotate_z(-dt*speed*0.42)
+	flux.rotate_z(dt*speed*0.68)
+	core.albedo_color = Color("b95018").lerp(LIVE,speed)
+	core.emission = core.albedo_color
+	core.emission_energy_multiplier = 0.22+speed*(2.4+0.38*sin(rotor.rotation.z*6.0))

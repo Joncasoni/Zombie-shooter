@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 20
+
+- Power Hall now has a moving alternator and illuminated conduits. Six rooms have drifting dust and three additional rooms have overhead light shafts. Run tests/preview_grid.tscn with F6 to cycle the grid.
+
 ## Gun Game
 
 - Longwatch, Starfall, Arcstring and Sundering follow Null Choir. The final sword deals 50 damage per swing and the regular knife deals 25. Survival keeps its original damage and vending pool.

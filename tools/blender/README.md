@@ -120,3 +120,19 @@ Omitting --bake-only regenerates the original poses and replaces manual edits.
 Godot blends from the last live pose, mirrors the fall, moves the hips and
 solves the legs. Use F6 on tests/preview_falls.tscn to inspect falls from
 attack poses at 70% speed. Each cycle reverses the fall direction.
+
+## Relay Nine pass 20
+
+The Power Hall alternator uses four concentric meshes in art/dynamo.glb.
+The Rotor, Copper and Flux objects pivot around their shared origin. Rim
+stays still. Godot drives speed and light from the breaker state.
+
+To regenerate the original Blender file and GLB from the project root run
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/dynamo.py
+```
+
+This replaces manual edits. To keep edits, export the scene from Blender
+as GLB with modifiers applied and Y up. Preserve the four object names.
+Run tests/preview_grid.tscn with F6 for the nine-second power cycle.

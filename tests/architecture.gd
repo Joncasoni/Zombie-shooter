@@ -30,6 +30,24 @@ func run():
 		for lamp in lamps:
 			check((lamp.light_color != s.lighting.EMERGENCY) == on,"grid lamp color")
 		check(s.get_child_count() == count,"reuse fixtures across grid changes")
+	var rig = s.lighting
+	check(rig.motes.size()==6,"bounded dust fields")
+	for field in rig.motes:
+		check(field.multimesh.mesh==rig.profile,"shared particle profile")
+	check(rig.charge==0 and rig.rotor.rotation.z==0,"idle alternator")
+	s.set_power(true)
+	rig.advance(0.75)
+	check(rig.charge>0 and rig.charge<1,"gradual startup")
+	check(rig.rotor.rotation.z*rig.copper.rotation.z<0,"counter rotation")
+	s.set_power(true)
+	check(rig.elapsed==0.75,"repeated network state preserves pulse")
+	rig.advance(1.0)
+	check(rig.charge==1 and rig.current.get_shader_parameter("elapsed")>1.0,"live conduits")
+	s.set_power(false)
+	rig.advance(1.5)
+	var stopped: Basis = rig.rotor.basis
+	rig.advance(0.5)
+	check(stopped.is_equal_approx(rig.rotor.basis) and rig.elapsed==0,"reset after shutdown")
 	for mesh in s.kit.meshes.values():
 		check(mesh.get_surface_count()==1 and mesh.get_aabb().has_volume(),"batched 3D geometry")
 	for i in s.VENTS.size():

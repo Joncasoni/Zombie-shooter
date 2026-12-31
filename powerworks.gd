@@ -3,6 +3,7 @@ extends RefCounted
 # The four existing steel columns remain the collision and navigation boundaries.
 const IRON := Color("34424c")
 const SEAM := Color("111920")
+const BUS := Color("96adb7")
 const EDGE := Color("95acb6")
 const COPPER := Color("c06a3b")
 const SAFETY := Color("ed973a")
@@ -84,7 +85,7 @@ func build(room) -> Node3D:
 			link(origin,origin+Vector3.BACK*3.82,0.282,IRON)
 			var bend := Vector3(x,5.77-j*0.43,21.23)
 			link(origin+Vector3.BACK*3.82,bend,0.272,IRON)
-			link(bend,Vector3(side*2.23,bend.y,bend.z),0.268,EDGE)
+			link(bend,Vector3(side*2.23,bend.y,bend.z),0.268,BUS)
 			for k in 5:
 				panel(Vector3(side*(2.74+k*0.79),bend.y,bend.z),Vector3(0.138,0.358,0.358),COPPER)
 		for j in 3:
@@ -125,6 +126,8 @@ func build(room) -> Node3D:
 			material.uv1_triplanar = true
 			material.uv1_world_triplanar = true
 			material.uv1_scale = Vector3.ONE*0.57
+		if color==BUS:
+			material.next_pass = room.lighting.current
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = BoxMesh.new()
