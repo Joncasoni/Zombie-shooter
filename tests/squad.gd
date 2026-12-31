@@ -8,6 +8,8 @@ var shooter := false
 var checked := false
 var spawned := false
 var done := false
+var airborne := false
+var slashed := false
 
 func _initialize():
 	game = load("res://main.tscn").instantiate()
@@ -35,6 +37,10 @@ func _physics_process(_dt):
 	if ready_frames==1:
 		print("Connected four, local ID ",game.multiplayer.get_unique_id())
 	if not guest:
+		for id in game.players:
+			if id!=1:
+				airborne = airborne or game.players[id].position.y>0.52
+				slashed = slashed or game.players[id].blade_time>0
 		game.countdown = 5
 		if ready_frames==10:
 			mine.position = Vector3(0,0,-4.5)
@@ -66,6 +72,12 @@ func _physics_process(_dt):
 			click.button_index = MOUSE_BUTTON_LEFT
 			click.pressed = true
 			Input.parse_input_event(click)
+		if ready_frames==48:
+			for code in [KEY_V,KEY_SPACE]:
+				var action := InputEventKey.new()
+				action.keycode = code
+				action.pressed = true
+				Input.parse_input_event(action)
 		if mine.points==110 and mine.kills==1:
 			if not checked:
 				print("Guest received kill and 110 points")
@@ -81,6 +93,9 @@ func _physics_process(_dt):
 
 func finish():
 	done = true
+	if not guest:
+		print("Host observed guest jump and strike: ", airborne," / ",slashed)
+		checked = checked and airborne and slashed
 	game.leave()
 	await create_timer(0.35).timeout
 	quit(0 if checked else 1)
