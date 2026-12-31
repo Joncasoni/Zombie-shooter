@@ -13,6 +13,9 @@ const CASING := [CERAMIC,Color("597974"),Color("ad5437"),Color("946374"),Color("
 var cells := []
 var metal := {}
 var slider := Node3D.new()
+var magazine: Node3D
+var mag_rest := Vector3.ZERO
+var pump_grip: Node3D
 
 func finish(m: MeshInstance3D, pos: Vector3, color: Color, lit:=false, mount: Node3D=self):
 	var key := color.to_html()+str(lit)
@@ -90,19 +93,21 @@ func build(gun: int,tier: int):
 	var d: float = LENGTH[gun]
 	var trim: Color = Plasma.COLORS[gun]
 	var paint: Color = CASING[gun]
-	var pump := gun in [2,5]
+	var pump := gun==5
 	var scope := gun in [4,6,7]
 	# Breech, lower chassis and recoil shroud.
 	shell(Vector3(0,-0.069,-0.07),0.103,0.107,0.204,0.019,GRAPHITE)
 	shell(Vector3(0,-0.12,0.013),0.078,0.18,0.102,0.013,BLACK).rotation.x = -0.32
 	shell(Vector3(0,0,-d*0.46),0.111,0.113,d,0.022,GRAPHITE,slider)
 	shell(Vector3(0,0.008,-0.08),0.121,0.106,0.163,0.018,paint,slider)
-	shell(Vector3(0,-0.012,-d*0.74),0.132,0.118,d*0.36,0.023,paint)
+	if gun not in [1,2]:
+		shell(Vector3(0,-0.012,-d*0.74),0.132,0.118,d*0.36,0.023,paint)
 	shell(Vector3(0,0.012,0.005),0.107,0.094,0.033,0.017,BLACK,slider)
 	shell(Vector3(0,0.01,0.021),0.087,0.068,0.007,0.011,EDGE,slider)
 	shell(Vector3(0,0.01,0.026),0.081,0.061,0.008,0.01,BLACK,slider)
-	barrel(Vector3(0,0,-d),0.047,0.143,GRAPHITE)
-	barrel(Vector3(0,0,-d-0.04),0.048,0.014,trim,true)
+	if gun!=2:
+		barrel(Vector3(0,0,-d),0.047,0.143,GRAPHITE)
+		barrel(Vector3(0,0,-d-0.04),0.048,0.014,trim,true)
 	# Protected glass charge gauge with individual recessed segments.
 	shell(Vector3(0,0.01,0.031),0.074,0.051,0.004,0.007,INK,slider)
 	for i in 6:
@@ -111,7 +116,7 @@ func build(gun: int,tier: int):
 		var r := box(cell_pos+Vector3.BACK*0.001,Vector3(0.005,0.01,0.001),trim,true,slider)
 		cells.append(r)
 	var mark := Label3D.new()
-	mark.text = "PIP   /   09" if gun==0 else "RLY   /   0%d"%gun
+	mark.text = ["PIP   /   09","BAND  32","HJ   /   8"][gun] if gun<3 else "RLY   /   0%d"%gun
 	mark.font_size = 64
 	mark.pixel_size = 0.00019
 	mark.outline_size = 0
@@ -120,11 +125,12 @@ func build(gun: int,tier: int):
 	slider.add_child(mark)
 	for side in [-1,1]:
 		var s := float(side)
-		# Offset dovetail sights. Thin luminous indices leave the centre clear.
-		shell(Vector3(0.036*s,0.066,0.0),0.027,0.032,0.034,0.006,STEEL,slider)
-		shell(Vector3(0.036*s,0.066,0.017),0.023,0.027,0.004,0.005,BLACK,slider)
-		box(Vector3(0.031*s,0.073,0.02),Vector3(0.004,0.009,0.002),trim,true,slider)
-		barrel(Vector3(0.039*s,0.063,0.02),0.0032,0.002,EDGE,false,slider)
+		if gun not in [1,2]:
+			# Offset dovetail sights. Thin luminous indices leave the centre clear.
+			shell(Vector3(0.036*s,0.066,0.0),0.027,0.032,0.034,0.006,STEEL,slider)
+			shell(Vector3(0.036*s,0.066,0.017),0.023,0.027,0.004,0.005,BLACK,slider)
+			box(Vector3(0.031*s,0.073,0.02),Vector3(0.004,0.009,0.002),trim,true,slider)
+			barrel(Vector3(0.039*s,0.063,0.02),0.0032,0.002,EDGE,false,slider)
 		for y in [-0.014,0.035]:
 			var at := Vector3(0.045*s,y,0.023)
 			barrel(at,0.0058,0.004,STEEL,false,slider)
@@ -132,17 +138,26 @@ func build(gun: int,tier: int):
 		box(Vector3(0.061*s,0.005,-0.082),Vector3(0.004,0.052,0.105),INK,false,slider)
 		for i in 6:
 			box(Vector3(0.064*s,0.006,-0.042-0.015*i),Vector3(0.005,0.037,0.006),STEEL,false,slider).rotation.x=0.32
-		box(Vector3(0.066*s,-0.011,-d*0.74),Vector3(0.004,0.037,d*0.29),BLACK)
-		box(Vector3(0.069*s,-0.01,-d*0.74),Vector3(0.003,0.005,d*0.21),trim,true)
+		if gun not in [1,2]:
+			box(Vector3(0.066*s,-0.011,-d*0.74),Vector3(0.004,0.037,d*0.29),BLACK)
+			box(Vector3(0.069*s,-0.01,-d*0.74),Vector3(0.003,0.005,d*0.21),trim,true)
 		for j in tier:
 			box(Vector3(0.061*s,0.025,-0.145+j*0.009),Vector3(0.004,0.016,0.004),trim,true,slider)
-	shell(Vector3(0,0.065,-d+0.05),0.019,0.048,0.025,0.005,BLACK)
-	box(Vector3(0,0.079,-d+0.065),Vector3(0.005,0.015,0.004),trim,true)
+	if gun not in [1,2]:
+		shell(Vector3(0,0.065,-d+0.05),0.019,0.048,0.025,0.005,BLACK)
+		box(Vector3(0,0.079,-d+0.065),Vector3(0.005,0.015,0.004),trim,true)
 	shell(Vector3(0,0.061,-0.083),0.065,0.009,0.135,0.004,BLACK,slider)
 	for k in 6:
 		shell(Vector3(0,0.066,-0.043-k*0.017),0.066,0.009,0.011,0.004,GRAPHITE,slider)
-	if gun==0:
-		pip_details(trim)
+	if gun<3:
+		load_pack(gun,trim)
+		match gun:
+			0: pip_details(trim)
+			1: bandrunner(trim,paint)
+			2: hatchjaw(trim,paint)
+		for group in [slider,magazine,pump_grip,self]:
+			merge_hardware(group)
+		return
 	if gun:
 		shell(Vector3(0,-0.114,-0.198),0.087,0.204,0.118,0.013,BLACK).rotation.x=0.16
 		for i in 7:
@@ -194,3 +209,137 @@ func pip_details(trim: Color):
 			box(Vector3(s*0.071,0.023,-0.234-k*0.016),Vector3(0.003,0.009,0.008),COPPER).rotation.x=0.37
 		shell(Vector3(s*0.04,0.05,-0.083),0.014,0.022,0.113,0.006,STEEL,slider)
 		barrel(Vector3(s*0.04,0.06,-0.088),0.002,0.091,trim,true,slider)
+	# Floating ceramic bridge with a visible split slide and a locking cam.
+	for s in [-1.0,1.0]:
+		shell(Vector3(s*0.052,0.041,-0.089),0.026,0.028,0.119,0.008,CERAMIC,slider)
+		shell(Vector3(s*0.053,0.038,-0.02),0.023,0.03,0.013,0.006,COPPER,slider)
+		for j in 4:
+			shell(Vector3(s*0.061,0.018,-0.077-j*0.019),0.015,0.054,0.01,0.004,CERAMIC,slider).rotation.x = 0.32
+		shell(Vector3(s*0.04,0.05,-0.258),0.027,0.02,0.078,0.008,CERAMIC)
+		for j in 3:
+			box(Vector3(0.04*s,0.061,-0.24-j*0.016),Vector3(0.018,0.004,0.008),INK)
+		shell(Vector3(s*0.043,-0.029,0.014),0.025,0.018,0.038,0.006,CERAMIC,slider)
+		barrel(Vector3(s*0.043,-0.029,0.034),0.005,0.004,BLACK,false,slider)
+		shell(Vector3(s*0.019,-0.027,0.021),0.018,0.008,0.013,0.003,COPPER,slider)
+	shell(Vector3(0,0.063,-0.095),0.035,0.017,0.123,0.006,INK,slider)
+	shell(Vector3(0,0.071,-0.094),0.018,0.007,0.109,0.003,COPPER,slider)
+	box(Vector3(0,0.075,-0.092),Vector3(0.006,0.002,0.09),trim,true,slider)
+
+# An independent power pack preserves its geometry while the reload hand moves it.
+func load_pack(gun: int,trim: Color):
+	magazine = Node3D.new()
+	pump_grip = Node3D.new()
+	add_child(magazine)
+	add_child(pump_grip)
+	mag_rest = [Vector3(0,-0.177,0.03),Vector3(0,-0.155,-0.208),Vector3(0,-0.144,-0.195)][gun]
+	magazine.position = mag_rest
+	magazine.rotation.x = -0.32 if gun==0 else 0.0
+	var dims: Vector3 = [Vector3(0.062,0.163,0.081),Vector3(0.085,0.202,0.108),Vector3(0.123,0.154,0.105)][gun]
+	var toe := Vector3.DOWN*(dims.y*0.5-0.01)
+	shell(Vector3.ZERO,dims.x,dims.y,dims.z,0.01,GRAPHITE,magazine)
+	shell(toe,dims.x+0.011,0.026,dims.z+0.01,0.008,BLACK,magazine)
+	shell(toe+Vector3.UP*0.016,dims.x+0.004,0.007,dims.z+0.003,0.003,COPPER,magazine)
+	for side in [-1.0,1.0]:
+		var offset := Vector3(side*dims.x*0.5,0,0)
+		shell(offset,0.008,dims.y*0.58,0.042,0.003,INK,magazine)
+		for i in 5:
+			box(offset+Vector3(0.005*side,(i-2)*dims.y*0.09,0),Vector3(0.002,0.007,0.022),trim,true,magazine)
+		box(Vector3(side*dims.x*0.21,0,dims.z*0.5),Vector3(0.01,dims.y*0.67,0.007),BLACK,false,magazine)
+		barrel(Vector3(side*dims.x*0.19,dims.y*0.5,0),0.009,dims.z*0.69,COPPER,false,magazine)
+	if gun!=0:
+		shell(Vector3(0,-0.081,mag_rest.z),dims.x+0.026,0.073,dims.z+0.021,0.013,BLACK)
+		shell(Vector3(0,-0.113,mag_rest.z),dims.x+0.03,0.018,dims.z+0.023,0.007,STEEL)
+
+func bandrunner(trim: Color,paint: Color):
+	# Narrow split handguard, green induction coils and a protected aperture sight.
+	shell(Vector3(0,-0.077,-0.372),0.118,0.092,0.165,0.019,BLACK)
+	shell(Vector3(0,-0.005,-0.429),0.114,0.121,0.287,0.021,INK)
+	barrel(Vector3(0,0,-0.575),0.066,0.037,paint)
+	barrel(Vector3(0,0,-0.605),0.054,0.02,STEEL)
+	for j in 5:
+		barrel(Vector3(0,0,-0.189-0.021*j),0.062,0.011,trim,true)
+	for side in [-1.0,1.0]:
+		var s := float(side)
+		shell(Vector3(0.059*s,0.011,-0.259),0.033,0.102,0.166,0.011,paint)
+		barrel(Vector3(0.069*s,0.05,-0.259),0.011,0.162,BLACK)
+		barrel(Vector3(0.069*s,0.05,-0.176),0.006,0.006,COPPER)
+		shell(Vector3(0.053*s,0.019,-0.438),0.033,0.082,0.243,0.012,paint)
+		for i in 7:
+			var z := -0.342-i*0.029
+			box(Vector3(0.07*s,0.023,z),Vector3(0.006,0.041,0.017),INK).rotation.x = -0.32
+			box(Vector3(0.073*s,0.026,z),Vector3(0.003,0.021,0.006),trim,true).rotation.x = -0.32
+			shell(Vector3(0.053*s,0.061,z),0.024,0.008,0.015,0.003,BLACK)
+		shell(Vector3(s*0.061,-0.02,-0.081),0.022,0.034,0.179,0.008,paint,slider)
+		barrel(Vector3(s*0.066,0.023,-0.081),0.01,0.171,BLACK,false,slider)
+		barrel(Vector3(s*0.066,0.023,0.006),0.005,0.005,trim,true,slider)
+		shell(Vector3(s*0.051,0.051,-0.085),0.032,0.025,0.152,0.01,paint,slider)
+	# Frame the reticle at the sight line, leaving the central target clear.
+	for i in 10:
+		var angle := i*TAU/10.0
+		var radial := Vector3(sin(angle),cos(angle),0)
+		var at := Vector3(0,0.104,-0.09)+radial*0.05
+		shell(at,0.036,0.014,0.046,0.004,BLACK).rotation.z = -angle
+		shell(at+Vector3.BACK*0.023,0.031,0.009,0.005,0.002,STEEL).rotation.z = -angle
+		if i in [2,5,8]:
+			box(at+Vector3.BACK*0.027,Vector3(0.015,0.004,0.002),trim,true).rotation.z = -angle
+	shell(Vector3(0,0.061,-0.422),0.045,0.013,0.274,0.005,GRAPHITE)
+	for k in 11:
+		shell(Vector3(0,0.071,-0.31-k*0.023),0.046,0.012,0.013,0.004,STEEL)
+
+func hatchjaw(trim: Color,paint: Color):
+	# Two parallel accelerator banks, chunky scalloped pump and twin pressure caps.
+	barrel(Vector3(0,-0.088,-0.476),0.034,0.49,STEEL)
+	shell(Vector3(0,-0.091,-0.43),0.143,0.091,0.191,0.021,INK,pump_grip)
+	for k in 7:
+		shell(Vector3(0,-0.091,-0.352-k*0.026),0.151,0.1,0.014,0.02,GRAPHITE,pump_grip)
+	for s in [-1.0,1.0]:
+		var x: float = 0.057*s
+		barrel(Vector3(x,0,-0.477),0.053,0.54,GRAPHITE)
+		barrel(Vector3(x,0,-0.75),0.057,0.063,BLACK)
+		barrel(Vector3(x,0,-0.734),0.059,0.009,COPPER)
+		barrel(Vector3(x,0,-0.777),0.059,0.008,trim,true)
+		shell(Vector3(x,0,-0.634),0.111,0.13,0.138,0.023,paint)
+		for j in 4:
+			shell(Vector3(x,0.066,-0.59-j*0.028),0.059,0.007,0.015,0.003,BLACK)
+		for j in 7:
+			barrel(Vector3(x,0,-0.271-j*0.04),0.055,0.013,COPPER if j%3==0 else BLACK)
+		shell(Vector3(x,0,-0.178),0.126,0.139,0.163,0.025,paint)
+		shell(Vector3(x,0,-0.107),0.128,0.141,0.019,0.026,STEEL)
+		var cap := Vector3(s*0.084,0.007,-0.09)
+		for j in 5:
+			barrel(cap+Vector3.BACK*0.006*j,0.037-0.006*j,0.008,[BLACK,STEEL,INK,trim,BLACK][j],j==3)
+		for j in 3:
+			shell(Vector3(0.121*s,0,-0.144-j*0.035),0.007,0.063,0.021,0.003,INK).rotation.x = 0.4
+		shell(Vector3(0.042*s,0.066,-0.016),0.032,0.046,0.049,0.008,paint,slider)
+		shell(Vector3(0.042*s,0.066,0.009),0.026,0.039,0.006,0.006,BLACK,slider)
+		box(Vector3(0.037*s,0.079,0.014),Vector3(0.01,0.005,0.003),trim,true,slider)
+	shell(Vector3(0,0.042,-0.49),0.041,0.046,0.46,0.012,STEEL)
+	shell(Vector3(0,0.077,-0.675),0.021,0.036,0.028,0.006,BLACK)
+	box(Vector3(0,0.088,-0.66),Vector3(0.008,0.009,0.003),trim,true)
+
+# Batch rigid fittings by finish per moving part. Gauge cells need independent visibility.
+func merge_hardware(mount: Node3D):
+	var groups := {}
+	for part in mount.get_children():
+		if not part is MeshInstance3D or part in cells:
+			continue
+		var mat = part.material_override
+		if not groups.has(mat):
+			groups[mat] = SurfaceTool.new()
+			groups[mat].begin(Mesh.PRIMITIVE_TRIANGLES)
+		var batch: SurfaceTool = groups[mat]
+		var arrays = part.mesh.surface_get_arrays(0)
+		var tx: Transform3D = part.transform
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var order = arrays[Mesh.ARRAY_INDEX]
+		for idx in (range(verts.size()) if order==null else order):
+			batch.set_normal(tx.basis*normals[idx])
+			batch.add_vertex(tx*verts[idx])
+		part.free()
+	for mat in groups:
+		var hardware := MeshInstance3D.new()
+		hardware.mesh = groups[mat].commit()
+		hardware.material_override = mat
+		hardware.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mount.add_child(hardware)

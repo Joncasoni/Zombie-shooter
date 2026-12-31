@@ -69,6 +69,9 @@ func run():
 	g.begin("solo")
 	check(not g.station.powered,"reset grid")
 	g.leave()
+	g.feedback.menu_music.stop()
+	g.feedback.map_music.stop()
+	await create_timer(0.15).timeout
 	g.queue_free()
 	await create_timer(0.25).timeout
 	print("Surge failures: ",failures)

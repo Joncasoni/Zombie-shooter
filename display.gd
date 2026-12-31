@@ -39,11 +39,14 @@ var wave := Label.new()
 var vitals := Label.new()
 var ammo := Label.new()
 var reserve := Label.new()
+var bonus := Label.new()
 var prompt := Label.new()
 var reticle := Label.new()
 var camera: Camera3D
 const Armory = preload("res://armory.gd")
 var weapon: Armory
+const Hands = preload("res://hands.gd")
+var hands: Hands
 var flash: OmniLight3D
 var current := -1
 var current_tier := -1
@@ -140,6 +143,10 @@ func setup(session):
 	reserve.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	reserve.position += Vector2(-289,90)
 	reserve.size.x = 264
+	text(bonus,hud,"",17)
+	plate(bonus,Color("60ffcf"))
+	bonus.position = Vector2(26,66)
+	bonus.hide()
 	text(prompt,hud,"",20)
 	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -417,6 +424,7 @@ func equip(p: Actor):
 	current = p.weapon
 	current_tier = p.tier
 	weapon.build(current,current_tier if current else 0)
+	hands = Hands.new(weapon,current) if current<3 else null
 	flash.light_color = Armory.Plasma.COLORS[current]
 
 func _input(event):
@@ -494,7 +502,8 @@ func update_display(p: Actor,dt: float):
 		return
 	if current!=p.weapon or current_tier!=p.tier:
 		equip(p)
-	if last_shot!=p.shots:
+	var fired := last_shot!=p.shots
+	if fired:
 		last_shot = p.shots
 		kick = 1
 
@@ -504,23 +513,28 @@ func update_display(p: Actor,dt: float):
 	marker -= dt
 	kick = maxf(0,kick-dt*8)
 	flash.light_energy = 4.0 if kick>0.62 else 0.0
-	knife.visible = p.blade_time>0 and p.hp>0
+	knife.visible = (p.blade_time>0 or p.sword_time>0) and p.hp>0
 	if knife.visible:
-		knife.pose(1.0-p.blade_time/Actor.SWING)
+		knife.pose(1.0-p.blade_time/Actor.SWING,p.sword_time>0)
 	var ads := aiming and p.reload_time<=0 and not knife.visible
 	var dip := sin(PI*p.reload_time/float(Actor.GUNS[current][4])) if p.reload_time>0 else 0.0
 	camera.fov = lerpf(camera.fov,54 if ads else 78,minf(dt*14,1))
 	camera.rotation.x = p.pitch
 	camera.position.y = p.eye if p.hp else 0.55
-	weapon.visible = p.hp>0 and p.blade_time<0.5
-	weapon.show_charge(float(p.magazines[p.slot])/Actor.GUNS[current][2],kick)
+	weapon.visible = p.hp>0 and p.blade_time<0.5 and p.sword_time<=0
+	weapon.show_charge(1.0 if p.infinite_time>0 else float(p.magazines[p.slot])/Actor.GUNS[current][2],kick)
 	var dest := Vector3(0,-0.128 if current in [4,6,7] else -0.104,-0.31) if ads else Vector3(0.21,-0.215,-0.385)
 	dest.y -= 0.48*smoothstep(0.0,0.12,p.blade_time)
-	dest.y += 0.005*sin(p.step)-dip*0.16
-	var recoil: float = kick*Actor.KICK[current]*(0.72 if ads else 1.0)
-	dest.z += recoil*0.055
-	weapon.position = weapon.position.lerp(dest,minf(dt*20,1))
-	weapon.rotation = Vector3(recoil*0.084,0 if ads else 0.065,dip*0.83-p.slide_left*0.38)
+	dest.y += 0.005*sin(p.step)
+	if hands:
+		var progress := 1.0-p.reload_time/float(Actor.GUNS[current][4]) if p.reload_time>0 else 0.0
+		hands.animate(dt,fired,progress,ads,dest,p.slide_left)
+	else:
+		dest.y -= dip*0.16
+		var recoil: float = kick*Actor.KICK[current]*(0.72 if ads else 1.0)
+		dest.z += recoil*0.055
+		weapon.position = weapon.position.lerp(dest,minf(dt*20,1))
+		weapon.rotation = Vector3(recoil*0.084,0 if ads else 0.065,dip*0.83-p.slide_left*0.38)
 	reticle.text = "×" if marker>0 else "+"
 	reticle.modulate = Color.ORANGE_RED if marker>0 or p.hurt>2.85 else Color.WHITE
 	wave.text = "ROUND %02d    /    %d LEFT    •    %d/4"%[game.wave,game.remaining+game.incoming()+game.infected.size(),game.players.size()]
@@ -540,16 +554,31 @@ func update_display(p: Actor,dt: float):
 	var rounds := "RELOADING" if p.reload_time>0 else "%d  /  %d"%[p.magazines[p.slot],p.reserves[p.slot]]
 	if p.magazines[p.slot]+p.reserves[p.slot]==0:
 		rounds = "OUT OF AMMO"
+	if p.infinite_time>0:
+		rounds = "UNLIMITED"
+	bonus.text = ""
+	if p.infinite_time>0:
+		bonus.text = "INFINITE AMMO    %ds"%ceili(p.infinite_time)
+	if p.sword_time>0:
+		if p.infinite_time>0:
+			bonus.text += "     /     "
+		bonus.text += "PLASMA SWORD    %ds    [%s] Swing"%[ceili(p.sword_time),controls.label_for("fire",driven)]
+	bonus.visible = p.hp>0 and not bonus.text.is_empty()
 	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.GUNS[current][0],Actor.TIERS[p.tier] if current else "",rounds]
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
+	if p.sword_time>0:
+		ammo.text = "PLASMA SWORD\nReturns to "+Actor.GUNS[current][0]
+		ammo.modulate = Color("83eaff")
 	reserve.text = "%d    EMPTY"%[other+1]
 	reserve.modulate = Color("b1c1ce")
 	if p.guns[other]>=0:
 		reserve.text = "[%s]    %d    %s    %d/%d"%[controls.label_for("swap",driven),other+1,Actor.GUNS[p.guns[other]][0],p.magazines[other],p.reserves[other]]
 		reserve.modulate = Actor.TINTS[p.tiers[other]] if p.guns[other] else Color.WHITE
+	reserve.visible = p.sword_time<=0
 	prompt.text = ""
 	prompt.modulate = Color.WHITE
 	var key := "["+controls.label_for("use",driven)+"]  "
+	game.station.show_price(p.refill_price())
 	var shop: int = game.station_near(p)
 	var gate: int = game.gate_near(p)
 	var vent: int = game.vent_near(p)
@@ -598,8 +627,8 @@ func refill_prompt(p: Actor,slot: int,key: String):
 	if missing<=0:
 		prompt.text = "%s   /   RESERVE FULL"%spec[0]
 	else:
-		prompt.text = key+"%s ammo   +%d   •   %d PTS"%[spec[0],missing,Actor.REFILL_PRICE]
-		prompt.modulate = Color.AQUAMARINE if p.points>=Actor.REFILL_PRICE else Color.SALMON
+		prompt.text = key+"%s ammo   +%d   •   %d PTS"%[spec[0],missing,p.refill_price()]
+		prompt.modulate = Color.AQUAMARINE if p.points>=p.refill_price() else Color.SALMON
 
 func set_volume(value: float):
 	AudioServer.set_bus_mute(0,value<=0)

@@ -21,8 +21,23 @@ var seals := []
 var pressure := []
 var rest := []
 
+const Pickup = preload("res://pickup.gd")
+const AMMO_INTERVAL := 5
+const AMMO_SECONDS := 30.0
+const SWORD_CHANCE := 0.02
+const SWORD_SECONDS := 10.0
+const SWORD_DAMAGE := 900
+var drops := {}
+var drop_serial := 0
+var last_ammo_wave := 0
+var loot_rng := RandomNumberGenerator.new()
+
 func reset_station():
 	feedback.reset()
+	for item in drops.values():
+		item.queue_free()
+	drops.clear()
+	last_ammo_wave = 0
 	station.set_doors(0)
 	station.set_power(false)
 	seals.resize(Station.VENTS.size())
@@ -145,6 +160,9 @@ func add_player(id: int):
 			location = point
 			break
 	var p := spawn_at(location,false)
+	# Late joins share the squad's remaining time, never a fresh duration.
+	if not players.is_empty():
+		p.infinite_time = players.values()[0].infinite_time
 	players[id] = p
 	p.roll()
 	input_age[id] = 0.0
@@ -215,8 +233,12 @@ func broadcast_state():
 	for id in infected:
 		var z: Actor = infected[id]
 		horde[id] = [z.position,z.rotation.y,z.species]
+	var loot := {}
+	for id in drops:
+		var item: Pickup = drops[id]
+		loot[id] = [item.kind,item.position,item.life]
 	# Compact the repeated actor fields before ENet packs the unreliable update.
-	var state := var_to_bytes([squad,horde,wave,remaining,countdown,finished,waiting,station.opened,seals,pressure,station.powered])
+	var state := var_to_bytes([squad,horde,wave,remaining,countdown,finished,waiting,station.opened,seals,pressure,station.powered,loot])
 	snapshot.rpc(state.compress(FileAccess.COMPRESSION_ZSTD),state.size())
 
 @rpc("authority","call_remote","unreliable_ordered",2)
@@ -224,10 +246,10 @@ func snapshot(packet: PackedByteArray, size: int):
 	if size<=0 or size>65536:
 		return
 	var state = bytes_to_var(packet.decompress(size,FileAccess.COMPRESSION_ZSTD))
-	if state is Array and state.size()==11:
+	if state is Array and state.size()==12:
 		apply_state.callv(state)
 
-func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wait: float, over: bool, lobby: bool, doors: int, plates: Array, hits: Array, power_on: bool):
+func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wait: float, over: bool, lobby: bool, doors: int, plates: Array, hits: Array, power_on: bool, loot := {}):
 	var local := multiplayer.get_unique_id()
 	if not squad.has(local):
 		return
@@ -244,6 +266,15 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 	station.set_power(power_on)
 	seals = plates
 	pressure = hits
+	for id in drops.keys():
+		if not loot.has(id):
+			drops[id].queue_free()
+			drops.erase(id)
+	for id in loot:
+		var data: Array = loot[id]
+		if not drops.has(id):
+			add_drop(id,data[0],data[1])
+		drops[id].life = data[2]
 	for id in players.keys():
 		if not squad.has(id):
 			remove_player(id)
@@ -322,6 +353,8 @@ func _physics_process(dt: float):
 			a.animate(dt,speed)
 	if not finished or feedback.last_vitals_changed(mine):
 		feedback.tick(self,mine,dt)
+	for item in drops.values():
+		item.animate()
 	view.update_display(mine,dt)
 
 func station_near(p: Actor) -> int:
@@ -356,12 +389,15 @@ func simulate(dt: float):
 			handle_gun(p,dt)
 		else:
 			p.blade_time = 0.0
+			p.sword_time = 0.0
+			p.infinite_time = maxf(0.0,p.infinite_time-dt)
 		p.buttons &= ~EDGES
 	if live.is_empty():
 		finished = true
 		return
 	if waiting:
 		return
+	advance_drops(dt)
 	if countdown>0:
 		countdown -= dt
 		return
@@ -372,12 +408,17 @@ func simulate(dt: float):
 		next_wave()
 
 func handle_gun(p: Actor,dt: float):
+	p.infinite_time = maxf(0.0,p.infinite_time-dt)
+	if p.sword_time>0:
+		p.sword_time = maxf(0.0,p.sword_time-dt)
+		if p.sword_time==0:
+			p.blade_time = 0.0
 	p.cooldown -= dt
 	p.hurt -= dt
 	if p.hurt < 0:
 		p.hp = mini(100,p.hp+1)
 		p.hurt = 0.045
-	if p.buttons&Actor.KNIFE and p.blade_time<=0:
+	if (p.buttons&Actor.KNIFE or (p.sword_time>0 and p.buttons&FIRE)) and p.blade_time<=0:
 		p.blade_time = Actor.SWING
 		p.reload_time = 0.0
 		p.patch_time = 0
@@ -405,6 +446,8 @@ func handle_gun(p: Actor,dt: float):
 				var shop := station_near(p)
 				if shop!=2 or station.powered:
 					p.buy(shop)
+	if p.sword_time>0:
+		return
 	if p.buttons & SWITCH:
 		p.swap_guns()
 	var spec: Array = Actor.GUNS[p.weapon]
@@ -416,10 +459,11 @@ func handle_gun(p: Actor,dt: float):
 			var loaded := mini(spec[2]-p.magazines[slot],p.reserves[slot])
 			p.magazines[slot] += loaded
 			p.reserves[slot] -= loaded
-	elif p.reserves[slot]>0 and p.magazines[slot]<spec[2] and (p.buttons & RELOAD or p.magazines[slot]==0):
+	elif p.infinite_time<=0 and p.reserves[slot]>0 and p.magazines[slot]<spec[2] and (p.buttons & RELOAD or p.magazines[slot]==0):
 		p.reload_time = spec[4]
-	elif p.buttons & FIRE and p.cooldown<=0 and p.magazines[slot]>0:
-		p.magazines[slot] -= 1
+	elif p.buttons & FIRE and p.cooldown<=0 and (p.infinite_time>0 or p.magazines[slot]>0):
+		if p.infinite_time<=0:
+			p.magazines[slot] -= 1
 		p.cooldown = spec[3]
 		p.shots += 1
 		shoot(p,spec)
@@ -473,14 +517,60 @@ func resolve_kill(p: Actor,z: Actor):
 	if z.hp<=0:
 		p.award(100)
 		p.kills += 1
+		if wave>0 and wave%AMMO_INTERVAL==0 and wave!=last_ammo_wave:
+			last_ammo_wave = wave
+			spawn_drop(Pickup.AMMO,z.position)
+		elif loot_rng.randf()<SWORD_CHANCE:
+			spawn_drop(Pickup.SWORD,z.position)
 		infected.erase(infected.find_key(z))
 		z.collision_layer = 0
 		z.queue_free()
 
+func spawn_drop(kind: int,pos: Vector3):
+	drop_serial += 1
+	add_drop(drop_serial,kind,pos)
+
+func add_drop(id: int,kind: int,pos: Vector3):
+	var item := Pickup.new()
+	item.position = pos
+	item.build(kind)
+	add_child(item)
+	drops[id] = item
+
+# Only the simulation host awards pickups. Guests mirror the host's remaining
+# items, so packet loss and late joins don't duplicate a collection.
+func advance_drops(dt: float):
+	for id in drops.keys():
+		var item: Pickup = drops[id]
+		item.life -= dt
+		if item.life>0:
+			var nearest := 1.3*1.3
+			var collector: Actor
+			for p: Actor in players.values():
+				var dist := item.position.distance_squared_to(p.position)
+				if p.hp<=0 or dist>nearest or (item.kind==Pickup.SWORD and p.sword_time>0):
+					continue
+				var ray := PhysicsRayQueryParameters3D.create(p.position+Vector3.UP,item.position+Vector3.UP,1)
+				if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+					collector = p
+					nearest = dist
+			if not collector:
+				continue
+			if item.kind==Pickup.AMMO:
+				for p: Actor in players.values():
+					p.infinite_time = AMMO_SECONDS
+					p.reload_time = 0.0
+			else:
+				collector.sword_time = SWORD_SECONDS
+				collector.blade_time = 0.0
+				collector.reload_time = 0.0
+		item.queue_free()
+		drops.erase(id)
+
 func knife_contact(p: Actor):
 	var forward := -p.basis.z
 	var best: Actor
-	var distance := 1.65
+	var distance := 3.15 if p.sword_time>0 else 1.65
 	for z: Actor in infected.values():
 		var delta := z.position-p.position
 		var flat := delta.slide(Vector3.UP)
@@ -489,6 +579,12 @@ func knife_contact(p: Actor):
 		if flat.length()>0.2 and flat.normalized().dot(forward)<0.62:
 			continue
 		if clear_path(p,z):
+			if p.sword_time>0:
+				z.hp -= SWORD_DAMAGE
+				p.hit += 1
+				p.award(10)
+				resolve_kill(p,z)
+				continue
 			best = z
 			distance = delta.length()
 	if best:
@@ -592,6 +688,9 @@ func chase(z: Actor,live: Array,dt: float):
 	if delta.length()<1.35 and clear_path(z,prey):
 		if z.cooldown<=0 and prey.hp>0:
 			prey.hp = maxi(0,prey.hp-34)
+			if prey.hp==0:
+				prey.sword_time = 0.0
+				prey.blade_time = 0.0
 			if z.species==Actor.Species.SIPHON:
 				prey.stamina = 0
 				prey.recovery = 1.4

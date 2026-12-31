@@ -1,5 +1,11 @@
 # Unreleased
 
+## Relay Nine graphics pass 3 and enemy drops
+
+- Reworked Pip-9, Bandrunner and Hatchjaw models, sights, recoil, gloved grips and magazine changes. The Hatchjaw support hand follows the pump.
+- Added a guaranteed squad ammo pickup every fifth round and a rare ten-second plasma sword. Pickups, timers and wall prices are synchronized by the host. All players need this version for multiplayer.
+- Wall ammo starts at 250 points and costs 100 more after each successful refill per player. Both wall signs show your current price.
+
 ## Player damage audio
 
 - Play the fourth human hit reaction at its recorded pitch and level, with quieter positional audio for teammates.

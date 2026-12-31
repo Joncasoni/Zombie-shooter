@@ -6,9 +6,10 @@ const CORE := Color("a3ffff")
 const GLOVE := Color("242937")
 var grip := Armory.new()
 var sleeve := Node3D.new()
+var plasma := Node3D.new()
 
 # Manufacture the blade from asymmetric plates. Coordinates are in millimetres.
-func plate(outline: PackedVector2Array, thickness: float, tint: Color, hot := false):
+func plate(outline: PackedVector2Array, thickness: float, tint: Color, hot := false, mount: Node3D=grip):
 	var faces := Geometry2D.triangulate_polygon(outline)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -27,7 +28,7 @@ func plate(outline: PackedVector2Array, thickness: float, tint: Color, hot := fa
 	st.generate_normals()
 	var piece := MeshInstance3D.new()
 	piece.mesh = st.commit()
-	grip.finish(piece,Vector3.ZERO,tint,hot)
+	grip.finish(piece,Vector3.ZERO,tint,hot,mount)
 	piece.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 func build():
@@ -61,9 +62,28 @@ func build():
 	grip.shell(Vector3(0,0,0.18),0.132,0.122,0.32,0.027,GLOVE,sleeve)
 	grip.barrel(Vector3(0,0,0.04),0.074,0.053,Armory.GRAPHITE,false,sleeve)
 	grip.barrel(Vector3(0,0,0.045),0.075,0.006,CYAN,true,sleeve)
+	grip.add_child(plasma)
+	# Emitter jaws and a longer split edge extend around the existing knife.
+	for side in [-1,1]:
+		grip.shell(Vector3(side*0.054,0.136,0),0.026,0.129,0.048,0.008,Armory.GRAPHITE,plasma)
+		grip.box(Vector3(side*0.054,0.154,0.025),Vector3(0.011,0.071,0.003),CORE,true,plasma)
+	plate([Vector2(-53,140),Vector2(-44,818),Vector2(18,975),Vector2(38,745),Vector2(47,144)],10,Color("04718d"),true,plasma)
+	plate([Vector2(-53,140),Vector2(-44,818),Vector2(18,975),Vector2(-13,775),Vector2(-22,154)],11,CYAN,true,plasma)
+	plate([Vector2(-52,143),Vector2(-44,818),Vector2(18,975),Vector2(-29,800),Vector2(-37,148)],12,CORE,true,plasma)
+	plate([Vector2(2,153),Vector2(7,663),Vector2(18,882),Vector2(38,145)],12,Armory.INK,false,plasma)
+	plate([Vector2(24,150),Vector2(15,736),Vector2(35,151)],13,CORE,true,plasma)
+	for i in 8:
+		grip.box(Vector3(-0.008,0.191+i*0.048,0.013),Vector3(0.013,0.006,0.003),CORE,true,plasma).rotation.z = 0.5
+	var spill := OmniLight3D.new()
+	spill.light_color = CYAN
+	spill.light_energy = 1.6
+	spill.omni_range = 2.2
+	spill.position = Vector3(0,0.42,0)
+	plasma.add_child(spill)
 	pose(0)
 
-func pose(progress: float):
+func pose(progress: float, powered:=false):
+	plasma.visible = powered
 	var draw := smoothstep(0.0,0.19,progress)
 	var cut := smoothstep(0.16,0.48,progress)
 	var retract := smoothstep(0.47,0.96,progress)
@@ -71,6 +91,11 @@ func pose(progress: float):
 	grip.position = Vector3(0.38-0.07*draw-0.35*cut+0.22*retract,
 		-0.72+0.64*draw-0.094*cut-0.57*retract,-0.35-0.18*reach)
 	grip.rotation = Vector3(-0.23-0.13*reach,0.22-0.5*cut,0.18+1.19*cut)
+	if powered:
+		var sweep := smoothstep(0.12,0.52,progress)-smoothstep(0.54,1.0,progress)
+		var windup := sin(PI*smoothstep(0.0,0.22,progress))
+		grip.position = Vector3(0.32+0.055*windup-0.52*sweep,-0.25+0.08*reach-0.042*sweep,-0.435-0.09*reach)
+		grip.rotation = Vector3(-0.74-0.40*reach,0.28-0.56*sweep,0.07-0.34*windup+1.32*sweep)
 	# Keep the wrist attached while the forearm pivots toward the shoulder.
 	sleeve.position = grip.transform*Vector3(0.06,-0.033,0)
 	sleeve.basis = Basis.looking_at(sleeve.position-Vector3(0.36,-0.39,0.08))

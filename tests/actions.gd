@@ -27,6 +27,7 @@ func run():
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.begin("solo")
+	game.loot_rng.seed = 43 # Keep the ordinary knife test free from random sword drops.
 	game.countdown = 20
 	var p = game.players[1]
 	for i in 15:

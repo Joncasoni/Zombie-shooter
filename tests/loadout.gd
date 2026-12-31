@@ -104,7 +104,7 @@ func run():
 	check(p.points==750 and p.slot==1 and p.guns==[1,4],"no charge or replacement at full reserve")
 	p.offer = 1
 	p.quality = 2
-	p.points = 1200
+	p.points = 1300 # 950 for the gun and 350 for the second refill
 	p.buy(2)
 	p.reserves = [0,0]
 	check(p.wall_slot(0)==1,"prefer equipped if carrying duplicate guns")

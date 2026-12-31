@@ -41,8 +41,29 @@ func run():
 	check(p.points==250 and p.weapon==0 and p.reserves[1]==160,"holstered wall refill")
 	g.handle_gun(p,0.016)
 	check(p.points==250 and p.reserves==[0,160],"no charge for a full reserve")
+	p.reserves[1] = 1
+	g.view.update_display(p,0.016)
+	check(g.station.ammo_signs.size()==2 and "350" in g.station.ammo_signs[1].text,"second wall shows personal price")
+	check("350 PTS" in g.view.prompt.text,"next price shown, full and failed attempts do not increase cost")
+	p.points = 349
+	p.buy(0)
+	check(p.points==349 and p.refills==1,"second purchase rejects stale price")
+	p.points = 350
+	p.buy(0)
+	check(p.points==0 and p.refill_price()==450,"second refill")
+	g.next_wave()
+	p.points = 1250
+	p.buy(1)
+	p.reserves[p.slot] = 0
+	p.buy(1)
+	check(p.points==0 and p.refill_price()==550,"price follows player across rounds and walls")
+	g.add_player(2)
+	check(g.players[2].refill_price()==250,"teammate has independent pricing")
 	g.leave()
 	print("Ammo failures: ",failures)
+	g.feedback.menu_music.stop()
+	g.feedback.map_music.stop()
+	await create_timer(0.15).timeout
 	g.queue_free()
 	await create_timer(0.25).timeout
 	quit(1 if failures else 0)

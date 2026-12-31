@@ -22,7 +22,13 @@ const SWING := 0.6
 const IMPACT := SWING*0.68
 var blade_time := 0.0
 var blade_mesh: Node3D
-const REFILL_PRICE := 250
+var infinite_time := 0.0
+var sword_time := 0.0
+var refills := 0
+
+func refill_price() -> int:
+	return 250+100*refills
+
 const GUNS = [
 	# Display name, damage per pellet, magazine, fire interval, reload time, pellets, reserve capacity
 	["Pip-9",42,12,0.25,1.2,1,60],
@@ -98,8 +104,10 @@ func buy(which: int):
 	var owned := wall_slot(which)
 	if owned!=EMPTY:
 		var capacity: int = GUNS[guns[owned]][6]
-		if points>=REFILL_PRICE and reserves[owned]<capacity:
-			points -= REFILL_PRICE
+		var price := refill_price()
+		if points>=price and reserves[owned]<capacity:
+			points -= price
+			refills += 1
 			reserves[owned] = capacity
 		return
 	var cost: int = [650,800,950][which]
@@ -377,8 +385,13 @@ func animate(dt: float, _speed: float):
 		model.rotation.x = -0.115
 		model.position.y = 0.034*bounce
 		return
-	blade_mesh.visible = blade_time>0 and hp>0
-	blade_mesh.position.x = lerpf(-0.27,0.39,smoothstep(0.28,0.52,blade_time))
+	blade_mesh.visible = (blade_time>0 or sword_time>0) and hp>0
+	if blade_mesh.visible:
+		var sweep := sin(PI*blade_time/SWING)
+		blade_mesh.scale.z = 3.0 if sword_time>0 else 1.0
+		blade_mesh.rotation.x = 0.72-0.85*sweep if sword_time>0 else 0.0
+		blade_mesh.rotation.y = 0.96*sweep-0.24 if sword_time>0 else 0.0
+		blade_mesh.position = Vector3(0.19,1.29,-0.61)-blade_mesh.basis.z*0.19
 	arms[1].rotation.y = 0.67*sin(PI*blade_time/SWING) if blade_mesh.visible else 0.0
 	model.rotation.x = -1.3 if hp<=0 else 0.0
 	model.position.y = 0.14 if hp<=0 else eye-1.57+0.005*pulse-0.039*stride_blend+0.018*bounce
@@ -440,7 +453,7 @@ func walk(dt: float):
 	move_and_slide()
 
 func pack() -> Array:
-	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves]
+	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time]
 
 func unpack(s: Array):
 	target = s[0]
@@ -469,6 +482,9 @@ func unpack(s: Array):
 	crouched = s[24]
 	sprinting = s[25]
 	reserves = s[26]
+	refills = s[27]
+	infinite_time = s[28]
+	sword_time = s[29]
 
 var skull: Node3D
 var mandibles: Array[Node3D] = []

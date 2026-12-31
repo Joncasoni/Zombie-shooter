@@ -71,7 +71,15 @@ Night Shift upstairs offers unlimited purchases at 950 points each while powered
 
 Each reload transfers only the available rounds needed to fill the magazine. Switching or using the knife cancels a reload without spending extra rounds. Clearing a round does not replenish reserves.
 
-A wall slot sells a 250-point reserve refill when you carry its gun in either slot, including a rarer vending version. If you carry two copies, the equipped one gets the ammo. The Pip-9 and weapons without matching wall slots have no purchasable reserve refills. Full reserves cost nothing. Reload after refilling an empty gun.
+A wall slot sells reserve ammo when you carry its gun in either slot, including a rarer vending version. Your first refill costs 250 points. Each successful refill raises your next price by 100 at both walls for the rest of the match. Each teammate has their own price. If you carry two copies, the equipped one gets the ammo. The Pip-9 and weapons without matching wall slots have no purchasable reserve refills. Full reserves cost nothing. Reload after refilling an empty gun.
+
+### Enemy drops
+
+Walk within 1.3 metres of a pickup to collect it. Unclaimed drops disappear after 25 seconds.
+
+- **Infinite ammo** drops on the first kill of rounds 5, 10, 15 and every fifth round thereafter. Anyone can collect it for the whole squad. For 30 seconds all guns fire without reloading or consuming ammunition, even if completely empty. Normal ammo counts return unchanged.
+- **Plasma sword** has a 2% chance on each other kill. It temporarily replaces the collector’s gun for 10 seconds. Hold fire or tap melee to swing. Each sweep deals 900 damage to each exposed alien in a forward arc within 3.15 metres. Your gun returns automatically when the timer runs out. Going down ends the sword early.
+
 
 | Gun | Magazine | Reserve |
 | --- | ---: | ---: |
@@ -106,6 +114,8 @@ godot --headless --script tests/actions.gd
 godot --headless --script tests/surge.gd
 godot --headless --script tests/loadout.gd
 godot --headless --script tests/ammo.gd
+godot --headless --script tests/drops.gd
+godot --headless --script tests/hands.gd
 godot --headless --script tests/music.gd
 godot --headless --script tests/controls.gd
 ```

@@ -369,6 +369,16 @@ func build_nav():
 	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map,nav.cell_height)
 	bake_navigation_mesh(false)
 
+var ammo_signs: Array[Label3D] = []
+var displayed_price := -1
+
+func show_price(price: int):
+	if price==displayed_price:
+		return
+	displayed_price = price
+	for label in ammo_signs:
+		label.text = "AMMO   /   %d"%price
+
 func install_shops():
 	for i in 3:
 		var p: Vector3 = STATIONS[i]
@@ -393,7 +403,9 @@ func install_shops():
 		block(p+Vector3(-0.41,1.42,0.1),Vector3(0.15,0.31,0.08),color,false,0,true)
 		block(p+Vector3(0.15,1.41,0.1),Vector3(0.34 if i==1 else 0.13,0.18,0.08),color,false,0,true)
 		sign_at(title,p+Vector3(0,2.17,0.12),color).pixel_size = 0.0018
-		sign_at("AMMO   /   %d"%preload("res://actor.gd").REFILL_PRICE,p+Vector3(0,1.15,0.13),color).pixel_size = 0.0014
+		var ammo_sign = sign_at("",p+Vector3(0,1.15,0.13),color)
+		ammo_sign.pixel_size = 0.0014
+		ammo_signs.append(ammo_sign)
 
 func fit_gate(i: int):
 	var root := Node3D.new()
