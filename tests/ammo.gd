@@ -59,6 +59,20 @@ func run():
 	check(p.points==0 and p.refill_price()==550,"price follows player across rounds and walls")
 	g.add_player(2)
 	check(g.players[2].refill_price()==250,"teammate has independent pricing")
+	var showroom = g.station.outfitter
+	check(not showroom.live.visible and not g.station.emitter.visible,"powered displays start offline")
+	g.station.set_power(true)
+	for gun in range(1,8):
+		p.offer = gun
+		g.players[2].offer = 1 if gun==7 else 7
+		g.view.update_display(p,0.05)
+		g.station.advance(0.05)
+		check(showroom.offered==gun and p.GUNS[gun][0].to_upper() in showroom.readout.text,"personal vending preview %d"%gun)
+		check(showroom.display.mesh.get_surface_count()>0 and showroom.display.transform.is_finite(),"valid gun mesh %d"%gun)
+	check(showroom.models.size()==7,"reuse baked models")
+	check(g.station.emitter.visible and showroom.live.visible,"powered display active")
+	g.station.set_power(false)
+	check(not showroom.live.visible and not g.station.emitter.visible,"no preview after power reset")
 	g.leave()
 	print("Ammo failures: ",failures)
 	g.feedback.menu_music.stop()

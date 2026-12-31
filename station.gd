@@ -243,7 +243,7 @@ func _ready():
 	block(Vector3(0,4.56,-16),Vector3(18,1.12,0.17),STEEL)
 	block(Vector3(0,5.14,-16),Vector3(18,0.06,0.19),ICE,false,0,true)
 	sign_at("NIGHT SHIFT   /   UPPER LINK",Vector3(0,4.55,-15.89),Color.WHITE)
-	sign_at("RELAY   09    //    ORBITAL WATCH",Vector3(0,6.65,-21.78),ICE)
+	sign_at("RELAY   09    //    ORBITAL WATCH",Vector3(0,7.46,-21.78),ICE).pixel_size = 0.0031
 	window(Vector3(0,5.86,-5.65),0,15.6,3.45)
 	window(Vector3(0,5.86,5.65),PI,15.6,3.45)
 	window(Vector3(31.78,4.12,0),-PI/2,14,5.6)
@@ -399,6 +399,7 @@ func build_nav():
 	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map,nav.cell_height)
 	bake_navigation_mesh(false)
 
+var outfitter := preload("res://outfitter.gd").new()
 var ammo_signs: Array[Label3D] = []
 var displayed_price := -1
 
@@ -423,17 +424,13 @@ func install_shops():
 			panel.position = p+Vector3(0,1.17,0.09)
 			add_child(panel)
 			vendor = panel
-			vendor_sign = sign_at("",p+Vector3(0,2.56,0.12),color)
-			vendor_sign.pixel_size = 0.0024
+			outfitter.cabinet(self,p)
+			vendor_sign = sign_at("",p+Vector3(0,2.53,0.22),color)
+			vendor_sign.pixel_size = 0.0016
 			continue
-		block(p+Vector3.UP*1.46,Vector3(1.78,1.03,0.12),BLACK,false)
-		for y in [1.0,1.94]:
-			block(p+Vector3(0,y,0.08),Vector3(1.66,0.025,0.02),color,false,0,true)
-		block(p+Vector3(0,1.55,0.1),Vector3(1.34,0.12,0.08),color,false,0,true)
-		block(p+Vector3(-0.41,1.42,0.1),Vector3(0.15,0.31,0.08),color,false,0,true)
-		block(p+Vector3(0.15,1.41,0.1),Vector3(0.34 if i==1 else 0.13,0.18,0.08),color,false,0,true)
-		sign_at(title,p+Vector3(0,2.17,0.12),color).pixel_size = 0.0018
-		var ammo_sign = sign_at("",p+Vector3(0,1.15,0.13),color)
+		outfitter.wall(self,p,i+1,color)
+		sign_at(title,p+Vector3(0,2.103,0.15),color).pixel_size = 0.0018
+		var ammo_sign = sign_at("",p+Vector3(0,0.919,0.152),color)
 		ammo_sign.pixel_size = 0.0014
 		ammo_signs.append(ammo_sign)
 
@@ -526,6 +523,7 @@ func pose_gate(i: int,mask: int):
 		parts[3].visible = not parts[2].visible
 
 func advance(dt: float):
+	outfitter.advance(dt)
 	for arm in scopes:
 		arm.rotation.z -= dt*1.6
 	for i in gates.size():
@@ -638,6 +636,8 @@ func set_power(on: bool):
 	grid_sign.text = "GRID ONLINE" if on else "RESTORE POWER"
 	grid_sign.modulate = LIME if on else AMBER
 	vendor_sign.text = "950 PTS" if on else "OFFLINE   /   POWER HALL"
+	vendor_sign.modulate = Color("e6bcff") if on else AMBER
+	outfitter.live.visible = on
 	vendor.modulate = Color.WHITE if on else Color("575767")
 
 var colony := preload("res://growth.gd").new()
@@ -711,3 +711,4 @@ func build_foundry():
 	shield_sign.pixel_size = 0.00235
 	for side in [-1,1]:
 		block(SHIELD_STATION+Vector3(side*1.42,0.91,0.67),Vector3(0.052,0.51,0.046),cyan,false,0,true)
+	preload("res://aegis.gd").new().build(self)

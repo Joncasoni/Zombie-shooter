@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 6
+
+- Wall racks display the actual Bandrunner and Hatchjaw. Powered Night Shift projects each player's own offer in its rarity color. Aegis Foundry now has a segmented induction ring, capacitor stacks and an animated plasma field. Pricing, weapon balance and collisions are unchanged.
+
 ## End-of-run results
 
 - Solo shows the round reached and kill total. Squad results show per-player kills, completed revives, downs and bleed-out deaths. Scores stay visible after other players leave.

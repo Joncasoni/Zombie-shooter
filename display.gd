@@ -646,6 +646,7 @@ func update_display(p: Actor,dt: float):
 	prompt.modulate = Color.WHITE
 	var key := "["+controls.label_for("use",driven)+"]  "
 	game.station.show_price(p.refill_price())
+	game.station.outfitter.preview(p.offer)
 	var shop: int = game.station_near(p)
 	var gate: int = game.gate_near(p)
 	var vent: int = game.vent_near(p)
