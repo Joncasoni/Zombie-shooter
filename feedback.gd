@@ -5,7 +5,11 @@ const SLASH = preload("res://audio/blade.ogg")
 const GROWL = preload("res://audio/growl.ogg")
 const RELOAD = preload("res://audio/reload.ogg")
 const SEAL = preload("res://audio/seal.ogg")
-const STEP = preload("res://audio/step.ogg")
+const PLAYER_HIT := preload("res://audio/player_hit.ogg")
+const ALIEN_WALK := preload("res://audio/alien_walk.ogg")
+const ALIEN_WALK_DB := -12.0
+var alien_strides := {}
+var skitter_delay := 0.0
 const WALK := [
 	preload("res://audio/walk_1.ogg"), preload("res://audio/walk_2.ogg"),
 	preload("res://audio/walk_3.ogg"), preload("res://audio/walk_4.ogg")
@@ -34,6 +38,8 @@ func reset():
 	for node in voices.get_children():
 		node.queue_free()
 	previous.clear()
+	alien_strides.clear()
+	skitter_delay = 0.0
 	panels.clear()
 	roar_time = 0
 	for item in pulses:
@@ -98,7 +104,7 @@ func tick(game,mine,dt: float):
 		var p = game.players[id]
 		var local: bool = p==mine
 		var pos: Vector3 = p.position+Vector3.UP
-		var old: Array = previous.get(id,[0,0.0,0.0,p.position,0.0,false,100,p.hit,0])
+		var old: Array = previous.get(id,[0,0.0,0.0,p.position,0.0,false,p.hp,p.hit,0])
 		var step_index: int = old[8]
 		var stride: float = old[4]
 		var grounded: bool = p.is_on_floor() if local or game.multiplayer.is_server() else absf(p.position.y-old[3].y)<0.01
@@ -112,10 +118,7 @@ func tick(game,mine,dt: float):
 		if local and p.hit>old[7]:
 			play(ALIEN_HIT,pos,-3,1.0,true)
 		if p.hp<old[6]:
-			if player_hit:
-				play(player_hit,pos,-7,1.0,local)
-			else:
-				play(STEP,pos,-6,0.54,local)
+			play(PLAYER_HIT,pos,-3.0 if local else -8.0,1.0,local)
 		if grounded and p.hp>0:
 			stride += Vector2(p.position.x-old[3].x,p.position.z-old[3].z).length()
 			if stride>1.8 or (not old[5] and previous.has(id)):
@@ -123,6 +126,7 @@ func tick(game,mine,dt: float):
 				step_index = (step_index+1)%WALK.size()
 				stride = 0.0
 		previous[id] = [p.shots,p.blade_time,p.reload_time,p.position,stride,grounded,p.hp,p.hit,step_index]
+	alien_steps(game.infected,mine.position,dt)
 	roar_time -= dt
 	if roar_time<=0:
 		var nearest := 18.0
@@ -136,19 +140,42 @@ func tick(game,mine,dt: float):
 			play(GROWL,monster.position+Vector3.UP,-8,randf_range(0.8,1.13))
 			roar_time = randf_range(1.65,3.1) if nearest<5 else 3.8
 
-# New cue assets stay outside the build until a prototype has been selected.
+# Use the same position samples for local simulation and interpolated guests.
+# One short paired skitter at a time keeps a pack from drowning out combat.
+func alien_steps(horde: Dictionary, listener: Vector3, dt: float):
+	skitter_delay = maxf(0,skitter_delay-dt)
+	for id in alien_strides.keys():
+		if not horde.has(id):
+			alien_strides.erase(id)
+	var closest := 12.0*12.0
+	var source: Node3D
+	for id in horde:
+		var z: Node3D = horde[id]
+		var last: Array = alien_strides.get(id,[z.position,0.0])
+		var delta: Vector3 = z.position-last[0]
+		var moved := Vector2(delta.x,delta.z).length()
+		var stride: float = last[1]+moved
+		var dist := listener.distance_squared_to(z.position)
+		if moved>1.0 or dist>144.0:
+			stride = 0.0
+		elif stride>=1.05:
+			stride -= 1.05
+			if skitter_delay<=0 and dist<closest:
+				closest = dist
+				source = z
+		alien_strides[id] = [z.position,stride]
+	if source:
+		play(ALIEN_WALK,source.position,ALIEN_WALK_DB,1.0)
+		skitter_delay = 0.42
+
+
 const FADE_SECONDS := 1.25
 var menu_music := AudioStreamPlayer.new()
 var map_music := AudioStreamPlayer.new()
 var music_level := 0.25
 var map_mix := 0.0
 var in_map := false
-var player_hit: AudioStream
 const ALIEN_HIT := preload("res://audio/alien_hit.ogg")
-
-func approved_clip(stem: String) -> AudioStream:
-	var path := "res://audio/"+stem+".ogg"
-	return load(path) if ResourceLoader.exists(path) else null
 
 func _ready():
 	add_child(menu_music)
@@ -156,7 +183,6 @@ func _ready():
 	menu_music.stream = preload("res://audio/relay_pulse.ogg")
 	map_music.stream = preload("res://audio/night_drive.ogg")
 	set_process(false)
-	player_hit = approved_clip("player_hit")
 
 func set_music_volume(value: float):
 	music_level = clampf(value,0.0,1.0)

@@ -1,5 +1,10 @@
 # Unreleased
 
+## Damage and movement audio playtest
+
+- Play deep grunt 3 on player damage, with a quieter spatial version for squadmates.
+- Trial alien walk 4 at −12 dB within 12 metres. Nearby groups share a 420 ms cooldown.
+
 ## Relay Nine graphics pass 1
 
 - Added support frames, cable runs, service channels, warm window light and cargo hardware on the Watch Floor.
