@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 15
+
+- New multiplayer helmet, armor and pressure tanks. The helmet follows aim and lifts while crawling. The gun and hands pitch together. Open tests/preview_armor.tscn with F6 to preview solo.
+
 ## Squad survival and movement
 
 - Crawl while bleeding out, spectate a teammate after death, and cycle views with Switch weapon.

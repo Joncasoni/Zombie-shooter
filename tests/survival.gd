@@ -66,10 +66,13 @@ func run():
 	key.keycode = KEY_Q
 	key.pressed = true
 	Input.parse_input_event(key)
+	Input.flush_buffered_events()
 	await physics_frame
 	check(view.perspective(p)==game.players[3] and view.perspective(p)==game.players[3],"one cycle per press")
+	key = key.duplicate()
 	key.pressed = false
 	Input.parse_input_event(key)
+	Input.flush_buffered_events()
 	game.remove_player(3)
 	check(view.perspective(p)==game.players[2],"spectator fallback")
 	game.next_wave()

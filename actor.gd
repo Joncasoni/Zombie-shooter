@@ -351,6 +351,43 @@ func setup(undead: bool):
 	batch_parts(model)
 	for limb in arms+legs:
 		batch_parts(limb)
+	# Attach after batching so the articulated Blender assemblies retain their shaders.
+	dress_operator()
+
+const RANGER := preload("res://art/armory/ranger.glb")
+static var armor_kit := preload("res://station_kit.gd").new()
+var helmet: MeshInstance3D
+var air_pack: MeshInstance3D
+var gun_rest: Transform3D
+var aim_angle := 0.0
+
+func dress_operator():
+	var beacon := Color("178aa2")
+	armor_kit.mount(model,RANGER,Vector3.UP,beacon)
+	helmet = armor_kit.mount(model,RANGER,Vector3(0,1.639,-0.033),beacon,"Slide")
+	air_pack = armor_kit.mount(model,RANGER,Vector3.UP,Color("248960"),"Pump")
+	air_pack.visible = suited
+	for arm in arms:
+		armor_kit.mount(arm,RANGER,Vector3.ZERO,beacon,"Magazine")
+	gun_rest = held_gun.transform
+
+func pose_operator(dt: float, sway: float):
+	air_pack.visible = suited
+	var prone := crawling()
+	var look := clampf(pitch,-0.65,0.65)
+	var tilt := 0.95+look*0.42 if prone else look*0.65
+	helmet.rotation.x = lerpf(helmet.rotation.x,tilt,minf(1.0,dt*14))
+	helmet.rotation.z = 0.032*sway
+	# Both fists and the weapon rotate around the same shoulder line.
+	var ready := held_gun.visible and not prone
+	var target_angle := clampf(look,-0.52,0.52)-0.28 if sprinting else look
+	aim_angle = lerpf(aim_angle,target_angle if ready else 0.0,minf(1.0,dt*14))
+	if ready:
+		var pivot: Vector3 = Vector3.UP*arms[0].position.y
+		var turn := Basis(Vector3.RIGHT,aim_angle)
+		held_gun.transform = Transform3D(turn,pivot-turn*pivot)*gun_rest
+		for arm in arms:
+			arm.rotation.x = aim_angle
 
 # Bake same-material rigid pieces together while leaving the joints articulated.
 func batch_parts(root: Node3D):
@@ -424,29 +461,6 @@ func make_operator():
 	plate(model,Vector3.ZERO,[[0.75,0,0,0],[0.81,0.22,0.14,0],[1.07,0.19,0.145,0],[1.34,0.249,0.17,0],[1.45,0.182,0.124,0],[1.49,0,0,0]],DARK)
 	for i in 3:
 		plate(model,Vector3(0,0.99+i*0.076,0),[[-0.05,0.18,0.14,0],[0.018,0.21,0.17,-0.006],[0.039,0.20,0.16,0]],UNIFORM,0.025)
-	plate(model,Vector3(0,1.33,0),[[-0.116,0.19,0.17,-0.024],[-0.085,0.237,0.202,-0.02],[0.069,0.244,0.196,0],[0.117,0.16,0.145,0]],ALLOY,0.042)
-	plate(model,Vector3(0,1.452,0),[[-0.033,0.16,0.154,0],[0.018,0.181,0.18,0],[0.038,0.172,0.178,0]],UNIFORM)
-	part(model,Vector3(0,1.24,0.186),Vector3(0.312,0.48,0.12),UNIFORM)
-	for i in 5:
-		part(model,Vector3(0,1.112+i*0.054,0.25),Vector3(0.089,0.022,0.02),STRIP)
-	part(model,Vector3(0,1.31,-0.211),Vector3(0.13,0.075,0.032),DARK)
-	part(model,Vector3(0,1.32,-0.231),Vector3(0.085,0.012,0.01),STRIP)
-	# Sealed pressure helmet, curved face shield and inset light guides.
-	var head := Vector3(0,1.639,-0.033)
-	plate(model,head,[[-0.175,0.082,0.104,0],[-0.119,0.132,0.148,-0.021],[0.079,0.155,0.172,0],[0.166,0.11,0.122,0],[0.19,0,0,0]],DARK)
-	plate(model,head,[[0.052,0.167,0.199,0],[0.124,0.149,0.174,0],[0.183,0.096,0.11,0],[0.195,0,0,0]],ALLOY,-0.01)
-	plate(model,head,[[-0.043,0.154,0.183,-0.015],[0.05,0.16,0.19,-0.012],[0.066,0.157,0.182,-0.01]],VISOR,0.012)
-	plate(model,head,[[0.006,0.157,0.189,-0.015],[0.022,0.159,0.19,-0.015]],STRIP,0.014)
-	part(model,head+Vector3(0,-0.099,-0.167),Vector3(0.113,0.082,0.061),UNIFORM)
-	for j in 3:
-		part(model,head+Vector3(0,-0.122+j*0.023,-0.2),Vector3(0.077,0.011,0.012),DARK)
-	# Raised brow, replaceable filter and ribbed neck seal.
-	plate(model,head,[[0.042,0.165,0.216,-0.007],[0.064,0.17,0.215,-0.004],[0.081,0.159,0.198,0]],DARK,-0.008)
-	plate(model,head,[[-0.151,0.102,0.11,-0.072],[-0.104,0.117,0.124,-0.061],[-0.071,0.137,0.128,-0.039]],UNIFORM,0.009)
-	for i in 3:
-		part(model,head+Vector3(0,-0.124+i*0.023,-0.205),Vector3(0.081,0.011,0.017),DARK)
-	part(model,head+Vector3(0,0.141,-0.157),Vector3(0.081,0.038,0.054),DARK).rotation.x = 0.54
-	part(model,head+Vector3(0,0.145,-0.189),Vector3(0.04,0.011,0.01),ENAMEL)
 	part(model,Vector3(0,0.929,0),Vector3(0.44,0.088,0.31),DARK)
 	part(model,Vector3(0,0.931,-0.164),Vector3(0.116,0.076,0.044),ALLOY)
 	part(model,Vector3(0,0.93,-0.19),Vector3(0.067,0.04,0.021),VISOR)
@@ -456,22 +470,6 @@ func make_operator():
 	held_gun.rotation.y = PI/2
 	held_gun.scale = Vector3.ONE*0.78
 	for s in [-1.0,1.0]:
-		part(model,Vector3(0.15*s,1.241,0.221),Vector3(0.057,0.407,0.105),ALLOY)
-		part(model,Vector3(0.15*s,1.113,0.221),Vector3(0.061,0.054,0.108),ENAMEL)
-		# Mounts sit outside the visor gasket.
-		spur(model,head+Vector3(s*0.176,0,0),head+Vector3(s*0.191,0,0),0.066,0.059,DARK)
-		spur(model,head+Vector3(s*0.191,0,0),head+Vector3(s*0.194,0,0),0.043,0.04,ALLOY)
-		part(model,head+Vector3(s*0.196,0,0),Vector3(0.008,0.014,0.055),STRIP)
-		part(model,head+Vector3(s*0.113,0.084,-0.151),Vector3(0.035,0.04,0.043),ENAMEL)
-		spur(model,head+Vector3(s*0.084,-0.125,-0.15),head+Vector3(s*0.108,-0.096,-0.184),0.042,0.034,DARK)
-		for j in 4:
-			part(model,Vector3(s*0.1,1.07+j*0.044,-0.164-j*0.007),Vector3(0.097,0.025,0.043),DARK).rotation.y = -0.29*s
-		part(model,Vector3(s*0.173,1.286,-0.165),Vector3(0.073,0.082,0.049),DARK).rotation.z = -0.25*s
-		part(model,Vector3(s*0.173,1.286,-0.195),Vector3(0.054,0.032,0.012),ALLOY).rotation.z = -0.25*s
-		part(model,Vector3(s*0.24,0.913,0),Vector3(0.076,0.14,0.154),UNIFORM)
-		spur(model,head+Vector3(0.143*s,0,0),head+Vector3(0.181*s,0,0),0.086,0.073,UNIFORM)
-		spur(model,head+Vector3(0.062*s,-0.118,-0.155),head+Vector3(0.132*s,-0.064,-0.094),0.039,0.041,ALLOY)
-		part(model,Vector3(0.16*s,1.355,-0.151),Vector3(0.071,0.185,0.038),UNIFORM).rotation.z = -0.25*s
 		part(model,Vector3(0.137*s,0.887,-0.133),Vector3(0.114,0.149,0.107),UNIFORM)
 		part(model,Vector3(0.137*s,0.924,-0.191),Vector3(0.111,0.043,0.023),DARK)
 		var arm := Node3D.new()
@@ -481,7 +479,6 @@ func make_operator():
 		var elbow := Vector3(s*0.067,-0.223,-0.189)
 		var fist := Vector3(0.096-0.25*s,-0.061,-0.415 if s>0 else -0.53)
 		spur(arm,Vector3.ZERO,elbow,0.106,0.077,DARK)
-		plate(arm,Vector3(0.031*s,0,-0.02),[[-0.105,0.118,0.144,0],[-0.018,0.114,0.134,0],[0.093,0.094,0.127,0],[0.125,0,0,0]],ENAMEL if s<0 else ALLOY,0.029)
 		spur(arm,elbow,fist,0.087,0.056,UNIFORM)
 		spur(arm,elbow.lerp(fist,0.64),elbow.lerp(fist,0.83),0.074,0.066,ALLOY)
 		part(arm,fist,Vector3(0.15,0.143,0.16),DARK,true)
@@ -513,9 +510,6 @@ func make_operator():
 		spur(arm,elbow.lerp(fist,0.57),elbow.lerp(fist,0.61),0.081,0.079,ENAMEL)
 		for j in 3:
 			part(arm,fist+Vector3(s*0.043,-0.045+j*0.029,-0.024),Vector3(0.064,0.026,0.099),UNIFORM,true)
-		part(arm,Vector3(s*0.135,-0.017,-0.028),Vector3(0.024,0.109,0.118),DARK)
-		for j in 2:
-			part(arm,Vector3(s*0.15,-0.036+j*0.038,-0.027),Vector3(0.01,0.014,0.079),ALLOY).rotation.x = -0.31
 		var leg := Node3D.new()
 		model.add_child(leg)
 		leg.position = Vector3(0.126*s,0.83,0)
@@ -579,6 +573,7 @@ func animate(dt: float, _speed: float):
 	held_gun.visible = hp>0 and not sword_hilt.visible and not blade_mesh.visible
 	arms[0].rotation = Vector3.ZERO
 	arms[1].rotation = Vector3.ZERO
+	pose_operator(dt,sway)
 	if sword_hilt.visible:
 		# Match the first-person stroke with the blade travelling across
 		# the forward arc at contact, dropping low on recovery.
