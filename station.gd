@@ -164,9 +164,10 @@ func sign_at(title: String, pos: Vector3, color: Color, angle := 0.0):
 	return label
 
 var kit := preload("res://station_kit.gd").new()
+var lighting := preload("res://illumination.gd").new()
 
 func lamp(pos: Vector3, color: Color):
-	kit.mount(self,kit.FIXTURE,pos,color)
+	var fixture := kit.mount(self,kit.FIXTURE,pos,color)
 	var light := OmniLight3D.new()
 	light.position = pos - Vector3.UP * 0.55
 	light.light_color = color
@@ -175,7 +176,7 @@ func lamp(pos: Vector3, color: Color):
 	light.shadow_enabled = absf(pos.x)<8 and absf(pos.z)<5
 	add_child(light)
 	if sector(pos) in [1,4,5]:
-		grid_lamps.append(light)
+		lighting.connect_grid(fixture,light,color,3.85)
 
 func _ready():
 	var sky := WorldEnvironment.new()
@@ -322,6 +323,7 @@ func _ready():
 	add_child(breaker)
 	grid_sign = sign_at("",BREAKER+Vector3(0,2.26,-0.21),AMBER,PI)
 	grid_sign.pixel_size = 0.003
+	lighting.install(self)
 	set_power(false)
 	shell.albedo_color = Color("986d86")
 	shell.emission_enabled = true
@@ -652,7 +654,6 @@ func show_vents(seals: Array, pressure: Array,dt: float):
 const BREAKER := Vector3(0,0,21.35)
 var breaker := preload("res://breaker.gd").new()
 var powered := false
-var grid_lamps: Array[OmniLight3D] = []
 var grid_sign: Label3D
 var vendor_sign: Label3D
 var vendor: Sprite3D
@@ -672,8 +673,7 @@ func set_power(on: bool):
 	emitter.visible = on
 	emitter_light.visible = on
 	powered = on
-	for light in grid_lamps:
-		light.light_energy = 3.85 if on else 1.05
+	lighting.set_power(on)
 	grid_sign.text = "GRID ONLINE" if on else "RESTORE POWER"
 	grid_sign.modulate = LIME if on else AMBER
 	vendor_sign.text = "950 PTS" if on else "OFFLINE   /   POWER HALL"

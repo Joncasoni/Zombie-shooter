@@ -16,7 +16,20 @@ func run():
 	game.begin("solo")
 	game.set_physics_process(false)
 	var s = game.station
-	check(s.kit.meshes.size()==7,"one mesh per moving assembly")
+	check(s.kit.meshes.size()==8,"one mesh per moving assembly")
+	var size: Vector3 = s.lighting.profile.get_aabb().size
+	check(Vector2(size.x,size.y).is_equal_approx(Vector2(2,1)),"light scatter dimensions")
+	var lamps := []
+	for node in s.get_children():
+		if node is OmniLight3D and node.light_color == s.lighting.EMERGENCY:
+			lamps.append(node)
+	check(lamps.size() >= 2,"emergency lighting")
+	var count: int = s.get_child_count()
+	for on in [true,true,false]:
+		s.set_power(on)
+		for lamp in lamps:
+			check((lamp.light_color != s.lighting.EMERGENCY) == on,"grid lamp color")
+		check(s.get_child_count() == count,"reuse fixtures across grid changes")
 	for mesh in s.kit.meshes.values():
 		check(mesh.get_surface_count()==1 and mesh.get_aabb().has_volume(),"batched 3D geometry")
 	for i in s.VENTS.size():

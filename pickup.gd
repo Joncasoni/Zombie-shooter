@@ -19,6 +19,12 @@ func build(type: int):
 	if DisplayServer.get_name()=="headless":
 		return
 	var tint: Color = COLORS[kind]
+	var spill := OmniLight3D.new()
+	spill.position.y = 0.46
+	spill.omni_range = 1.7
+	spill.light_color = tint
+	spill.light_energy = 1.6
+	add_child(spill)
 	var halo := TorusMesh.new()
 	halo.inner_radius = 0.30
 	halo.outer_radius = 0.32

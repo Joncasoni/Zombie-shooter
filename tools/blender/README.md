@@ -52,3 +52,7 @@ godot --headless --script tests/architecture.gd
 ```
 
 Both leaves of each bulkhead share one model. The second leaf rotates 180 degrees about the vertical axis. For the air return, Frame is the stationary housing, Slide rotates at the fan hub and Magazine is one of the three removable panels. The station kit batches each assembly by joint and shares it across all placements. Finish colors and emissive masks come from the named Blender materials. Collision, labels and repair state stay in Godot.
+
+## Relay Nine lighting
+
+Rebuild the breaker lamp and scatter profile with `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- guide`, then run `godot --headless --import` and `godot --headless --script tests/architecture.gd`. Frame holds the housing and light pipes. Slide is a separate two-meter-wide vertical plane anchored at its top center. The shader uses its local coordinates for the taper and fade.

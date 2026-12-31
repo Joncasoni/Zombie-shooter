@@ -1,5 +1,6 @@
 extends RefCounted
 
+const GUIDE = preload("res://art/armory/guide.glb")
 const TRANSOM = preload("res://art/armory/transom.glb")
 const BULKHEAD = preload("res://art/armory/bulkhead.glb")
 const INTAKE = preload("res://art/armory/intake.glb")
