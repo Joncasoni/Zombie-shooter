@@ -17,18 +17,18 @@ const ACTIONS := {
 	"use":"Interact / repair", "knife":"Cyber knife", "jump":"Jump",
 	"sprint":"Sprint", "low":"Crouch / slide", "launch":"Start squad",
 	"forward":"Move forward", "back":"Move back", "left":"Move left", "right":"Move right",
-	"low_alt":"Crouch (alternate)", "knife_alt":"Knife (alternate)"
+	"low_alt":"Crouch (alternate)", "knife_alt":"Knife (alternate)", "grenade":"Cyber grenade"
 }
 const DESKTOP := {
 	"fire":-MOUSE_BUTTON_LEFT, "aim":-MOUSE_BUTTON_RIGHT, "reload":KEY_R,
 	"swap":KEY_Q, "use":KEY_E, "knife":KEY_V, "jump":KEY_SPACE, "sprint":KEY_SHIFT,
 	"low":KEY_C, "launch":KEY_F, "forward":KEY_W, "back":KEY_S, "left":KEY_A,
-	"right":KEY_D, "low_alt":KEY_CTRL, "knife_alt":-MOUSE_BUTTON_MIDDLE
+	"right":KEY_D, "low_alt":KEY_CTRL, "knife_alt":-MOUSE_BUTTON_MIDDLE, "grenade":KEY_G
 }
 const GAMEPAD := {
 	"fire":RT, "aim":LT, "reload":JOY_BUTTON_B, "swap":JOY_BUTTON_Y, "use":JOY_BUTTON_X,
 	"knife":JOY_BUTTON_RIGHT_STICK, "jump":JOY_BUTTON_A, "sprint":JOY_BUTTON_LEFT_STICK,
-	"low":JOY_BUTTON_LEFT_SHOULDER, "launch":JOY_BUTTON_DPAD_UP
+	"low":JOY_BUTTON_LEFT_SHOULDER, "launch":JOY_BUTTON_DPAD_UP, "grenade":JOY_BUTTON_DPAD_RIGHT
 }
 const SWAP := {
 	LT:JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER:LT,
@@ -47,6 +47,12 @@ func load_column(config: ConfigFile, section: String, defaults: Dictionary, cont
 	var result := {}
 	for action in defaults:
 		var value = config.get_value(section, action, defaults[action])
+		# Preserve older custom layouts that already used G or D-pad right.
+		if action=="grenade" and not config.has_section_key(section,action) and result.find_key(value)!=null:
+			for spare in (PAD.keys() if controller else [KEY_G,KEY_H,KEY_T,KEY_B,KEY_Z,KEY_X,KEY_F,KEY_E,KEY_Q,KEY_R,KEY_V,KEY_C,KEY_W,KEY_A,KEY_S,KEY_D,KEY_SHIFT,KEY_CTRL,KEY_SPACE]):
+				if result.find_key(spare)==null:
+					value = spare
+					break
 		if typeof(value)!=TYPE_INT or not valid(value,controller) or result.find_key(value)!=null:
 			return defaults.duplicate()
 		result[action] = value

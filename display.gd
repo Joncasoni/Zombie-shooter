@@ -44,6 +44,7 @@ var vitals := Label.new()
 var field := Label.new()
 var ammo := Label.new()
 var reserve := Label.new()
+var equipment := Label.new()
 var bonus := Label.new()
 var mod_counts := [0,0]
 var mod_notice := ""
@@ -162,6 +163,13 @@ func setup(session):
 	reserve.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	reserve.position += Vector2(-289,90)
 	reserve.size.x = 264
+	text(equipment,hud,"",15)
+	plate(equipment,Color("53deff"))
+	equipment.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	equipment.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	equipment.position.x -= 289
+	equipment.size.x = 264
+	equipment.hide()
 	text(bonus,hud,"",17)
 	plate(bonus,Color("60ffcf"))
 	bonus.position = Vector2(26,66)
@@ -563,6 +571,7 @@ func read(p: Actor,dt: float):
 		return
 	flags = int(fire)+2*int(sprint)+4*int(reload)+8*int(interact)+16*int(swap)+32*int(aiming)+64*int(interact)
 	flags |= Actor.CROUCH*int(low)+Actor.JUMP*int(jump)+Actor.KNIFE*int(slash)
+	flags |= Actor.THROW*int(controls.down("grenade"))
 	if input_lock:
 		held = flags & game.EDGES
 		input_lock = false
@@ -724,6 +733,12 @@ func update_display(p: Actor,dt: float,spectating:=false):
 	if p.guns[other]>=0:
 		reserve.text = "[%s]    %d    %s    %d/%d"%[controls.label_for("swap",driven),other+1,Actor.GUNS[p.guns[other]][0],p.magazines[other],p.reserves[other]]
 		reserve.modulate = Actor.TINTS[Actor.RARITY[p.guns[other]]]
+	equipment.visible = p.grenades>=0 and not p.dead
+	if equipment.visible:
+		equipment.position.y = reserve.position.y+40
+		var binding := "" if spectating else "["+controls.label_for("grenade",driven)+"]  "
+		equipment.text = binding+"CYBER    %d / %d"%[p.grenades,Actor.GRENADE_CAP]
+		equipment.modulate = Color("74e6ff") if p.grenades>0 else Color("a5aebe")
 	ammo.visible = not p.dead
 	reserve.visible = p.sword_time<=0 and not p.dead
 	prompt.text = ""
@@ -809,13 +824,16 @@ func update_display(p: Actor,dt: float,spectating:=false):
 				prompt.text += "   +10"
 		else:
 			prompt.text = "SEALED   /   3 of 3"
+	elif shop==2 and p.offer==Actor.CYBER:
+		prompt.text = key+"Cyber Grenades ×2    •    950 PTS\nPermanent equipment slot    /    Max Ammo refills"
+		prompt.modulate = Color.SALMON if p.points<950 else Actor.TINTS[p.quality]
 	elif shop==2:
 		prompt.text = key+"%s %s   •   950 PTS"%[Actor.TIERS[p.quality],Actor.GUNS[p.offer][0]]
 	elif shop>=0 and p.wall_slot(shop)>=0:
 		refill_prompt(p,p.wall_slot(shop),key)
 	elif shop>=0:
 		prompt.text = key+"%s %s   •   %d PTS"%[Actor.TIERS[Actor.RARITY[shop+1]],Actor.GUNS[shop+1][0],[650,800][shop]]
-	if not spectating and shop>=0 and (shop==2 or p.wall_slot(shop)<0) and (shop!=2 or game.station.powered) and not game.ally_near(p) and p.hp>0:
+	if not spectating and shop>=0 and not (shop==2 and p.offer==Actor.CYBER) and (shop==2 or p.wall_slot(shop)<0) and (shop!=2 or game.station.powered) and not game.ally_near(p) and p.hp>0:
 		if p.guns[other]>=0:
 			prompt.text += "\nReplaces %s in slot %d"%[Actor.GUNS[current][0],p.slot+1]
 		else:
@@ -825,6 +843,8 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		else:
 			prompt.modulate = Actor.TINTS[p.quality if shop==2 else Actor.RARITY[shop+1]]
 
+	# Keep the vending hologram unobstructed while inspecting an offer.
+	prompt.position.y = hud.size.y-112.0 if shop==2 and p.hp>0 and not spectating else hud.size.y*0.5+80.0
 	prompt.visible = not prompt.text.is_empty() and focus==0
 
 func refill_prompt(p: Actor,slot: int,key: String):

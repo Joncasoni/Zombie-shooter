@@ -53,6 +53,8 @@ func run():
 	p.reserves[1] = 17
 	p.buttons = game.USE
 	for i in 9:
+		if p.offer==p.CYBER:
+			p.offer = 5 # Keep the magazine checks on the gun path.
 		if i==8:
 			p.offer = 3 # Leave the wall carbine unowned for the next purchase.
 		var previous: int = p.offer

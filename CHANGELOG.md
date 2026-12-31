@@ -1,5 +1,9 @@
 # Unreleased
 
+## Cyber Grenades
+
+- Night Shift now offers a two-charge grenade slot for 950 points. Max Ammo replenishes it for the squad. Added configurable throw controls, a vending hologram and a charge counter.
+
 ## Squad survival and movement
 
 - Crawl while bleeding out, spectate a teammate after death, and cycle views with Switch weapon.

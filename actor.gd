@@ -17,6 +17,12 @@ var eye := 1.57
 var collider := CollisionShape3D.new()
 const JUMP := 128
 const KNIFE := 256
+const THROW := 1024
+const CYBER := 8 # Equipment offer only. Never index GUNS with this.
+const GRENADE_CAP := 2
+const CYBER_CHANCE := 0.12
+var grenades := -1 # -1 is locked, zero is owned and empty.
+var throw_delay := 0.0
 const SWING := 0.6
 const IMPACT := SWING*0.68
 var blade_time := 0.0
@@ -96,7 +102,7 @@ var tier: int:
 	get: return RARITY[weapon]
 var offer := 0
 var quality: int:
-	get: return RARITY[offer]
+	get: return Rarity.RARE if offer==CYBER else RARITY[offer]
 var shots := 0
 var hit := 0
 var cooldown := 0.0
@@ -222,6 +228,9 @@ static func gun_for_ticket(ticket: int, exclude: int) -> int:
 
 func roll(exclude := EMPTY):
 	# Paid rolls omit the last purchase. Round starts restore the full pool.
+	if grenades<0 and randf()<CYBER_CHANCE:
+		offer = CYBER
+		return
 	offer = gun_for_ticket(randi_range(0,pool_weight(exclude)-1),exclude)
 
 func wall_slot(which: int) -> int:
@@ -244,6 +253,12 @@ func buy(which: int):
 	var cost: int = [650,800,950][which]
 	if points < cost:
 		return
+	if which==2 and offer==CYBER:
+		if grenades<0:
+			points -= cost
+			grenades = GRENADE_CAP
+			roll()
+		return
 	points -= cost
 	if guns[1]==EMPTY:
 		slot = 1
@@ -257,6 +272,8 @@ func buy(which: int):
 		roll(weapon)
 
 func refill_loadout():
+	if grenades>=0:
+		grenades = GRENADE_CAP
 	for i in guns.size():
 		if guns[i]!=EMPTY:
 			magazines[i] = max_magazine(i)
@@ -785,7 +802,7 @@ func walk(dt: float):
 	move_and_slide()
 
 func pack() -> Array:
-	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time,max_ammo_notice,shield,shield_delay,bleed_left,revive_progress,dead,rescuer_id,mods,suited]
+	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time,max_ammo_notice,shield,shield_delay,bleed_left,revive_progress,dead,rescuer_id,mods,suited,grenades]
 
 func unpack(s: Array):
 	target = s[0]
@@ -825,6 +842,7 @@ func unpack(s: Array):
 	rescuer_id = s[36]
 	mods = s[37]
 	suited = s[38]
+	grenades = s[39] if s.size()>39 and s[39] is int else -1
 	collision_layer = 0 if dead else 2
 
 var skull: Node3D

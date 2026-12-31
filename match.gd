@@ -14,10 +14,11 @@ const SWITCH := 16
 const AIM := 32
 const REPAIR := 64
 const INPUT_MASK := FIRE|SPRINT|AIM|REPAIR|Actor.CROUCH
-const EDGES := USE|SWITCH|RELOAD|Actor.JUMP|Actor.KNIFE
+const EDGES := Actor.THROW|USE|SWITCH|RELOAD|Actor.JUMP|Actor.KNIFE
 const Plasma = preload("res://plasma.gd")
 @onready var station: Station = $Station
 var bolts := Node3D.new()
+var cyber := preload("res://cyber.gd").new()
 var feedback := preload("res://feedback.gd").new()
 var seals := []
 var pressure := []
@@ -36,6 +37,7 @@ var loot_rng := RandomNumberGenerator.new()
 
 func reset_station():
 	feedback.reset()
+	cyber.reset()
 	for item in drops.values():
 		item.queue_free()
 	drops.clear()
@@ -77,6 +79,7 @@ var input_age := {}
 func _ready():
 	add_child(social)
 	add_child(bolts)
+	add_child(cyber)
 	add_child(feedback)
 	feedback.setup(station)
 	reset_station()
@@ -370,6 +373,7 @@ func _physics_process(dt: float):
 	station.show_vents(seals,pressure,dt)
 	if not finished:
 		advance_bolts(dt)
+		cyber.advance(self,dt)
 		if waiting and multiplayer.is_server() and not view.overlay.visible:
 			if view.controls.down("launch"):
 				waiting = false
@@ -536,6 +540,7 @@ func simulate(dt: float):
 
 func handle_gun(p: Actor,dt: float):
 	p.recharge(dt)
+	p.throw_delay = maxf(0,p.throw_delay-dt)
 	p.infinite_time = maxf(0.0,p.infinite_time-dt)
 	if p.sword_time>0:
 		p.sword_time = maxf(0.0,p.sword_time-dt)
@@ -589,6 +594,11 @@ func handle_gun(p: Actor,dt: float):
 				if shop!=2 or station.powered:
 					p.buy(shop)
 	if p.sword_time>0:
+		return
+	if p.buttons & Actor.THROW and p.grenades>0 and p.throw_delay<=0 and not waiting and p.hp>0:
+		p.grenades -= 1
+		p.throw_delay = 0.55
+		cyber.launch(p)
 		return
 	if p.buttons & SWITCH:
 		p.swap_guns()
