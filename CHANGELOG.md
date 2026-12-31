@@ -2,6 +2,7 @@
 
 ## Loadout playtest
 
+- Added alien hit option 2 at −3 dB for confirmed hits by the local player.
 - Switched to padded footstep 3, played one contact per stride at −3 dB.
 
 - Night Shift now restocks immediately. Both weapon slots can be replaced.

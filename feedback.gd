@@ -108,8 +108,8 @@ func tick(game,mine,dt: float):
 			flash(pos-p.basis.z*0.74,Color("46ecff"))
 		if p.reload_time>old[2]+0.1:
 			play(RELOAD,pos,-7,0.91,local)
-		if local and alien_hit and p.hit>old[7]:
-			play(alien_hit,pos,-10,1.0,true)
+		if local and p.hit>old[7]:
+			play(ALIEN_HIT,pos,-3,1.0,true)
 		if p.hp<old[6]:
 			if player_hit:
 				play(player_hit,pos,-7,1.0,local)
@@ -138,7 +138,7 @@ func tick(game,mine,dt: float):
 # New cue assets stay outside the build until a prototype has been selected.
 var music := AudioStreamPlayer.new()
 var player_hit: AudioStream
-var alien_hit: AudioStream
+const ALIEN_HIT := preload("res://audio/alien_hit.ogg")
 
 func approved_clip(stem: String) -> AudioStream:
 	var path := "res://audio/"+stem+".ogg"
@@ -153,7 +153,6 @@ func _ready():
 		music.finished.connect(music.play)
 		music.play()
 	player_hit = approved_clip("player_hit")
-	alien_hit = approved_clip("alien_hit")
 
 func set_music_volume(value: float):
 	music.volume_db = -6.0+linear_to_db(clampf(value,0.0001,1.0))
