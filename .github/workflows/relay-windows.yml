@@ -1,0 +1,76 @@
+name: Relay Nine Windows playtest
+on:
+  push:
+    branches: [release/relay-windows-bdb0023]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Prepare Godot 4.8 and approved source
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -fsSL --retry 3 "$base/Godot_v4.8-stable_linux.x86_64.zip" -o editor.zip
+          curl -fsSL --retry 3 "$base/Godot_v4.8-stable_export_templates.tpz" -o templates.zip
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  editor.zip" | sha512sum -c -
+          echo "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307  templates.zip" | sha512sum -c -
+          unzip -q editor.zip
+          mv Godot_v4.8-stable_linux.x86_64 godot
+          chmod +x godot
+          echo "$PWD" >> "$GITHUB_PATH"
+          unzip -qj templates.zip 'templates/windows*' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+          curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.8-stable/LICENSE.txt -o godot-license
+          curl -fsSL --retry 3 https://codeload.github.com/Joncasoni/Zombie-shooter/zip/bdb00237c7b21e4067972a7c48d0869d25393d1a -o source.zip
+          unzip -q source.zip
+          mv Zombie-shooter-* game
+          ./godot --headless --path game --import
+      - name: Package Windows x64
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cat >game/export_presets.cfg <<'PRESET'
+          [preset.0]
+          name="Windows Desktop"
+          platform="Windows Desktop"
+          runnable=true
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter="tests/*,tools/*,audio/future/*"
+          export_path="../dist/AlienSurvival.exe"
+          
+          [preset.0.options]
+          binary_format/architecture="x86_64"
+          binary_format/embed_pck=false
+          application/modify_resources=false
+          debug/export_console_wrapper=0
+          PRESET
+          godot --headless --path game --export-release "Windows Desktop" "$PWD/dist/AlienSurvival.exe"
+          test -s dist/AlienSurvival.exe && test -s dist/AlienSurvival.pck
+          cat >dist/README.txt <<'HELP'
+          ALIEN SURVIVAL  /  DEAD SIGNAL • RELAY NINE
+          Windows x64 playtest · bdb0023
+          
+          Extract the entire ZIP to a folder. Open AlienSurvival.exe there.
+          Keep the PCK and any DLLs with the executable. Godot is not required.
+          
+          Choose Deploy solo or Host squad. For LAN play, everyone needs the same
+          game version and a separate computer on the same private network.
+          Guests choose Join squad, enter the host's local IPv4 address and connect.
+          The host presses F or D-pad up to start once everyone has joined.
+          LAN friends is optional. Gameplay uses UDP 24680 and discovery uses UDP 24681.
+          
+          Made with Godot 4.8. Engine and third-party notices at https://godotengine.org/license/
+          Includes CC0 materials from Poly Haven (Metal Plate) and ambientCG (Metal 001).
+          HELP
+          cp godot-license dist/Godot-LICENSE.txt
+          (cd dist && zip -q -r ../AlienSurvival-Windows-x64.zip .)
+          unzip -t AlienSurvival-Windows-x64.zip
+          sha256sum AlienSurvival-Windows-x64.zip
+      - name: Publish playtest ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create relay-bdb0023 AlienSurvival-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --target bdb00237c7b21e4067972a7c48d0869d25393d1a --prerelease --title "Alien Survival • Relay Nine Windows playtest" --notes "Extract the full ZIP and launch AlienSurvival.exe. Solo or LAN for up to four players. Build bdb0023."
