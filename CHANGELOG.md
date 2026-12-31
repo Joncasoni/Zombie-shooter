@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 13
+
+- Infinite Ammo has a luminous three-cell reactor, Plasma Sword has a forked edge, and the Max Ammo case displays cartridges. Segmented floor markers pulse in the final five seconds. Use F6 on `tests/preview_drops.tscn` to try all three.
+
 ## Relay Nine graphics pass 12
 
 - Caged lamps flank the Power Hall breaker. Emergency lighting shifts to room colors when the grid comes online. Added light shafts at the tracker, breaker and shield station, sunrise shadows on the deck and in Suit Bay, and colored spill under pickups.

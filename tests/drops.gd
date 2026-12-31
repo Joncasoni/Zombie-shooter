@@ -39,6 +39,12 @@ func force_roll(low: float,high: float):
 
 func run():
 	game = load("res://main.tscn").instantiate()
+	var pickup = game.Pickup
+	for joint in pickup.JOINTS + ["Pump"]:
+		var mesh: ArrayMesh = pickup.kit.geometry(pickup.MODEL,joint)
+		check(mesh.get_surface_count()==1 and mesh.get_aabb().has_volume(),"reward mesh "+joint)
+		check(mesh==pickup.kit.geometry(pickup.MODEL,joint),"reuse reward mesh "+joint)
+		check(mesh.get_aabb().get_longest_axis_size()<0.9,"reward fits pickup space")
 	root.add_child(game)
 	game.begin("solo")
 	await physics_frame

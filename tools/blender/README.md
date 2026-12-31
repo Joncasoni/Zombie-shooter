@@ -56,3 +56,7 @@ Both leaves of each bulkhead share one model. The second leaf rotates 180 degree
 ## Relay Nine lighting
 
 Rebuild the breaker lamp and scatter profile with `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- guide`, then run `godot --headless --import` and `godot --headless --script tests/architecture.gd`. Frame holds the housing and light pipes. Slide is a separate two-meter-wide vertical plane anchored at its top center. The shader uses its local coordinates for the taper and fade.
+
+## Pickup models
+
+Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- drops` to rebuild the rewards. In drops.blend, isolate Frame for Infinite Ammo, Slide for Plasma Sword, Magazine for Max Ammo or Pump for the shared floor projection. All four use the same local origin. Import in Godot, then open `tests/preview_drops.tscn` with F6 for a 25-second collection test.
