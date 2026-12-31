@@ -1,5 +1,10 @@
 # Unreleased
 
+## Footsteps and ammo playtest
+
+- Lowered local footsteps and landings by 12 dB, keeping the same samples and teammate volume.
+- Restored the Watch Floor tracking display. Only matching weapon walls sell ammo.
+
 ## Loadout playtest
 
 - Crossfade from Relay Pulse on the title screen to Night Drive in the map. Reserve Alien Garden for a future map.

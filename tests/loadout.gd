@@ -85,11 +85,6 @@ func run():
 	check(p.magazines[1]==0 and p.shots==count+2 and p.reload_time==0,"empty gun cannot fire or reload")
 	game.next_wave()
 	check(p.magazines[1]==0 and p.reserves[1]==0,"round start does not refill")
-	p.points = 249
-	check(not p.refill() and p.points==249 and p.reserves[1]==0,"cannot afford refill")
-	p.points = 500
-	check(p.refill() and p.points==250 and p.magazines[1]==0 and p.reserves==[160,42],"paid reserve refill leaves magazine empty")
-	check(not p.refill() and p.points==250,"no charge when full")
 	var replica = game.spawn_at(Vector3.ZERO,false)
 	replica.unpack(bytes_to_var(var_to_bytes(p.pack())))
 	check(replica.slot==p.slot and replica.guns==p.guns and replica.tiers==p.tiers and replica.magazines==p.magazines and replica.reserves==p.reserves,"loadout snapshot")
@@ -103,8 +98,8 @@ func run():
 	p.buttons = game.USE
 	check(p.wall_slot(0)==0 and p.wall_slot(1)==-1 and p.wall_slot(2)==-1,"identify only owned wall guns")
 	game.handle_gun(p,0.016)
-	check(p.points==750 and p.slot==1 and p.reserves==[160,42],"wall refills holstered gun")
-	check(p.guns==[1,4] and p.tiers==[4,3] and p.magazines==[31,1],"wall preserves both guns, rarities and magazines")
+	check(p.points==750 and p.slot==1 and p.reserves==[160,0],"only the matching wall gun gets ammo")
+	check(p.guns==[1,4] and p.tiers==[4,3] and p.magazines==[31,1] and p.reserves[1]==0,"wall preserves both guns, rarities and magazines")
 	game.handle_gun(p,0.016)
 	check(p.points==750 and p.slot==1 and p.guns==[1,4],"no charge or replacement at full reserve")
 	p.offer = 1
@@ -117,4 +112,6 @@ func run():
 	check(p.points==0 and p.tiers==[4,2] and p.reserves==[0,160],"refill only selected copy")
 	game.leave()
 	print("Loadout failures: ",failures)
+	game.queue_free()
+	await create_timer(0.25).timeout
 	quit(1 if failures else 0)

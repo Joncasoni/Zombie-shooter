@@ -97,7 +97,10 @@ func buy(which: int):
 		return
 	var owned := wall_slot(which)
 	if owned!=EMPTY:
-		_refill_slot(owned)
+		var capacity: int = GUNS[guns[owned]][6]
+		if points>=REFILL_PRICE and reserves[owned]<capacity:
+			points -= REFILL_PRICE
+			reserves[owned] = capacity
 		return
 	var cost: int = [650,800,950][which]
 	if points < cost:
@@ -116,17 +119,6 @@ func buy(which: int):
 
 func max_reserve() -> int:
 	return GUNS[weapon][6]
-
-func refill() -> bool:
-	return _refill_slot(slot)
-
-func _refill_slot(index: int) -> bool:
-	var capacity: int = GUNS[guns[index]][6]
-	if points<REFILL_PRICE or reserves[index]>=capacity:
-		return false
-	points -= REFILL_PRICE
-	reserves[index] = capacity
-	return true
 
 func swap_guns():
 	if guns[1-slot]==EMPTY:

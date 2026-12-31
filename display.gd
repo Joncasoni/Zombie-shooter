@@ -539,7 +539,7 @@ func update_display(p: Actor,dt: float):
 	var other := 1-p.slot
 	var rounds := "RELOADING" if p.reload_time>0 else "%d  /  %d"%[p.magazines[p.slot],p.reserves[p.slot]]
 	if p.magazines[p.slot]+p.reserves[p.slot]==0:
-		rounds = "EMPTY  /  WATCH FLOOR"
+		rounds = "OUT OF AMMO"
 	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.GUNS[current][0],Actor.TIERS[p.tier] if current else "",rounds]
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
 	reserve.text = "%d    EMPTY"%[other+1]
@@ -557,8 +557,6 @@ func update_display(p: Actor,dt: float):
 		prompt.text = "DOWN   /   Wait for a revive or the next round"
 	elif game.ally_near(p):
 		prompt.text = key+"Revive teammate"
-	elif game.station.at_ammo(p.position):
-		refill_prompt(p,p.slot,key)
 	elif game.station.at_breaker(p.position):
 		prompt.text = key+"Power up Long Range and Night Shift"
 	elif shop==2 and not game.station.powered:

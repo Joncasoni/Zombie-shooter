@@ -393,8 +393,6 @@ func handle_gun(p: Actor,dt: float):
 		if ally:
 			ally.hp = 75
 			ally.hurt = 0.8
-		elif station.at_ammo(p.position):
-			p.refill()
 		elif station.at_breaker(p.position):
 			station.set_power(true)
 		else:

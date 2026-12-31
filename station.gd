@@ -210,7 +210,7 @@ func _ready():
 	window(Vector3(0,5.86,5.65),PI,15.6,3.45)
 	window(Vector3(31.78,4.12,0),-PI/2,14,5.6)
 	window(Vector3(-31.78,4.12,0),PI/2,14,5.6)
-	install_ammo()
+	scope(Vector3(4.3,0,-5.44),0,3.8)
 	scope(Vector3(22,0,7.6),PI,5.4)
 	block(Vector3(0,1.6,21.61),Vector3(3.5,3.2,0.14),BLACK,false)
 	for x in [-4.3,4.3]:
@@ -595,21 +595,3 @@ func infestation(root: Node3D, index: int):
 
 var shell := StandardMaterial3D.new()
 var spore := StandardMaterial3D.new()
-
-const AMMO := Vector3(4.25,0,-5.48)
-
-func at_ammo(pos: Vector3) -> bool:
-	return sector(pos)==0 and pos.distance_to(AMMO)<2.15
-
-func install_ammo():
-	var price := preload("res://actor.gd").REFILL_PRICE
-	block(AMMO+Vector3.UP*1.47,Vector3(2.12,1.56,0.22),STEEL,false)
-	block(AMMO+Vector3(0,1.47,0.125),Vector3(1.93,1.37,0.06),BLACK,false)
-	sign_at("AMMO   /   %d"%price,AMMO+Vector3(0,1.89,0.17),LIME).pixel_size = 0.00275
-	for side in [-1,1]:
-		block(AMMO+Vector3(side*0.92,1.47,0.163),Vector3(0.03,1.33,0.035),LIME,false,0,true)
-	for i in 7:
-		var cell := AMMO+Vector3((i-3)*0.208,1.28,0.175)
-		block(cell,Vector3(0.16,0.53,0.13),STEEL,false)
-		block(cell+Vector3(0,0.035,0.076),Vector3(0.074,0.285,0.03),LIME,false,0,true)
-		block(cell+Vector3.UP*0.295,Vector3(0.105,0.065,0.074),AMBER,false)

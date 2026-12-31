@@ -59,5 +59,7 @@ func run():
 	check(blocked.hp==120,"bulkhead blocks knife")
 	game.leave()
 	await physics_frame
+	game.queue_free()
+	await create_timer(0.25).timeout
 	print("Movement and melee failures: ",failures)
 	quit(1 if failures else 0)

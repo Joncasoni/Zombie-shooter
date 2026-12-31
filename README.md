@@ -71,7 +71,7 @@ Night Shift upstairs offers unlimited purchases at 950 points each while powered
 
 Each reload transfers only the available rounds needed to fill the magazine. Switching or using the knife cancels a reload without spending extra rounds. Clearing a round does not replenish reserves.
 
-A wall slot sells a 250-point reserve refill when you carry its gun in either slot, including a rarer vending version. If you carry two copies, the equipped one gets the ammo. The green Watch Floor terminal to the right of Long Range refills any equipped weapon for the same price. Full reserves cost nothing. Reload after refilling an empty gun.
+A wall slot sells a 250-point reserve refill when you carry its gun in either slot, including a rarer vending version. If you carry two copies, the equipped one gets the ammo. The Pip-9 and weapons without matching wall slots have no purchasable reserve refills. Full reserves cost nothing. Reload after refilling an empty gun.
 
 | Gun | Magazine | Reserve |
 | --- | ---: | ---: |
@@ -124,7 +124,7 @@ This is a mechanics prototype. The title art, planetary view, material textures 
 
 ### Audio review
 
-Present five prototypes for each new sound or music cue before putting a selection into gameplay. Preserve the current shooting sounds. Walking uses the four individual steps from prototype 3 at −3 dB. The Music slider defaults to 25%. It adjusts the score independently of effects.
+Present five prototypes for each new sound or music cue before putting a selection into gameplay. Preserve the current shooting sounds. Your own footsteps use prototype 3 at −15 dB. Teammates’ footsteps remain at −3 dB. The Music slider defaults to 25%. It adjusts the score independently of effects.
 
 - Track 1, Relay Pulse, loops on the main screen and while connecting.
 - Track 3, Night Drive, plays inside Relay Nine, including squad staging and pause. Entering or leaving the map crossfades the tracks over 1.25 seconds.

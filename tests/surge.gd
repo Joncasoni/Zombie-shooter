@@ -69,5 +69,7 @@ func run():
 	g.begin("solo")
 	check(not g.station.powered,"reset grid")
 	g.leave()
+	g.queue_free()
+	await create_timer(0.25).timeout
 	print("Surge failures: ",failures)
 	quit(1 if failures else 0)

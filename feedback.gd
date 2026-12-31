@@ -10,7 +10,8 @@ const WALK := [
 	preload("res://audio/walk_1.ogg"), preload("res://audio/walk_2.ogg"),
 	preload("res://audio/walk_3.ogg"), preload("res://audio/walk_4.ogg")
 ]
-const WALK_DB := -3.0
+const LOCAL_WALK_DB := -15.0
+const REMOTE_WALK_DB := -3.0
 const PITCHES = [1.08,1.22,0.62,1.47,0.87,0.72,0.97,0.77]
 var previous := {}
 var panels := []
@@ -118,7 +119,7 @@ func tick(game,mine,dt: float):
 		if grounded and p.hp>0:
 			stride += Vector2(p.position.x-old[3].x,p.position.z-old[3].z).length()
 			if stride>1.8 or (not old[5] and previous.has(id)):
-				play(WALK[step_index],p.position,WALK_DB,1.0 if old[5] else 0.74,local)
+				play(WALK[step_index],p.position,LOCAL_WALK_DB if local else REMOTE_WALK_DB,1.0 if old[5] else 0.74,local)
 				step_index = (step_index+1)%WALK.size()
 				stride = 0.0
 		previous[id] = [p.shots,p.blade_time,p.reload_time,p.position,stride,grounded,p.hp,p.hit,step_index]
