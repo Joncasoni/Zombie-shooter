@@ -2,6 +2,12 @@ extends CanvasLayer
 
 const Actor = preload("res://actor.gd")
 var game
+var options := VBoxContainer.new()
+var join_panel := VBoxContainer.new()
+var opt_button := Button.new()
+var go_join := Button.new()
+var exit_button := Button.new()
+var back := Button.new()
 var overlay := Control.new()
 var column := VBoxContainer.new()
 var status := Label.new()
@@ -12,6 +18,7 @@ var host := Button.new()
 var join := Button.new()
 var cancel := Button.new()
 var settings := ConfigFile.new()
+var volume := HSlider.new()
 var sensitivity := HSlider.new()
 var deadzone := HSlider.new()
 var invert := CheckBox.new()
@@ -35,8 +42,9 @@ var kick := 0.0
 var marker := 0.0
 var aiming := false
 var held := 0
-var sound := AudioStreamPlayer.new()
-var sounds := []
+const Knife = preload("res://cyberknife.gd")
+var knife: Knife
+var input_lock := false
 
 func text(label: Label,parent: Control, value: String,size: int):
 	parent.add_child(label)
@@ -46,15 +54,25 @@ func text(label: Label,parent: Control, value: String,size: int):
 	label.add_theme_color_override("font_outline_color",Color("151518"))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func button(b: Button, title: String, action: Callable):
-	column.add_child(b)
+func button(b: Button, title: String, action: Callable, parent: Control=column):
+	parent.add_child(b)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size",18)
+	for state in ["normal","hover","focus","pressed"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("0b202ac9") if state=="normal" else Color("164355eb")
+		style.border_width_left = 3
+		style.border_color = Color("426477") if state=="normal" else Color("ff9647")
+		style.content_margin_left = 18
+		b.add_theme_stylebox_override(state,style)
+	b.add_theme_color_override("font_focus_color",Color("ffbc7e"))
 	b.text = title
-	b.custom_minimum_size.y = 38
+	b.custom_minimum_size.y = 45
 	b.pressed.connect(action)
 
 func setting(name: String, slider: HSlider, low: float, high: float, initial: float):
 	var row := HBoxContainer.new()
-	column.add_child(row)
+	options.add_child(row)
 	var label := Label.new()
 	text(label,row,name,16)
 	label.custom_minimum_size.x = 190
@@ -126,57 +144,79 @@ func setup(session):
 	var scroll := ScrollContainer.new()
 	overlay.add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.offset_left = 48
-	scroll.offset_top = 22
+	scroll.offset_left = 64
+	scroll.offset_top = 36
 	scroll.offset_bottom = -12
 	scroll.follow_focus = true
 	scroll.add_child(column)
-	column.custom_minimum_size.x = 414
+	column.custom_minimum_size.x = 392
+	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	column.add_theme_constant_override("separation",9)
+	var call_sign := Label.new()
+	text(call_sign,column,"//   RELAY  09    •    ORBITAL WATCH",15)
+	call_sign.modulate = Color("77dce6")
 	var brand := Label.new()
-	text(brand,column,"DEAD SIGNAL",48)
-	brand.modulate = Color("ff743a")
-	text(Label.new(),column,"RELAY NINE    /    SURVIVAL    •    1 – 4",17)
+	text(brand,column,"DEAD SIGNAL",54)
+	brand.modulate = Color("ecf3f4")
+	var subtitle := Label.new()
+	text(subtitle,column,"ROUND SURVIVAL     /     1–4 PLAYERS",15)
+	subtitle.modulate = Color("ffab64")
+	subtitle.custom_minimum_size.y = 46
 	button(resume,"Resume",enter)
-	button(solo,"Solo",func(): game.begin("solo"))
-	button(host,"Host on this PC   /   UDP 24680",func(): game.begin("host"))
-	column.add_child(address)
+	button(solo,"Deploy solo",func(): game.begin("solo"))
+	button(host,"Host squad",func(): game.begin("host"))
+	button(go_join,"Join squad",func(): subpage(join_panel))
+	column.add_child(join_panel)
+	text(Label.new(),join_panel,"HOST ADDRESS     /     UDP 24680",15)
+	join_panel.add_child(address)
 	address.placeholder_text = "Host IP address"
+	address.custom_minimum_size.y = 44
 	address.text = settings.get_value("pad","address","127.0.0.1")
-	button(join,"Join squad",func():
+	button(join,"Connect",func():
 		store("address",address.text)
-		game.begin("join",address.text))
-
+		game.begin("join",address.text),join_panel)
 	text(status,column,"",15)
+	button(opt_button,"Controls & settings",func(): subpage(options))
+	column.add_child(options)
+	options.add_theme_constant_override("separation",9)
+	setting("Sound level",volume,0,1,0.8)
+	volume.value_changed.connect(set_volume)
+	set_volume(volume.value)
 	setting("Look speed",sensitivity,0.5,5,2.6)
 	setting("Stick dead zone",deadzone,0.05,0.45,0.16)
 	for check in [invert,bumpers]:
-		column.add_child(check)
+		options.add_child(check)
 		check.text = "Invert vertical look" if check == invert else "Swap triggers and bumpers"
 		check.button_pressed = settings.get_value("pad",check.text,false)
 		check.toggled.connect(func(v): store(check.text,v))
-	text(Label.new(),column,"WASD / LS   Move     Shift / L3   Sprint\nMouse / RS   Look     LMB / RT   Fire     RMB / LT   Aim\nR / X   Reload     E / A   Buy, revive or hold to patch     Q / Y   Swap\nEsc / Start   Options      •      Online play continues",15)
+	text(Label.new(),options,"WASD / LS   Move     Shift / L3   Sprint\nMouse / RS   Look     LMB / RT   Fire     RMB / LT   Aim\nR / B   Reload     E / X   Buy, revive or patch     Q / Y   Swap\nSpace / A   Jump     V / R3   Cyber knife\nEsc / Start   Options      •      Online play continues",15)
+	button(back,"Back",func(): menu(""))
 	button(cancel,"Leave",func(): game.leave())
-	button(Button.new(),"Quit",func(): get_tree().quit())
-	add_child(sound)
-	for w in Actor.GUNS.size():
-		var stream := AudioStreamWAV.new()
-		stream.format = AudioStreamWAV.FORMAT_16_BITS
-		stream.mix_rate = 22050
-		var samples := PackedByteArray()
-		samples.resize(11024)
-		for i in 5512:
-			var t := i/22050.0
-			var amplitude := randf_range(-0.55,0.55)*exp(-t*29)+0.38*sin((780-20*w)*t/(1+7*t))*exp(-t*18)
-			samples.encode_s16(i*2,int(amplitude*24000))
-		stream.data = samples
-		sounds.append(stream)
+	button(exit_button,"Quit",func(): get_tree().quit())
 	menu("")
 
+func subpage(page: Control):
+	for item in [solo,host,go_join,resume,opt_button,cancel,exit_button,status]:
+		item.hide()
+	back.show()
+	page.show()
+	if page==options:
+		sensitivity.grab_focus()
+	else:
+		address.grab_focus()
+		address.select_all()
+
 func menu(note: String):
+	options.hide()
+	join_panel.hide()
+	back.hide()
+	exit_button.show()
+	opt_button.visible = game.active or not game.online
+	status.visible = not note.is_empty()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	overlay.show()
 	hud.hide()
-	for control in [solo,host,address,join]:
+	for control in [solo,host,go_join]:
 		control.visible = not game.active and not game.online
 	resume.visible = game.active and not game.finished
 	cancel.visible = game.online or game.active
@@ -189,6 +229,7 @@ func menu(note: String):
 		solo.grab_focus()
 
 func enter():
+	input_lock = true
 	overlay.hide()
 	hud.show()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -199,6 +240,10 @@ func attach(p: Actor):
 	camera.position.y = 1.57
 	p.add_child(camera)
 	camera.current = true
+	knife = Knife.new()
+	camera.add_child(knife)
+	knife.build()
+	knife.hide()
 	flash = OmniLight3D.new()
 	flash.light_color = Color("ffab55")
 	flash.omni_range = 4
@@ -209,6 +254,7 @@ func attach(p: Actor):
 	last_hit = 0
 	kick = 0
 	held = 0
+	input_lock = true
 
 func equip(p: Actor):
 	if is_instance_valid(weapon):
@@ -227,7 +273,9 @@ func _input(event):
 	elif event is InputEventMouseButton or event is InputEventKey:
 		driven = false
 	if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_START and event.pressed):
-		if game.active and not overlay.visible:
+		if overlay.visible and back.visible:
+			menu("")
+		elif game.active and not overlay.visible:
 			menu("Online match continues" if game.online else "Paused")
 		elif game.active and not game.finished:
 			enter()
@@ -262,6 +310,8 @@ func read(p: Actor,dt: float):
 	var interact := Input.is_key_pressed(KEY_E)
 	var swap := Input.is_key_pressed(KEY_Q)
 	var reload := Input.is_key_pressed(KEY_R)
+	var jump := Input.is_key_pressed(KEY_SPACE)
+	var slash := Input.is_key_pressed(KEY_V) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
 	p.move = Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 	if pad>=0:
 		p.move += stick(pad,JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)
@@ -272,12 +322,18 @@ func read(p: Actor,dt: float):
 		fire = fire or (Input.is_joy_button_pressed(pad,JOY_BUTTON_RIGHT_SHOULDER) if bumpers.button_pressed else Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)>0.36)
 		aiming = aiming or (Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_SHOULDER) if bumpers.button_pressed else Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT)>0.36)
 		sprint = sprint or Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_STICK)
-		interact = interact or Input.is_joy_button_pressed(pad,JOY_BUTTON_A)
+		jump = jump or Input.is_joy_button_pressed(pad,JOY_BUTTON_A)
+		slash = slash or Input.is_joy_button_pressed(pad,JOY_BUTTON_RIGHT_STICK)
+		interact = interact or Input.is_joy_button_pressed(pad,JOY_BUTTON_X)
 		swap = swap or Input.is_joy_button_pressed(pad,JOY_BUTTON_Y)
-		reload = reload or Input.is_joy_button_pressed(pad,JOY_BUTTON_X)
+		reload = reload or Input.is_joy_button_pressed(pad,JOY_BUTTON_B)
 	p.move = p.move.limit_length()
 	flags = int(fire)+2*int(sprint)+4*int(reload)+8*int(interact)+16*int(swap)+32*int(aiming)+64*int(interact)
-	p.buttons = flags & ~(held & 28)
+	flags |= Actor.JUMP*int(jump)+Actor.KNIFE*int(slash)
+	if input_lock:
+		held = flags & (Actor.JUMP|Actor.KNIFE)
+		input_lock = false
+	p.buttons = flags & ~(held & game.EDGES)
 	held = flags
 
 func update_display(p: Actor,dt: float):
@@ -290,22 +346,25 @@ func update_display(p: Actor,dt: float):
 	if last_shot!=p.shots:
 		last_shot = p.shots
 		kick = 1
-		sound.stream = sounds[current]
-		sound.play()
+
 	if last_hit!=p.hit:
 		last_hit = p.hit
 		marker = 0.15
 	marker -= dt
 	kick = maxf(0,kick-dt*8)
 	flash.light_energy = 4.0 if kick>0.62 else 0.0
-	var ads := aiming and p.reload_time<=0
+	knife.visible = p.blade_time>0 and p.hp>0
+	if knife.visible:
+		knife.pose(1.0-p.blade_time/Actor.SWING)
+	var ads := aiming and p.reload_time<=0 and not knife.visible
 	var dip := sin(PI*p.reload_time/float(Actor.GUNS[current][4])) if p.reload_time>0 else 0.0
 	camera.fov = lerpf(camera.fov,54 if ads else 78,minf(dt*14,1))
 	camera.rotation.x = p.pitch
 	camera.position.y = 1.57 if p.hp else 0.55
-	weapon.visible = p.hp>0
+	weapon.visible = p.hp>0 and p.blade_time<0.5
 	weapon.show_charge(float(p.magazines[mini(current,1)])/Actor.GUNS[current][2],kick)
 	var dest := Vector3(0,-0.128 if current in [4,6,7] else -0.104,-0.31) if ads else Vector3(0.21,-0.215,-0.385)
+	dest.y -= 0.48*smoothstep(0.0,0.12,p.blade_time)
 	dest.y += 0.005*sin(p.step)-dip*0.16
 	dest.z += kick*0.055
 	weapon.position = weapon.position.lerp(dest,minf(dt*20,1))
@@ -325,7 +384,7 @@ func update_display(p: Actor,dt: float):
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
 	prompt.text = ""
 	prompt.modulate = Color.WHITE
-	var key := "[A]  " if driven else "[E]  "
+	var key := "[X]  " if driven else "[E]  "
 	var shop: int = game.station_near(p)
 	var gate: int = game.gate_near(p)
 	var vent: int = game.vent_near(p)
@@ -349,9 +408,13 @@ func update_display(p: Actor,dt: float):
 	elif shop==2:
 		prompt.text = "New stock next round" if p.sold else key+"%s %s   •   950 PTS"%[Actor.TIERS[p.quality],Actor.GUNS[p.offer][0]]
 	elif shop>=0:
-		prompt.text = key+["Vesper 31   •   650 PTS","Kiln 8   •   800 PTS"][shop]
+		prompt.text = key+"%s   •   %d PTS"%[Actor.GUNS[shop+1][0],[650,800][shop]]
 	if shop>=0 and not game.ally_near(p) and p.hp>0 and not (shop==2 and p.sold):
 		if p.points<[650,800,950][shop]:
 			prompt.modulate = Color.SALMON
 		elif shop==2:
 			prompt.modulate = Actor.TINTS[p.quality]
+
+func set_volume(value: float):
+	AudioServer.set_bus_mute(0,value<=0)
+	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(value,0.001)))

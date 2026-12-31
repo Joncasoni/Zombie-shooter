@@ -34,7 +34,7 @@ func accessible(pos: Vector3) -> bool:
 	var zone := sector(pos)
 	return zone==0 or bool(opened & (1<<(zone-1)))
 
-const CONCRETE = Color("abb9bf")
+const CONCRETE = Color("8a9da9")
 const DECK = Color("9baab7")
 const STEEL = Color("526171")
 const BLACK = Color("171f22")
@@ -60,7 +60,8 @@ func block(pos: Vector3, size: Vector3, color: Color, solid := true, slope := 0.
 		elif color == CONCRETE or color == STEEL or color == DECK:
 			mat.albedo_texture = preload("res://art/hull.webp") if color==CONCRETE else preload("res://art/deck.webp")
 			mat.metallic = 0.18
-			mat.roughness = 0.58
+			mat.roughness = 0.39 if color==DECK else 0.63
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			mat.uv1_triplanar = true
 			mat.uv1_world_triplanar = true
 			mat.uv1_scale = Vector3.ONE * (0.5 if color==DECK else 0.25)
@@ -97,7 +98,7 @@ func lamp(pos: Vector3, color: Color):
 	var light := OmniLight3D.new()
 	light.position = pos - Vector3.UP * 0.55
 	light.light_color = color
-	light.light_energy = 4.3
+	light.light_energy = 3.85
 	light.omni_range = 9
 	light.shadow_enabled = absf(pos.x)<8 and absf(pos.z)<5
 	add_child(light)
@@ -109,7 +110,15 @@ func _ready():
 	env.background_color = Color("1e272e")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("abb9cb")
-	env.ambient_light_energy = 0.57
+	env.ambient_light_energy = 0.44
+	env.fog_enabled = true
+	env.fog_density = 0.006
+	env.fog_light_color = Color("446684")
+	env.fog_light_energy = 0.54
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		env.ssao_enabled = true
+		env.ssao_radius = 1.15
+		env.ssao_intensity = 1.9
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	sky.environment = env
@@ -137,6 +146,7 @@ func _ready():
 		add_child(portal)
 		portal.position = GATES[i]
 		portal.rotation.y = ANGLES[i]
+		trim_portal(portal,i)
 		var extent := 8.0 if i in [1,2] else 12.0
 		for side in [-1,1]:
 			var wall = block(Vector3(side*(extent+2)*0.5,4,0),Vector3(extent-2,8,0.64),CONCRETE)
@@ -211,15 +221,56 @@ func _ready():
 	for i in GATES.size():
 		fit_gate(i)
 
+func trim_portal(portal: Node3D, index: int):
+	# The painted approach marks continue on the far side of each airlock.
+	var hue: Color = [ICE,LIME,Color("edd688"),AMBER][index]
+	for side in [-1.0,1.0]:
+		for face in [-1.0,1.0]:
+			box_in(portal,Vector3(4.02*side,0.225,0.351*face),Vector3(3.66,0.45,0.06),STEEL)
+			box_in(portal,Vector3(4.02*side,0.393,0.39*face),Vector3(3.66,0.073,0.034),BLACK)
+			for tick in 4:
+				box_in(portal,Vector3((0.94+tick*0.24)*side,0.013,face*0.64),Vector3(0.12,0.009,0.35),AMBER).rotation.y = side*0.47
+		var x := 6.14*float(side)
+		box_in(portal,Vector3(x,1.95,0.355),Vector3(0.33,3.9,0.21),STEEL)
+		box_in(portal,Vector3(x,2.25,0.474),Vector3(0.16,2.26,0.035),BLACK)
+		box_in(portal,Vector3(x,2.78,0.5),Vector3(0.044,0.96,0.027),hue,true)
+		box_in(portal,Vector3(4.11*side,3.57,0.43),Vector3(3.85,0.23,0.32),BLACK)
+		box_in(portal,Vector3(4.11*side,3.44,0.558),Vector3(2.46,0.046,0.085),hue,true)
+		if index in [0,3]:
+			# A short pool of coloured light ties the displays to the deck.
+			var spill := OmniLight3D.new()
+			portal.add_child(spill)
+			spill.position = Vector3(4.1*side,1.35,1.11)
+			spill.light_color = hue
+			spill.light_energy = 1.23
+			spill.omni_range = 2.9
+			box_in(portal,Vector3(9.87*side,2.02,0.359),Vector3(0.63,3.98,0.085),STEEL)
+			box_in(portal,Vector3(8.01*side,3.59,0.42),Vector3(3.19,0.17,0.29),BLACK)
+			var stencil = sign_at("R / 09",Vector3(8.02*side,2.99,0.359),Color("192934"))
+			stencil.pixel_size = 0.0049
+			stencil.outline_size = 0
+			stencil.reparent(portal,false)
+		else:
+			var marker = sign_at("0%d"%(index+1),Vector3(4.08*side,2.03,0.342),Color("25394c"))
+			marker.pixel_size = 0.019
+			marker.outline_size = 0
+			marker.reparent(portal,false)
+
 func cargo(pos: Vector3,tint: Color):
 	block(pos+Vector3.UP*0.67,Vector3(2.42,1.34,1.64),STEEL)
 	for y in [0.1,1.26]:
 		block(pos+Vector3.UP*y,Vector3(2.48,0.12,1.69),BLACK,false)
 	for side in [-1,1]:
-		block(pos+Vector3(side*0.95,0.67,0),Vector3(0.13,1.37,1.71),tint,false)
+		block(pos+Vector3(side*0.95,0.67,0),Vector3(0.22,1.37,1.71),BLACK,false)
+		block(pos+Vector3(side*0.95,0.67,0),Vector3(0.067,1.38,1.722),tint,false)
+		block(pos+Vector3(side*1.219,0.67,0),Vector3(0.03,0.59,0.9),BLACK,false)
+		for mark in [-1,0,1]:
+			block(pos+Vector3(side*1.238,0.67,mark*0.16),Vector3(0.02,0.3,0.068),tint,false).rotation.x = 0.37
 		block(pos+Vector3(0,0.75,0.836*side),Vector3(1.54,0.45,0.05),BLACK,false)
 		for k in 7:
 			block(pos+Vector3(-0.49+k*0.16,0.75,0.872*side),Vector3(0.085,0.15,0.03),tint if k<4 else STEEL,false,k<4)
+		var code = sign_at("R9  /  CARGO",pos+Vector3(0,0.34,0.84*side),Color("a5b7bc"),PI if side<0 else 0.0)
+		code.pixel_size = 0.00187
 
 func window(pos: Vector3,angle: float,w: float,h: float):
 	var root := Node3D.new()
@@ -287,7 +338,7 @@ func install_shops():
 	for i in 3:
 		var p: Vector3 = STATIONS[i]
 		var color := [ICE,AMBER,Color("b881ff")][i] as Color
-		var title: String = ["VESPER 31   /   650","KILN 8   /   800","NIGHT SHIFT   /   950"][i]
+		var title: String = "NIGHT SHIFT" if i==2 else "%s   /   %d"%[preload("res://actor.gd").GUNS[i+1][0].to_upper(),[650,800][i]]
 		if i == 2:
 			block(p+Vector3.UP*1.17,Vector3(2,2.34,0.77),STEEL,true)
 			p.z += 0.39

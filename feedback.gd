@@ -1,0 +1,124 @@
+extends Node3D
+
+const BOLT = preload("res://audio/bolt.ogg")
+const SLASH = preload("res://audio/blade.ogg")
+const GROWL = preload("res://audio/growl.ogg")
+const RELOAD = preload("res://audio/reload.ogg")
+const SEAL = preload("res://audio/seal.ogg")
+const STEP = preload("res://audio/step.ogg")
+const PITCHES = [1.08,1.22,0.62,1.47,0.87,0.72,0.97,0.77]
+var previous := {}
+var panels := []
+var roar_time := 0.0
+var lamps := []
+var pulses := []
+var clock := 0.0
+var voices := Node3D.new()
+
+func setup(station):
+	add_child(voices)
+	for pos in station.GATES:
+		var light := OmniLight3D.new()
+		light.position = pos+Vector3.UP*2.8-pos.normalized()*1.55
+		light.omni_range = 5.3
+		add_child(light)
+		lamps.append(light)
+
+func reset():
+	for node in voices.get_children():
+		node.queue_free()
+	previous.clear()
+	panels.clear()
+	roar_time = 0
+	for item in pulses:
+		item[0].queue_free()
+	pulses.clear()
+
+func play(clip: AudioStream,pos: Vector3,db: float,pitch: float,local:=false):
+	if DisplayServer.get_name()=="headless" or voices.get_child_count()>=32:
+		return
+	var source
+	if local:
+		source = AudioStreamPlayer.new()
+	else:
+		source = AudioStreamPlayer3D.new()
+		source.position = pos
+		source.unit_size = 4.5
+		source.max_distance = 25.0
+		source.max_db = db
+	voices.add_child(source)
+	source.stream = clip
+	source.volume_db = db
+	source.pitch_scale = pitch*randf_range(0.95,1.05)
+	source.finished.connect(source.queue_free)
+	source.play()
+
+func flash(pos: Vector3,tint: Color):
+	if pulses.size()>=5:
+		return
+	var light := OmniLight3D.new()
+	add_child(light)
+	light.position = pos
+	light.omni_range = 3.1
+	light.light_color = tint
+	pulses.append([light,0.22])
+
+func tick(game,mine,dt: float):
+	clock += dt
+	for i in lamps.size():
+		var unlocked: bool = game.station.opened & (1<<i)
+		var t: float = game.station.gates[i][2]
+		lamps[i].light_color = Color("49e4fe") if unlocked else Color("ff923d")
+		lamps[i].light_energy = (0.66+3.7*sin(PI*minf(t/1.2,1))) if unlocked else (0.54+0.21*sin(clock*2+i))
+	for i in range(pulses.size()-1,-1,-1):
+		var item: Array = pulses[i]
+		item[1] -= dt
+		item[0].light_energy = maxf(0,item[1]*18)
+		if item[1]<=0:
+			item[0].queue_free()
+			pulses.remove_at(i)
+	if panels.size():
+		for i in panels.size():
+			if panels[i]!=game.seals[i]:
+				var damaged: bool = panels[i]>game.seals[i]
+				var point: Vector3 = game.Station.VENTS[i]+Vector3.UP
+				play(SEAL if damaged else RELOAD,point,-9 if damaged else -8,0.91 if damaged else 1.23)
+				flash(point,Color.ORANGE_RED if damaged else Color.AQUAMARINE)
+	panels = game.seals.duplicate()
+	for id in previous.keys():
+		if not game.players.has(id):
+			previous.erase(id)
+	for id in game.players:
+		var p = game.players[id]
+		var local: bool = p==mine
+		var pos: Vector3 = p.position+Vector3.UP
+		var old: Array = previous.get(id,[0,0.0,0.0,p.position,0.0,false,100])
+		var stride: float = old[4]
+		var grounded: bool = p.is_on_floor() if local or game.multiplayer.is_server() else absf(p.position.y-old[3].y)<0.01
+		if old[0]!=p.shots:
+			play(BOLT,pos,-7.0 if local else -12.0,PITCHES[p.weapon],local)
+		if p.blade_time>old[1]+0.1:
+			play(SLASH,pos,-5,1.0,local)
+			flash(pos-p.basis.z*0.74,Color("46ecff"))
+		if p.reload_time>old[2]+0.1:
+			play(RELOAD,pos,-7,0.91,local)
+		if p.hp<old[6]:
+			play(STEP,pos,-6,0.54,local)
+		if grounded and p.hp>0:
+			stride += Vector2(p.position.x-old[3].x,p.position.z-old[3].z).length()
+			if stride>1.8 or (not old[5] and previous.has(id)):
+				play(STEP,p.position,-16 if old[5] else -10,1.04 if old[5] else 0.74,local)
+				stride = 0.0
+		previous[id] = [p.shots,p.blade_time,p.reload_time,p.position,stride,grounded,p.hp]
+	roar_time -= dt
+	if roar_time<=0:
+		var nearest := 18.0
+		var monster
+		for z in game.infected.values():
+			var dist: float = z.position.distance_to(mine.position)
+			if dist<nearest:
+				nearest = dist
+				monster = z
+		if monster:
+			play(GROWL,monster.position+Vector3.UP,-8,randf_range(0.8,1.13))
+			roar_time = randf_range(1.65,3.1) if nearest<5 else 3.8

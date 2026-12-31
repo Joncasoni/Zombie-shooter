@@ -11,14 +11,17 @@ const USE := 8
 const SWITCH := 16
 const AIM := 32
 const REPAIR := 64
+const EDGES := USE|SWITCH|RELOAD|Actor.JUMP|Actor.KNIFE
 const Plasma = preload("res://plasma.gd")
 @onready var station: Station = $Station
 var bolts := Node3D.new()
+var feedback := preload("res://feedback.gd").new()
 var seals := []
 var pressure := []
 var rest := []
 
 func reset_station():
+	feedback.reset()
 	station.set_doors(0)
 	seals.resize(Station.VENTS.size())
 	pressure.resize(seals.size())
@@ -50,6 +53,8 @@ var input_age := {}
 
 func _ready():
 	add_child(bolts)
+	add_child(feedback)
+	feedback.setup(station)
 	reset_station()
 	view = Display.new()
 	add_child(view)
@@ -76,7 +81,7 @@ func begin(mode: String, address := ""):
 		var error := peer.create_server(PORT,3) if mode=="host" else peer.create_client(address.strip_edges(),PORT)
 		if error != OK:
 			online = false
-			view.status.text = error_string(error)
+			view.menu(error_string(error))
 			return
 		multiplayer.multiplayer_peer = peer
 		if mode == "join":
@@ -165,6 +170,14 @@ func next_wave():
 		p.roll()
 	print("Wave ",wave," / ",remaining)
 
+@rpc("any_peer","call_remote","reliable",4)
+func action(flags: int):
+	if not multiplayer.is_server() or not active or finished:
+		return
+	var p: Actor = players.get(multiplayer.get_remote_sender_id())
+	if p and p.hp>0:
+		p.buttons |= flags & (Actor.JUMP|Actor.KNIFE)
+
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func command(seq: int, motion: Vector2, yaw: float, look: float, flags: int):
 	if not multiplayer.is_server() or not active:
@@ -179,7 +192,7 @@ func command(seq: int, motion: Vector2, yaw: float, look: float, flags: int):
 	p.move = motion.limit_length()
 	p.rotation.y = wrapf(yaw,-PI,PI)
 	p.pitch = clampf(look,-1.4,1.4)
-	p.buttons = (flags & 127) | (p.buttons & (USE|SWITCH|RELOAD))
+	p.buttons = (flags & 127) | (p.buttons & EDGES)
 	input_age[id] = 0.0
 
 func broadcast_state():
@@ -222,7 +235,7 @@ func snapshot(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wa
 		var p: Actor = players[id]
 		p.unpack(data)
 		if id == local:
-			while history.size() and history[0][0] <= data[18]:
+			while history.size() and history[0][0] <= data.back():
 				history.pop_front()
 			for entry in history:
 				p.target += entry[1]
@@ -266,7 +279,10 @@ func _physics_process(dt: float):
 		view.read(mine,dt)
 		if not multiplayer.is_server():
 			sequence += 1
-			command.rpc_id(1,sequence,mine.move,mine.rotation.y,mine.pitch,mine.buttons)
+			var actions := mine.buttons & (Actor.JUMP|Actor.KNIFE)
+			if actions:
+				action.rpc_id(1,actions)
+			command.rpc_id(1,sequence,mine.move,mine.rotation.y,mine.pitch,mine.buttons & 127)
 			var before := mine.position
 			mine.walk(dt)
 			history.append([sequence,mine.position-before])
@@ -286,6 +302,8 @@ func _physics_process(dt: float):
 				speed = a.position.distance_to(a.target)*15
 				a.position = a.position.lerp(a.target,minf(dt*15,1))
 			a.animate(dt,speed)
+	if not finished:
+		feedback.tick(self,mine,dt)
 	view.update_display(mine,dt)
 
 func station_near(p: Actor) -> int:
@@ -318,7 +336,9 @@ func simulate(dt: float):
 		if p.hp>0:
 			live.append(p)
 			handle_gun(p,dt)
-		p.buttons &= ~(USE|SWITCH|RELOAD)
+		else:
+			p.blade_time = 0.0
+		p.buttons &= ~EDGES
 	if live.is_empty():
 		finished = true
 		return
@@ -339,6 +359,16 @@ func handle_gun(p: Actor,dt: float):
 	if p.hurt < 0:
 		p.hp = mini(100,p.hp+1)
 		p.hurt = 0.045
+	if p.buttons&Actor.KNIFE and p.blade_time<=0:
+		p.blade_time = Actor.SWING
+		p.reload_time = 0.0
+		p.patch_time = 0
+	if p.blade_time>0:
+		var before := p.blade_time
+		p.blade_time = maxf(0.0,before-dt)
+		if before>Actor.IMPACT and p.blade_time<=Actor.IMPACT:
+			knife_contact(p)
+		return
 	patch(p,dt)
 	if p.buttons & USE:
 		var ally := ally_near(p)
@@ -414,12 +444,35 @@ func advance_bolts(dt: float):
 			p.scored.append(bolt.number)
 			if p.scored.size()>48:
 				p.scored.pop_front()
-		if z.hp<=0:
-			p.award(100)
-			p.kills += 1
-			infected.erase(infected.find_key(z))
-			z.collision_layer = 0
-			z.queue_free()
+		resolve_kill(p,z)
+
+func resolve_kill(p: Actor,z: Actor):
+	if z.hp<=0:
+		p.award(100)
+		p.kills += 1
+		infected.erase(infected.find_key(z))
+		z.collision_layer = 0
+		z.queue_free()
+
+func knife_contact(p: Actor):
+	var forward := -p.basis.z
+	var best: Actor
+	var distance := 1.65
+	for z: Actor in infected.values():
+		var delta := z.position-p.position
+		var flat := delta.slide(Vector3.UP)
+		if delta.length()>distance or absf(delta.y)>1.05:
+			continue
+		if flat.length()>0.2 and flat.normalized().dot(forward)<0.62:
+			continue
+		if clear_path(p,z):
+			best = z
+			distance = delta.length()
+	if best:
+		best.hp -= 120
+		p.hit += 1
+		p.award(10)
+		resolve_kill(p,best)
 
 func gate_near(p: Actor) -> int:
 	for i in Station.GATES.size():

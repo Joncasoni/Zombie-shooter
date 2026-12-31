@@ -1,5 +1,12 @@
 # Unreleased
 
+## Hunter playtest
+
+- Renamed all eight weapons and linked the shop prompts and signs to the weapon catalog.
+- Added jumping and an animated short-range cyber knife, with host-verified contact.
+- Rebuilt the main menu, revised alien plating and movement, and added directional sound and reactive lighting.
+- Controller A jumps, X interacts, B reloads and right stick click strikes.
+
 ## Planetary relay playtest
 
 - Expanded the start into Watch Floor with four independently purchased military station wings.
