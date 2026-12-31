@@ -779,38 +779,88 @@ func animate_alien(dt: float, pulse: float):
 		arms[i].rotation += hit_pose[1+i]
 		forearms[i].rotation += hit_pose[3+i]
 
+const Falls = preload("res://art/creatures/falls.gd")
+const FALL_LENGTH := [0.69,0.53,0.86,0.5,0.94]
+var fall_start: Array[Basis] = []
+var start_hip: Vector3
+var start_crown: Transform3D
+var start_tail: Vector3
+
+func fall_joint(index: int, frame: float, blend: float) -> Basis:
+	var clip: Array = Falls.CLIPS[species]
+	var left := floori(frame)
+	var slot: int = [0,2,1,4,3,5][index] if fall_side<0 else index
+	var angle: Vector3 = clip[left][slot].lerp(clip[mini(left+1,Falls.END)][slot],frame-left)
+	angle *= Vector3(1,fall_side,fall_side)
+	return fall_start[index].slerp(Basis.from_euler(angle),blend)
+
 func collapse(dt: float) -> bool:
-	if fall_time==0:
+	if fall_start.is_empty():
 		brood_material.set_shader_parameter("impact",0.0)
+		start_hip = model.transform*HIP
+		for joint in [model,arms[0],arms[1],forearms[0],forearms[1],skull]:
+			fall_start.append(joint.basis)
+		for i in 2:
+			fall_start.append(model.basis*legs[i].basis)
+			fall_start.append(shins[i].basis)
+			fall_start.append(feet[i].basis)
+			fall_start.append(mandibles[i].basis)
+		if eclipse:
+			eclipse.hide()
+			start_crown = halo.transform
+		if tail:
+			start_tail = tail.rotation
 	fall_time += dt
-	if eclipse:
-		eclipse.hide()
-		halo.transform = halo.transform.interpolate_with(Transform3D.IDENTITY,minf(1.0,dt*8.0))
-	if tail:
-		tail.rotation.x += dt*1.4
-	var heavy := species in [Species.WARDEN,Species.ORACLE]
-	var swift := species in [Species.SIPHON,Species.NEEDLEBACK]
-	var t := clampf(fall_time/(0.83 if heavy else (0.49 if swift else 0.64)),0,1)
-	var buckle := smoothstep(0.02,0.73,t)
-	var land := smoothstep(0.17,0.84,t)
-	var recoil := sin(PI*smoothstep(0,0.47,t))
-	var bounce := sin(PI*smoothstep(0.84,1.0,t))
-	var tilt := -1.31 if heavy else (0.62 if swift else 1.37)
-	model.rotation = Vector3(tilt*land+0.26*recoil,fall_side*0.28*buckle,fall_side*land*(1.36 if swift else 0.33))
-	var hips := Vector3(fall_side*0.18*buckle,0.848-0.594*buckle+0.046*bounce,0.13*recoil)
+	var t := minf(1.0,fall_time/FALL_LENGTH[species])
+	var frame := t*Falls.END
+	var blend := smoothstep(0,0.15,fall_time)
+	var land := smoothstep(0.12,Falls.LAND,frame)
+	var bounce := sin(PI*smoothstep(Falls.LAND,Falls.END,frame))
+	var kneel := smoothstep(0.0,8.0,frame)
+	var forward := species in [Species.WARDEN,Species.SIPHON]
+	var lateral := species==Species.NEEDLEBACK
+	var drop := land
+	if species==Species.WARDEN:
+		drop = 0.65*kneel+0.35*smoothstep(11,15,frame)
+	elif species==Species.ORACLE:
+		drop = smoothstep(7,15,frame)
+	var hips := start_hip.lerp(HIP,blend)
+	hips.y += -0.59*drop+0.044*bounce
+	if forward:
+		hips.y += (0.19 if species==Species.SIPHON else 0.15)*smoothstep(7,15,frame)
+	hips.z += (-0.28 if forward else 0.21)*land
+	hips.x += fall_side*(0.38 if lateral else 0.12)*land
+	model.basis = fall_joint(0,frame,blend)
 	model.position = hips-model.basis*HIP
-	skull.rotation.x = 0.38*recoil-0.35*land
+	skull.basis = fall_joint(5,frame,blend)
+	if eclipse:
+		halo.transform = start_crown.interpolate_with(Transform3D.IDENTITY,smoothstep(4,14,frame))
+	if tail:
+		tail.rotation = start_tail.lerp(Vector3(0.85*land,fall_side*0.6,0),smoothstep(2,19,frame))
 	for i in 2:
 		var side := 1.0 if i else -1.0
-		arms[i].rotation = arms[i].rotation.lerp(Vector3(-0.74+0.55*land,side*0.34,side*(0.29+recoil)),minf(1,dt*12))
-		legs[i].basis = model.basis.inverse()*Basis(Vector3.RIGHT,(1.36+side*0.15)*buckle)
-		shins[i].rotation.x = -(0.75 if heavy else 0.38)*buckle
-		forearms[i].rotation.x = lerpf(forearms[i].rotation.x,-0.72,land)
-		feet[i].rotation.x = lerpf(feet[i].rotation.x,-0.58,buckle)
-		mandibles[i].rotation.z = side*(0.43-0.38*land)
+		arms[i].basis = fall_joint(1+i,frame,blend)
+		forearms[i].basis = fall_joint(3+i,frame,blend)
+		# Counter-rotate at the pelvis so legs trail the torso, even in a side roll.
+		var thigh := 0.0
+		var knee := -0.38*drop
+		if forward:
+			thigh = 0.58*kneel-1.59*smoothstep(7,16,frame)
+			knee = -1.25*kneel+0.91*smoothstep(8,19,frame)
+		else:
+			# Solve each trailing ankle separately as the hips roll sideways.
+			var limb := shins[i].position+Basis(Vector3.RIGHT,knee)*feet[i].position
+			var height := (model.transform*legs[i].position).y-0.10
+			thigh = atan2(limb.z,-limb.y)+acos(clampf(height/Vector2(limb.y,limb.z).length(),-1,1))
+		var offset := 6+4*i
+		var leg_pose := Basis.from_euler(Vector3(thigh,0,side*0.22*land))
+		legs[i].basis = model.basis.inverse()*fall_start[offset].slerp(leg_pose,blend)
+		shins[i].basis = fall_start[offset+1].slerp(Basis(Vector3.RIGHT,knee),blend)
+		feet[i].basis = fall_start[offset+2].slerp(Basis(Vector3.RIGHT,-0.38*land),blend)
+		mandibles[i].basis = fall_start[offset+3].slerp(Basis(Vector3.BACK,side*(0.43-0.38*land)),blend)
 	brood_material.set_shader_parameter("life",1.0-smoothstep(0.12,0.8,t))
 	var sink := smoothstep(0.95,1.44,fall_time)
-	model.position.y -= 1.1*sink
+	model.position.y -= 1.6*sink
 	return sink>=1.0
 
 const CRAWL_SPEED := 1.05

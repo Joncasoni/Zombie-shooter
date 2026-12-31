@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 19
+
+- Each alien has a distinct fall that blends from its last pose. The preview in tests/preview_falls.tscn alternates sides. Kill credit, collision removal and the 1.44-second cleanup window are unchanged.
+
 ## Relay Nine graphics pass 18
 
 - All five aliens react to hits with distinct Blender poses and a brief glow in their own signal color. Hits blend into ongoing attacks. Use F6 on tests/preview_impacts.tscn for a slow-motion lineup.
