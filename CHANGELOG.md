@@ -2,6 +2,8 @@
 
 ## Gun Game
 
+- Reduced Gun Game gun damage and headshot bonuses to give knife attacks more time at close range. Longwatch and Arcstring can still defeat a full-health opponent with a headshot.
+
 - Longwatch, Starfall, Arcstring and Sundering follow Null Choir. The final sword deals 50 damage per swing and the regular knife deals 25. Survival keeps its original damage and vending pool.
 - Spread starts and respawns across Relay Nine. Knife kills drop the victim one weapon without advancing the attacker. The scoreboard now separates kills from weapon progress.
 - Added a free-for-all on Relay Nine with twelve weapon stages, three-second respawns, and a final scoreboard.
