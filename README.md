@@ -36,7 +36,7 @@ Open Controls & settings → Edit bindings to reassign keyboard, mouse or contro
 
 Use this version on every computer. The network format has changed.
 
-Sprint lasts four seconds. Crouch during a grounded sprint to spend 0.6 seconds of stamina on a slide. Hold crouch to finish low. Stamina starts recovering after 0.85 seconds off sprint. Three quick hits down a healthy player. After 2.8 seconds without a hit, health recovers at 28 HP per second. Another hit restarts the delay.
+Sprint lasts four seconds at 6.35 m/s. Crouch during a grounded sprint to spend 0.6 seconds of stamina on a slide. Hold crouch to finish low. Stamina recovers at 1.32 seconds per second after 0.85 seconds off sprint. Three quick hits down a healthy player. After 2.8 seconds without a hit, health recovers at 28 HP per second. Another hit restarts the delay.
 
 Every fifth round is a special encounter. Cyan Siphons drain stamina on contact. Magenta Wardens accelerate ordinary Hunters within five metres and line of sight by 30%. Solo introduces the Siphon on round 5 and both on round 15. Every round adds 9 base HP and 0.12 m/s to Hunters until speed caps at 4.55 m/s. There is no final round.
 
@@ -94,11 +94,13 @@ Solo displays the round reached and kills. Squad results include total kills and
 
 ### Squad survival
 
+Use normal movement and look controls to crawl at 1.05 m/s while down. You cannot fire, sprint, jump or interact. After bleeding out, watch a standing teammate in first person. Switch weapon (Q or Y by default) cycles through surviving teammates.
+
 When a teammate goes down, their 45-second bleed timer continues during round changes and intermissions. Stay within 2.2 metres with a clear path and hold Interact (E or X by default) for three uninterrupted seconds. Timely revives restore 75 HP and preserve both guns and ammunition. Multiple rescuers cannot accelerate the timer.
 
 Bleeding out removes purchased weapons. If a teammate clears the current round, the fallen player returns at the Watch Floor with a loaded Pip-9, 60 reserve rounds and an empty second slot. Points and kills carry over. If nobody remains standing, the run ends. Solo runs still end at zero HP.
 
-Each alien pursues the nearest standing player. Moving closer can draw an alien away from a squadmate without resetting its attack cooldown. Hunters rake, Siphons lunge and Wardens strike with both arms. Their brief collapse animations cannot block shots or delay the next round.
+Each alien pursues the nearest standing player. Moving closer can draw an alien away from a squadmate without resetting its attack cooldown. Hunters wind up for 0.55, 0.46 and 0.38 seconds on rounds one through three. The knife makes contact after 0.192 seconds. From round four the first hit is immediate. Alien footsteps are louder behind the listener. Hunters rake, Siphons lunge and Wardens strike with both arms. Their brief collapse animations cannot block shots or delay the next round.
 
 Night Shift upstairs offers unlimited purchases at 950 points each while powered. Each purchase reveals a different gun. Each model always has the same rarity and stats, including when bought from a wall. The first purchase fills slot two. After that, the equipped gun is replaced, including the pistol if selected. The other slot keeps its magazine, reserve and rarity. Switch before buying to protect a favorite.
 
@@ -138,6 +140,7 @@ Import the project once before running tests. Run from the project root.
 godot --headless --editor --quit
 godot --headless --script tests/mechanics.gd
 godot --headless --script tests/revive.gd
+godot --headless --script tests/survival.gd
 godot --headless --script tests/opening.gd
 godot --headless --script tests/actions.gd
 godot --headless --script tests/surge.gd

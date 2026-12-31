@@ -264,7 +264,7 @@ func broadcast_state():
 	var horde := {}
 	for id in players:
 		var p: Actor = players[id]
-		squad[id] = p.pack()+[p.last_action]
+		squad[id] = p.pack()+[p.pitch,p.callsign,p.last_action]
 	for id in infected:
 		var z: Actor = infected[id]
 		horde[id] = [z.position,z.rotation.y,z.species,maxf(z.cooldown,0.0),z.hp]
@@ -338,6 +338,9 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 				p.position += correction*0.32
 		else:
 			p.rotation.y = data[1]
+			if data.size()>=42:
+				p.pitch = data[-3]
+				p.callsign = data[-2]
 	for id in infected.keys():
 		if not horde.has(id):
 			retire_alien(infected[id],id)
@@ -390,6 +393,7 @@ func _physics_process(dt: float):
 		if send_timer <= 0:
 			send_timer = 0.05 if not finished else 0.4
 			broadcast_state()
+	var observer := view.perspective(mine)
 	for group in [players,infected]:
 		for a: Actor in group.values():
 			var speed := a.velocity.length()
@@ -397,7 +401,7 @@ func _physics_process(dt: float):
 				speed = a.position.distance_to(a.target)*15
 				a.position = a.position.lerp(a.target,minf(dt*15,1))
 			if not a.enemy:
-				a.model.visible = a!=mine and not a.dead
+				a.model.visible = a!=observer and not a.dead
 				if a.model.visible and a.weapon>=0 and a.held_model!=a.weapon:
 					a.held_gun.mesh = station.outfitter.model(a.weapon)
 					a.held_model = a.weapon
@@ -407,10 +411,10 @@ func _physics_process(dt: float):
 			fallen[i].queue_free()
 			fallen.remove_at(i)
 	if not finished or feedback.last_vitals_changed(mine):
-		feedback.tick(self,mine,dt)
+		feedback.tick(self,observer,dt)
 	for item in drops.values():
 		item.animate()
-	view.update_display(mine,dt)
+	view.update_display(observer,dt,observer!=mine)
 
 func station_near(p: Actor) -> int:
 	for i in 3:
@@ -844,6 +848,8 @@ func incoming() -> int:
 			n += 1
 	return n
 
+const EARLY_WINDUP := [0.55,0.46,0.38]
+
 func chase(z: Actor,live: Array,dt: float):
 	# Re-evaluate between attacks, including allies downed earlier this tick.
 	var prey: Actor
@@ -882,6 +888,8 @@ func chase(z: Actor,live: Array,dt: float):
 						candidate.down(BLEED_SECONDS if players.size()>1 else 0.0)
 					break
 		return
+	# Reuse the replicated attack clock. A missed swing still costs recovery.
+	var winding := z.species==Actor.Species.HUNTER and z.cooldown>Actor.STRIKE_INTERVAL
 	z.cooldown -= dt
 	z.path_time -= dt
 	var delta := prey.position-z.position
@@ -891,7 +899,9 @@ func chase(z: Actor,live: Array,dt: float):
 			z.rotation.y = atan2(-delta.x,-delta.z)
 		if z.cooldown<=0 and z.species==Actor.Species.NEEDLEBACK:
 			z.cooldown = Actor.STRIKE_INTERVAL+Actor.STING_WINDUP
-		elif z.cooldown<=0 and prey.hp>0:
+		elif z.cooldown<=0 and z.species==Actor.Species.HUNTER and wave>=1 and wave<=EARLY_WINDUP.size():
+			z.cooldown = Actor.STRIKE_INTERVAL+EARLY_WINDUP[wave-1]
+		elif (z.cooldown<=0 or (winding and z.cooldown<=Actor.STRIKE_INTERVAL)) and prey.hp>0:
 			prey.take_hit(34)
 			if prey.hp==0:
 				prey.down(BLEED_SECONDS if players.size()>1 else 0.0)

@@ -18,6 +18,9 @@ func down(player):
 	enemy.position = player.position + Vector3.FORWARD
 	enemy.cooldown = 0
 	game.chase(enemy,[player],0.016)
+	if game.wave<=3:
+		check(player.hp==12 and enemy.cooldown>enemy.STRIKE_INTERVAL,"early Hunter signals its attack")
+		game.chase(enemy,[player],game.EARLY_WINDUP[game.wave-1]+0.001)
 	check(player.hp==0 and not player.dead and player.bleed_left>0,"lethal hit starts bleed-out")
 	check(player.shield<0,"going down removes shield ownership")
 

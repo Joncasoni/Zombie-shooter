@@ -556,12 +556,15 @@ func animate(dt: float, _speed: float):
 	last_origin = position
 	var flat := Vector2(travel.x,travel.z)
 	var distance := flat.length()
-	if distance>0.85 or hp<=0 or slide_left>0:
+	if distance>0.85 or (hp<=0 and not crawling()) or slide_left>0:
 		distance = 0
 	if distance>0.0001:
 		stride_direction = stride_direction.lerp(flat.normalized(),minf(dt*16,1))
 	stride_blend = move_toward(stride_blend,clampf(distance/maxf(dt,0.001)/(1.25 if enemy else 3.7),0,1),dt*8)
 	var cadence := 3.65
+	if crawling():
+		stride_blend = clampf(distance/maxf(dt*CRAWL_SPEED,0.001),0,1)
+		cadence = 7.0
 	if enemy:
 		cadence = 4.91 if species in [Species.SIPHON,Species.NEEDLEBACK] else 4.13
 	step = fmod(step+distance*cadence,TAU)
@@ -596,6 +599,20 @@ func animate(dt: float, _speed: float):
 		arms[1].rotation.y = 0.67*sin(PI*blade_time/SWING)
 	model.rotation.x = -1.3 if hp<=0 else 0.0
 	model.position.y = 0.14 if hp<=0 else eye-1.57+0.005*pulse-0.039*stride_blend+0.018*bounce
+	if crawling():
+		model.position.z = 0.89
+		model.position.y = 0.13+0.022*bounce
+		for i in 2:
+			var side := -1.0 if i==0 else 1.0
+			var reach := sway*side
+			arms[i].rotation.x = 0.91+reach*0.18
+			arms[i].rotation.y = -side*0.4
+			legs[i].rotation.x = -0.04+reach*0.12
+			legs[i].rotation.z = side*0.18
+			shins[i].rotation.x = -0.42-reach*0.23
+			boots[i].rotation.x = 0.0
+		return
+	model.position.z = 0.0
 	var lowered := clampf((1.57-eye)/0.55,0,1)
 	for i in 2:
 		var sign_side := 1 if i else -1
@@ -642,6 +659,8 @@ func animate_alien(dt: float, pulse: float):
 	var duration := 0.57 if heavy else (0.29 if swift else 0.42)
 	var strike := 1.0-smoothstep(0.015,duration,elapsed) if elapsed>=0 else 0.0
 	var coil := smoothstep(0.0,0.21,cooldown)*(1.0-smoothstep(0.21,0.42,cooldown))
+	if species==Species.HUNTER and elapsed<0:
+		coil = 1.0-smoothstep(0.0,0.55,-elapsed)
 	if tail:
 		coil = smoothstep(0.0,0.3,STING_WINDUP+elapsed) if elapsed<0 else 0.0
 		tail.rotation = Vector3(0.22*coil-0.36*strike,arc*0.09,0.04*pulse)
@@ -715,9 +734,16 @@ func collapse(dt: float) -> bool:
 	model.position.y -= 1.1*sink
 	return sink>=1.0
 
+const CRAWL_SPEED := 1.05
+const SPRINT_SPEED := 6.35
+const STAMINA_REGEN := 1.32
+
+func crawling() -> bool:
+	return hp<=0 and bleed_left>0 and not dead
+
 func walk(dt: float):
 	var dir := basis * Vector3(move.x,0,move.y)
-	var low := bool(buttons & CROUCH)
+	var low := bool(buttons & CROUCH) or crawling()
 	slide_left = maxf(0,slide_left-dt)
 	if hp<=0:
 		slide_left = 0
@@ -736,20 +762,22 @@ func walk(dt: float):
 	else:
 		recovery = maxf(0,recovery-dt)
 		if recovery<=0:
-			stamina = minf(4,stamina+dt*1.2)
+			stamina = minf(4,stamina+dt*STAMINA_REGEN)
 	if stamina<=0:
 		exhausted = true
 	eye = move_toward(eye,0.79 if slide_left>0 else (1.02 if crouched else 1.57),dt*5)
-	var height := eye+0.28
+	var height := 0.83 if crawling() else eye+0.28
 	if not is_equal_approx(collider.shape.height,height):
 		collider.shape.height = height
 		collider.position.y = height/2
-	var speed := 5.9 if sprinting else (2.05 if crouched else 3.9)
+	var speed := SPRINT_SPEED if sprinting else (2.05 if crouched else 3.9)
 	if slide_left>0:
 		dir = slide_dir
 		speed = 3.0+9.5*slide_left
-	velocity.x = dir.x*speed if hp>0 else 0.0
-	velocity.z = dir.z*speed if hp>0 else 0.0
+	if hp<=0:
+		speed = CRAWL_SPEED if crawling() else 0.0
+	velocity.x = dir.x*speed
+	velocity.z = dir.z*speed
 	if is_on_floor() and hp>0 and buttons & JUMP and not crouched:
 		velocity.y = 6.7
 	else:

@@ -431,7 +431,34 @@ func enter():
 	hud.show()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+var watching := 0
+var swap_held := false
+var previous_focus := 0
+
+func perspective(mine: Actor) -> Actor:
+	var swap := controls.down("swap")
+	var cycle := swap and not swap_held and not overlay.visible
+	swap_held = swap
+	if not mine.dead:
+		watching = 0
+		return mine
+	var alive := []
+	for id in game.players:
+		if game.players[id].hp>0:
+			alive.append(id)
+	if alive.is_empty():
+		return mine
+	alive.sort()
+	if not alive.has(watching):
+		watching = alive[0]
+	elif cycle:
+		watching = alive[(alive.find(watching)+1)%alive.size()]
+	return game.players[watching]
+
 func attach(p: Actor):
+	watching = 0
+	swap_held = false
+	previous_focus = 0
 	mod_counts = [p.mods[0].size(),p.mods[1].size()]
 	mod_notice_time = 0.0
 	camera = Camera3D.new()
@@ -495,7 +522,7 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and game.active and not overlay.visible:
 		var p: Actor = game.players.get(multiplayer.get_unique_id())
-		if p and p.hp>0:
+		if p and (p.hp>0 or p.crawling()):
 			look(p,event.relative*0.002)
 
 func look(p: Actor,delta: Vector2):
@@ -510,13 +537,13 @@ func stick(device: int,x: JoyAxis,y: JoyAxis) -> Vector2:
 func read(p: Actor,dt: float):
 	p.move = Vector2.ZERO
 	p.buttons = 0
-	if overlay.visible or p.hp<=0:
+	if overlay.visible or p.dead:
 		return
 	var pads := Input.get_connected_joypads()
 	var pad: int = pads.front() if pads.size() else -1
 	var flags := 0
 	var fire := controls.down("fire")
-	aiming = controls.down("aim")
+	aiming = p.hp>0 and controls.down("aim")
 	var low := controls.down("low") or controls.down("low_alt")
 	var sprint := controls.down("sprint")
 	var interact := controls.down("use")
@@ -532,6 +559,8 @@ func read(p: Actor,dt: float):
 			right.y *= -1
 		look(p,right*dt*sensitivity.value)
 	p.move = p.move.limit_length()
+	if p.hp<=0:
+		return
 	flags = int(fire)+2*int(sprint)+4*int(reload)+8*int(interact)+16*int(swap)+32*int(aiming)+64*int(interact)
 	flags |= Actor.CROUCH*int(low)+Actor.JUMP*int(jump)+Actor.KNIFE*int(slash)
 	if input_lock:
@@ -564,9 +593,17 @@ func rescue_markers(mine: Actor):
 		signpost.modulate = Color("6fffe5") if teammate.revive_progress>0 else Color("ff9568")
 		signpost.text = "+  DOWN   %ds    /    %dm"%[ceili(teammate.bleed_left),roundi(teammate.position.distance_to(mine.position))]
 
-func update_display(p: Actor,dt: float):
+func update_display(p: Actor,dt: float,spectating:=false):
 	if game.finished:
 		return
+	if previous_focus!=p.get_instance_id():
+		previous_focus = p.get_instance_id()
+		last_shot = p.shots
+		last_hit = p.hit
+		kick = 0
+		marker = 0
+		mod_counts = [p.mods[0].size(),p.mods[1].size()]
+		mod_notice_time = 0
 	rescue_markers(p)
 	if current!=p.weapon or current_tier!=p.tier:
 		equip(p)
@@ -584,9 +621,11 @@ func update_display(p: Actor,dt: float):
 	knife.visible = (p.blade_time>0 or p.sword_time>0) and p.hp>0
 	if knife.visible:
 		knife.pose(1.0-p.blade_time/Actor.SWING,p.sword_time>0)
-	var ads := aiming and p.reload_time<=0 and not knife.visible
+	var ads := not spectating and aiming and p.hp>0 and p.reload_time<=0 and not knife.visible
 	camera.fov = lerpf(camera.fov,54 if ads else 78,minf(dt*14,1))
 	camera.transform = Transform3D(Basis(Vector3.RIGHT,p.pitch),Vector3.UP*(p.eye if p.hp else 0.55))
+	if spectating:
+		camera.global_transform = p.global_transform*camera.transform
 	var lever = game.station.breaker
 	lever.pose(game.station.powered,lever.owner_id==multiplayer.get_unique_id(),dt)
 	var focus := smoothstep(0,1,lever.reach)
@@ -698,11 +737,16 @@ func update_display(p: Actor,dt: float):
 	var gate: int = game.gate_near(p)
 	var vent: int = game.vent_near(p)
 	var ally: Actor = game.ally_near(p)
-	if p.dead:
+	if spectating:
+		prompt.text = "SPECTATING    %s    •    Return next round"%p.callsign
+		if game.players.size()>2:
+			prompt.text += "    [%s] Next"%controls.label_for("swap",driven)
+		prompt.modulate = Color.AQUAMARINE
+	elif p.dead:
 		prompt.text = "BLED OUT    /    Return next round with Pip-9"
 		prompt.modulate = Color.SALMON
 	elif p.hp<=0:
-		prompt.text = "DOWN    /    %ds left    •    Shield lost"%ceili(p.bleed_left)
+		prompt.text = "DOWN    /    %ds left    •    Crawl to cover"%ceili(p.bleed_left)
 		prompt.modulate = Color.SALMON
 		if p.revive_progress>0:
 			prompt.text += "\nReviving    %d%%"%floori(100*p.revive_progress/game.REVIVE_SECONDS)
@@ -771,7 +815,7 @@ func update_display(p: Actor,dt: float):
 		refill_prompt(p,p.wall_slot(shop),key)
 	elif shop>=0:
 		prompt.text = key+"%s %s   •   %d PTS"%[Actor.TIERS[Actor.RARITY[shop+1]],Actor.GUNS[shop+1][0],[650,800][shop]]
-	if shop>=0 and (shop==2 or p.wall_slot(shop)<0) and (shop!=2 or game.station.powered) and not game.ally_near(p) and p.hp>0:
+	if not spectating and shop>=0 and (shop==2 or p.wall_slot(shop)<0) and (shop!=2 or game.station.powered) and not game.ally_near(p) and p.hp>0:
 		if p.guns[other]>=0:
 			prompt.text += "\nReplaces %s in slot %d"%[Actor.GUNS[current][0],p.slot+1]
 		else:

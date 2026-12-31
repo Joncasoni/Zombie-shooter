@@ -6,6 +6,9 @@ const GROWL = preload("res://audio/growl.ogg")
 const RELOAD = preload("res://audio/reload.ogg")
 const SEAL = preload("res://audio/seal.ogg")
 const PLAYER_HIT := preload("res://audio/player_hit.wav")
+const ALIEN_WALK := preload("res://audio/alien_walk.ogg")
+var alien_strides := {}
+var skitter_delay := 0.0
 const WALK := [
 	preload("res://audio/walk_1.ogg"), preload("res://audio/walk_2.ogg"),
 	preload("res://audio/walk_3.ogg"), preload("res://audio/walk_4.ogg")
@@ -35,6 +38,8 @@ func reset():
 	for node in voices.get_children():
 		node.queue_free()
 	previous.clear()
+	alien_strides.clear()
+	skitter_delay = 0.0
 	panels.clear()
 	roar_time = 0
 	for item in pulses:
@@ -121,6 +126,7 @@ func tick(game,mine,dt: float):
 				step_index = (step_index+1)%WALK.size()
 				stride = 0.0
 		previous[id] = [p.shots,p.blade_time,p.reload_time,p.position,stride,grounded,p.hp,p.hit,step_index]
+	alien_steps(game.infected,mine,dt)
 	roar_time -= dt
 	if roar_time<=0:
 		var nearest := 18.0
@@ -133,6 +139,41 @@ func tick(game,mine,dt: float):
 		if monster:
 			play(GROWL,monster.position+Vector3.UP,-8,randf_range(0.8,1.13))
 			roar_time = randf_range(1.65,3.1) if nearest<5 else 3.8
+
+func alien_step_db(listener: Node3D, at: Vector3) -> float:
+	var offset := (at-listener.position).slide(Vector3.UP)
+	var behind := listener.basis.z.dot(offset.normalized())
+	return -9.0+4.0*smoothstep(0.0,0.85,behind)
+
+func alien_steps(horde: Dictionary, listener: Node3D, dt: float):
+	skitter_delay = maxf(0,skitter_delay-dt)
+	for id in alien_strides.keys():
+		if not horde.has(id):
+			alien_strides.erase(id)
+	var closest := INF
+	var source: Node3D
+	for id in horde:
+		var z: Node3D = horde[id]
+		var last: Array = alien_strides.get(id,[z.position,0.0])
+		var delta: Vector3 = z.position-last[0]
+		var moved := Vector2(delta.x,delta.z).length()
+		var stride: float = last[1]+moved
+		var dist := listener.position.distance_squared_to(z.position)
+		if moved>1.0 or dist>144.0:
+			stride = 0.0
+		elif stride>=1.05:
+			# Prefer rear threats when several feet land at once.
+			if alien_step_db(listener,z.position)>-8.0:
+				dist *= 0.55
+			stride -= 1.05
+			if skitter_delay<=0 and dist<closest:
+				closest = dist
+				source = z
+		alien_strides[id] = [z.position,stride]
+	if source:
+		play(ALIEN_WALK,source.position,alien_step_db(listener,source.position),1.0)
+		skitter_delay = 0.31
+
 
 const FADE_SECONDS := 1.25
 var menu_music := AudioStreamPlayer.new()

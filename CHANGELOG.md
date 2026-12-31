@@ -1,5 +1,10 @@
 # Unreleased
 
+## Squad survival and movement
+
+- Crawl while bleeding out, spectate a teammate after death, and cycle views with Switch weapon.
+- Restored Alien Walk 4 with directional emphasis behind the listener. Early Hunters telegraph their first hit. Sprint speed and stamina regeneration increased.
+
 ## Relay Nine graphics pass 13
 
 - Infinite Ammo has a luminous three-cell reactor, Plasma Sword has a forked edge, and the Max Ammo case displays cartridges. Segmented floor markers pulse in the final five seconds. Use F6 on `tests/preview_drops.tscn` to try all three.
