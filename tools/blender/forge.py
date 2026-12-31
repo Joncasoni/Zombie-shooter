@@ -3,8 +3,10 @@ import sys
 from pathlib import Path
 import runpy
 
-weapons = ['pip9','bandrunner','hatchjaw','chattercoil','fartrace','sunmaul','gridhammer','null_choir']
-paints = ['36e8ff','68ffa4','ff953f','ff677b','98a4ff','ff7b42','efee68','cc6aff']
+weapons = ['pip9','bandrunner','hatchjaw','chattercoil','fartrace','sunmaul','gridhammer','null_choir',
+           'longwatch','starfall','arcstring','sundering']
+paints = ['36e8ff','68ffa4','ff953f','ff677b','98a4ff','ff7b42','efee68','cc6aff',
+          '5fe4ff','ff5929','3bffba','c583ff']
 def build_asset(asset):
     folder = Path(__file__).resolve().parent
     if asset == "bandrunner":
@@ -20,7 +22,8 @@ def build_asset(asset):
         mat.diffuse_color=rgb
         for attr in ('Base Color','Emission Color'):
             mat.node_tree.nodes['Principled BSDF'].inputs[attr].default_value=rgb
-        script = ('light','bandrunner','pumps','light','heavy','pumps','heavy','heavy')[gun]
+        script = ('light','bandrunner','pumps','light','heavy','pumps','heavy','heavy',
+                  'arena_rifles','arena_rifles','arcstring','sundering')[gun]
     else:
         script = asset
     exec((folder/(script+'.py')).read_text(),state)

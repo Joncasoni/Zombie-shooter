@@ -19,12 +19,12 @@ func run():
 		for a in game.players.values():
 			for b in game.players.values():
 				assert(a==b or a.position.distance_to(b.position)>28)
-		for i in 7200:
+		for i in 14400:
 			await physics_frame
 			if game.finished:
 				break
 		print("level ",level," finished ",game.finished)
-		assert(game.finished and game.final_scores[0][6]==8)
+		assert(game.finished and game.final_scores[0][6]==12)
 		assert(game.infected.is_empty() and game.wave==0)
 		assert(game.players.values().any(func(p):return p.kills>0))
 		game.leave()

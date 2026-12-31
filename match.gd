@@ -46,9 +46,10 @@ const ARENA_STARTS = [
 const RESPAWN_DELAY := 3.0
 
 func equip_stage(p: Actor, stage: int):
+	p.blade_time = 0
 	p.guns[0] = stage
-	p.magazines[0] = Actor.GUNS[p.weapon][2]
-	p.reserves[0] = Actor.GUNS[p.weapon][6]
+	p.magazines[0] = Actor.WEAPONS[p.weapon][2]
+	p.reserves[0] = Actor.WEAPONS[p.weapon][6]
 	p.reload_time = 0
 	p.cooldown = 0.25
 
@@ -85,7 +86,7 @@ func arena_hit(p: Actor, victim: Actor, bolt: Plasma, head: bool):
 		return
 	arena_damage(p,victim,roundi(bolt.damage*(2.2 if head else 1.0)),false)
 
-func arena_damage(p: Actor, victim: Actor, damage: int, melee: bool):
+func arena_damage(p: Actor, victim: Actor, damage: int, demote: bool, source_stage := -1):
 	if finished or waiting or countdown>0 or p.dead or victim.dead or victim==p:
 		return
 	victim.take_hit(damage)
@@ -99,9 +100,11 @@ func arena_damage(p: Actor, victim: Actor, damage: int, melee: bool):
 	victim.reload_time = 0
 	p.kills += 1
 	victim.blade_time = 0
-	if melee:
+	if source_stage>=0 and p.weapon!=source_stage:
+		return
+	if demote:
 		equip_stage(victim,maxi(0,victim.weapon-1))
-	elif p.weapon==Actor.GUNS.size()-1:
+	elif p.weapon==Actor.SWORD:
 		end_run(p)
 	else:
 		equip_stage(p,p.weapon+1)
@@ -497,7 +500,7 @@ func _physics_process(dt: float):
 				a.position = a.position.lerp(a.target,minf(dt*15,1))
 			if not a.enemy:
 				a.model.visible = a!=observer and not a.dead
-				if a.model.visible and a.weapon>=0 and a.held_model!=a.weapon:
+				if a.model.visible and a.weapon>=0 and a.weapon!=Actor.SWORD and a.held_model!=a.weapon:
 					a.held_gun.mesh = station.outfitter.model(a.weapon)
 					a.held_model = a.weapon
 			a.animate(dt,speed)
@@ -661,7 +664,7 @@ func handle_gun(p: Actor,dt: float):
 	p.recover_health(dt)
 	if gun_game:
 		p.buttons &= ~(USE|REPAIR|SWITCH|Actor.THROW)
-		p.reserves[0] = Actor.GUNS[p.weapon][6]
+		p.reserves[0] = Actor.WEAPONS[p.weapon][6]
 	if p.buttons & REPAIR and p.blade_time<=0 and ally_near(p):
 		p.reload_time = 0
 		p.patch_time = 0
@@ -674,7 +677,7 @@ func handle_gun(p: Actor,dt: float):
 		p.reload_time = 0
 		p.patch_time = 0
 		return
-	if (p.buttons&Actor.KNIFE or (p.sword_time>0 and p.buttons&FIRE)) and p.blade_time<=0:
+	if (p.buttons&Actor.KNIFE or (p.sword_active and p.buttons&FIRE)) and p.blade_time<=0:
 		p.blade_time = Actor.SWING
 		p.reload_time = 0.0
 		p.patch_time = 0
@@ -708,7 +711,7 @@ func handle_gun(p: Actor,dt: float):
 				var shop := station_near(p)
 				if shop!=2 or station.powered:
 					p.buy(shop)
-	if p.sword_time>0:
+	if p.sword_active:
 		return
 	if p.buttons & Actor.THROW and p.grenades>0 and p.throw_delay<=0 and not waiting and p.hp>0:
 		p.grenades -= 1
@@ -717,7 +720,7 @@ func handle_gun(p: Actor,dt: float):
 		return
 	if p.buttons & SWITCH:
 		p.swap_guns()
-	var spec: Array = Actor.GUNS[p.weapon]
+	var spec: Array = Actor.WEAPONS[p.weapon]
 	var slot := p.slot
 	if p.reload_time>0:
 		p.reload_time = maxf(0,p.reload_time-dt)
@@ -760,12 +763,39 @@ func launch_bolts(p: Actor,start: Vector3,rays: PackedVector3Array,muzzle: Vecto
 		bolts.add_child(bolt)
 		bolt.launch(p,start,rays[i],muzzle,gun,power,p.shots,i==0)
 
+func cannon_impact(bolt: Plasma, result: Dictionary):
+	var owner_actor: Actor = bolt.shooter
+	if not is_instance_valid(owner_actor) or owner_actor.weapon!=Actor.CANNON or not players.values().has(owner_actor):
+		return
+	var center: Vector3 = result.position+result.normal*0.06
+	# Resolve the blast together. One projectile can advance at most one stage.
+	var stage_before := owner_actor.weapon
+	for target: Actor in players.values():
+		if target==owner_actor or target.dead:
+			continue
+		var aim := target.position+Vector3.UP*target.eye*0.7
+		var distance := center.distance_to(aim)
+		var direct: bool = result.collider==target
+		if not direct:
+			if distance>=Plasma.BLAST_RADIUS:
+				continue
+			var ray := PhysicsRayQueryParameters3D.create(center,aim,1)
+			if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				continue
+		var power := bolt.damage if direct else bolt.damage*(1.0-distance/Plasma.BLAST_RADIUS)
+		arena_damage(owner_actor,target,maxi(1,roundi(power)),false,stage_before)
+
 func advance_bolts(dt: float):
 	for bolt: Plasma in bolts.get_children():
 		if bolt.is_queued_for_deletion():
 			continue
 		var result := bolt.step(dt)
-		if not multiplayer.is_server() or result.is_empty() or not result.collider is Actor:
+		if not multiplayer.is_server() or result.is_empty():
+			continue
+		if gun_game and bolt.weapon_id==Actor.CANNON:
+			cannon_impact(bolt,result)
+			continue
+		if not result.collider is Actor:
 			continue
 		var z: Actor = result.collider
 		if not is_instance_valid(bolt.shooter) or z.hp<=0:
@@ -862,7 +892,7 @@ func advance_drops(dt: float):
 func knife_contact(p: Actor):
 	var forward := -p.basis.z
 	var best: Actor
-	var distance := 3.15 if p.sword_time>0 else 1.65
+	var distance := 3.15 if p.sword_active else 1.65
 	var targets := players if gun_game else infected
 	for z: Actor in targets.values():
 		if z==p or z.dead:
@@ -884,7 +914,8 @@ func knife_contact(p: Actor):
 			distance = delta.length()
 	if best:
 		if gun_game:
-			arena_damage(p,best,120,true)
+			var sword := p.weapon==Actor.SWORD
+			arena_damage(p,best,Actor.WEAPONS[Actor.SWORD][1] if sword else 25,not sword)
 			return
 		best.hp -= 120
 		p.hit += 1

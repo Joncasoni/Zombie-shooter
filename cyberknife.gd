@@ -99,6 +99,18 @@ func glove(pos: Vector3, dims: Vector3, tint: Color, tilt:=0.0):
 	part.rotation.z = tilt
 	grip.finish(part,pos,tint,false,plasma)
 
+var arena_sword: Node3D
+var survival_parts := []
+
+func use_arena_sword(enabled: bool):
+	if enabled and not arena_sword:
+		arena_sword = preload("res://art/armory/sundering.glb").instantiate()
+		plasma.add_child(arena_sword)
+	if arena_sword:
+		arena_sword.visible = enabled
+		for piece in survival_parts:
+			piece.visible = not enabled
+
 func build_sword():
 	add_child(plasma)
 	add_child(bracer)
@@ -127,6 +139,7 @@ func build_sword():
 		grip.box(jaw+Vector3.BACK*0.031,Vector3(0.006,0.074,0.003),VIOLET,true,plasma).rotation.z = side*0.25
 	for ring in [[0.034,Armory.GRAPHITE],[0.027,Armory.COPPER],[0.023,Armory.INK],[0.017,VIOLET],[0.009,ARC]]:
 		grip.barrel(Vector3(0,0.094,0.062-ring[0]),ring[0],0.021,ring[1],ring[0]<0.02,plasma)
+	survival_parts = plasma.get_children()
 	# Padded palm, curled finger segments and overlapping thumb.
 	glove(Vector3(0.032,0,-0.019),Vector3(0.103,0.133,0.106),WEAVE)
 	for i in 4:

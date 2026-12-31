@@ -188,7 +188,8 @@ func setup(session):
 	reticle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	reticle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reticle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	reticle.position += Vector2(-24,-24)
+	reticle.offset_left = -24
+	reticle.offset_top = -24
 	reticle.size = Vector2(48,48)
 	add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -508,11 +509,16 @@ func attach(p: Actor):
 func equip(p: Actor):
 	if is_instance_valid(weapon):
 		weapon.queue_free()
+	current = p.weapon
+	current_tier = p.tier
+	knife.use_arena_sword(current==Actor.SWORD)
+	if current==Actor.SWORD:
+		weapon = null
+		hands = null
+		return
 	weapon = Armory.new()
 	weapon.position = Vector3(0.21,-0.215,-0.385)
 	camera.add_child(weapon)
-	current = p.weapon
-	current_tier = p.tier
 	weapon.build(current,current_tier if current else 0)
 	hands = Hands.new(weapon,current)
 	flash.light_color = Armory.Plasma.COLORS[current]
@@ -549,7 +555,7 @@ func _input(event):
 			look(p,event.relative*0.002)
 
 func look(p: Actor,delta: Vector2):
-	var scale := 0.56 if aiming else 1.0
+	var scale := (0.26 if current==Actor.SNIPER else 0.56) if aiming else 1.0
 	p.rotation.y -= delta.x*scale
 	p.pitch = clampf(p.pitch-delta.y*scale,-1.4,1.4)
 
@@ -642,11 +648,11 @@ func update_display(p: Actor,dt: float,spectating:=false):
 	marker -= dt
 	kick = maxf(0,kick-dt*8)
 	flash.light_energy = 4.0 if kick>0.62 else 0.0
-	knife.visible = (p.blade_time>0 or p.sword_time>0) and p.hp>0
+	knife.visible = (p.blade_time>0 or p.sword_active) and p.hp>0
 	if knife.visible:
-		knife.pose(1.0-p.blade_time/Actor.SWING,p.sword_time>0)
+		knife.pose(1.0-p.blade_time/Actor.SWING,p.sword_active)
 	var ads := not spectating and aiming and p.hp>0 and p.reload_time<=0 and not knife.visible
-	camera.fov = lerpf(camera.fov,54 if ads else 78,minf(dt*14,1))
+	camera.fov = lerpf(camera.fov,(24 if current==Actor.SNIPER else 54) if ads else 78,minf(dt*14,1))
 	camera.transform = Transform3D(Basis(Vector3.RIGHT,p.pitch),Vector3.UP*(p.eye if p.hp else 0.55))
 	if spectating:
 		camera.global_transform = p.global_transform*camera.transform
@@ -659,14 +665,15 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		camera.fov = lerpf(camera.fov,78,focus)
 		knife.visible = false
 	reticle.visible = focus<0.1 and p.hp>0
-	weapon.visible = focus<0.6 and p.hp>0 and p.blade_time<0.5 and p.sword_time<=0
-	weapon.show_charge(1.0 if p.infinite_time>0 else float(p.magazines[p.slot])/p.max_magazine(),kick)
-	var dest := Vector3(0,-Hands.SIGHT[current],-0.31) if ads else Vector3(0.21,-0.215,-0.385)
-	dest.y -= focus*0.7
-	dest.y -= 0.48*smoothstep(0.0,0.12,p.blade_time)
-	dest.y += 0.005*sin(p.step)
-	var progress := 1.0-p.reload_time/p.reload_duration() if p.reload_time>0 else 0.0
-	hands.animate(dt,fired,progress,ads,dest,p.slide_left)
+	if current!=Actor.SWORD:
+		weapon.visible = focus<0.6 and p.hp>0 and p.blade_time<0.5 and not p.sword_active
+		weapon.show_charge(1.0 if p.infinite_time>0 else float(p.magazines[p.slot])/p.max_magazine(),kick)
+		var dest := Vector3(0,-Hands.SIGHT[current],-0.31) if ads else Vector3(0.21,-0.215,-0.385)
+		dest.y -= focus*0.7
+		dest.y -= 0.48*smoothstep(0.0,0.12,p.blade_time)
+		dest.y += 0.005*sin(p.step)
+		var progress := 1.0-p.reload_time/p.reload_duration() if p.reload_time>0 else 0.0
+		hands.animate(dt,fired,progress,ads,dest,p.slide_left)
 	reticle.text = "×" if marker>0 else "+"
 	reticle.modulate = Color.ORANGE_RED if marker>0 or p.hurt>Actor.HEAL_DELAY-0.55 else Color.WHITE
 	wave.text = "ROUND %02d    /    %d LEFT    •    %d/4"%[game.wave,game.remaining+game.incoming()+game.infected.size(),game.players.size()]
@@ -731,7 +738,7 @@ func update_display(p: Actor,dt: float,spectating:=false):
 			bonus.text += "\n"
 		bonus.text += mod_notice
 	bonus.visible = p.hp>0 and not bonus.text.is_empty()
-	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.GUNS[current][0],Actor.TIERS[p.tier],rounds]
+	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.WEAPONS[current][0],Actor.TIERS[p.tier],rounds]
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
 	reserve.position.y = 90
 	if not p.mods[p.slot].is_empty() and p.sword_time<=0:
@@ -741,7 +748,7 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		ammo.text += "\n"+"  •  ".join(tags)
 		reserve.position.y = 118
 	if p.sword_time>0:
-		ammo.text = "PLASMA SWORD\nReturns to "+Actor.GUNS[current][0]
+		ammo.text = "PLASMA SWORD\nReturns to "+Actor.WEAPONS[current][0]
 		ammo.modulate = Color("83eaff")
 	reserve.text = "%d    EMPTY"%[other+1]
 	reserve.modulate = Color("b1c1ce")
@@ -763,12 +770,17 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		var leader := 0
 		for rival in game.players.values():
 			leader = maxi(leader,rival.weapon)
-		wave.text = "GUN GAME    /    Gun %d/%d    /    Leader %d    /    %s"%[p.weapon+1,Actor.GUNS.size(),leader+1,game.Station.ZONES[game.Station.sector(p.position)]]
+		wave.text = "GUN GAME    /    Stage %d/%d    /    Leader %d    /    %s"%[p.weapon+1,Actor.WEAPONS.size(),leader+1,game.Station.ZONES[game.Station.sector(p.position)]]
 		vitals.text = "%d HP    /    %d KILLS    /    %d DEATHS"%[p.hp,p.kills,p.deaths]
-		ammo.text = "%s    /    %d of %d"%[Actor.GUNS[current][0],p.magazines[0],p.max_magazine()]
+		ammo.text = "%s    /    %d of %d"%[Actor.WEAPONS[current][0],p.magazines[0],p.max_magazine()]
 		if p.reload_time>0:
 			ammo.text += "    RELOADING"
-		reserve.text = "Next   /   "+Actor.GUNS[current+1][0] if current+1<Actor.GUNS.size() else "FINAL WEAPON"
+		reserve.text = "Next   /   "+Actor.WEAPONS[current+1][0] if current+1<Actor.WEAPONS.size() else "FINAL WEAPON"
+		if current==Actor.SWORD:
+			ammo.text = "SUNDERING   /   PLASMA SWORD"
+			reserve.text = "[%s] Swing    /    50 damage"%controls.label_for("fire",driven)
+		elif current==Actor.BOW and p.reload_time>0:
+			ammo.text = "ARCSTRING    /    DRAWING"
 		if game.waiting:
 			prompt.text = "Waiting for another player"
 			if game.players.size()>1:
@@ -827,9 +839,9 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		if p.sword_time>0:
 			prompt.text = "MOD BENCH   /   Wait for your gun to return"
 		elif p.mods[p.slot].size()>=Actor.MOD_LIMIT:
-			prompt.text = "%s   /   FULLY MODIFIED   •   3/3"%Actor.GUNS[current][0]
+			prompt.text = "%s   /   FULLY MODIFIED   •   3/3"%Actor.WEAPONS[current][0]
 		else:
-			prompt.text = key+"Random mod for %s    •    %d PTS"%[Actor.GUNS[current][0],p.mod_price()]
+			prompt.text = key+"Random mod for %s    •    %d PTS"%[Actor.WEAPONS[current][0],p.mod_price()]
 			prompt.text += "\n%d/3 installed    /    No duplicate mods"%p.mods[p.slot].size()
 			prompt.modulate = Color.SALMON if p.points<p.mod_price() else Color.AQUAMARINE
 	elif game.station.at_shields(p.position):
@@ -873,7 +885,7 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		prompt.text = key+"%s %s   •   %d PTS"%[Actor.TIERS[Actor.RARITY[shop+1]],Actor.GUNS[shop+1][0],[650,800][shop]]
 	if not spectating and shop>=0 and not (shop==2 and p.offer==Actor.CYBER) and (shop==2 or p.wall_slot(shop)<0) and (shop!=2 or game.station.powered) and not game.ally_near(p) and p.hp>0:
 		if p.guns[other]>=0:
-			prompt.text += "\nReplaces %s in slot %d"%[Actor.GUNS[current][0],p.slot+1]
+			prompt.text += "\nReplaces %s in slot %d"%[Actor.WEAPONS[current][0],p.slot+1]
 		else:
 			prompt.text += "\nFills slot %d"%[other+1]
 		if p.points<[650,800,950][shop]:

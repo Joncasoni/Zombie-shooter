@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Actor = preload("res://actor.gd")
+const Plasma = preload("res://plasma.gd")
 const REACTION = [0.85,0.43,0.22]
 const ERROR = [0.103,0.046,0.017]
 const TURN = [2.0,4.0,7.0]
@@ -64,7 +65,12 @@ func drive(game,p: Actor,dt: float):
 	var visible := target!=null and not target.dead and sees(p,target)
 	if visible:
 		aim = target.position+Vector3.UP*(target.eye*(0.96 if skill==2 else 0.78))-p.position-Vector3.UP*p.eye
-		aim += target.velocity.slide(Vector3.UP)*aim.length()/48.0*[0.0,0.45,0.92][skill]
+		var flight := aim.length()/Plasma.projectile_speed(p.weapon)
+		aim += target.velocity.slide(Vector3.UP)*flight*[0.0,0.45,0.92][skill]
+		if p.weapon==Actor.BOW:
+			aim.y += 0.5*Plasma.ARROW_GRAVITY*flight*flight*[0.25,0.7,1.0][skill]
+		elif p.weapon==Actor.CANNON and skill>0:
+			aim.y -= 0.65
 	elif skill>0:
 		p.buttons |= game.SPRINT
 		if p.magazines[0]<p.max_magazine()*0.5:
@@ -75,6 +81,14 @@ func drive(game,p: Actor,dt: float):
 	p.pitch = move_toward(p.pitch,atan2(aim.y,aim.slide(Vector3.UP).length())+error.y,speed)
 	var local := p.basis.inverse()*travel.slide(Vector3.UP).normalized()
 	p.move = Vector2(local.x,local.z)
+	if p.weapon==Actor.SWORD:
+		if visible and aim.length()<2.85 and absf(angle_difference(p.rotation.y,yaw))<0.7:
+			p.buttons = game.FIRE
+			if aim.length()<1.5:
+				p.move = Vector2.ZERO
+		else:
+			p.buttons = game.SPRINT
+		return
 	if visible:
 		if change_side<=0:
 			change_side = randf_range(0.55,1.35)

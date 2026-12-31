@@ -6,7 +6,14 @@
 
 Choose **Gun Game** and select Easy, Medium, or Hard for a solo match against three bots. For a human free-for-all, choose **Host LAN**. Friends on the same build use **Join squad or Gun Game** and the host IP. With 2–4 players connected, the host presses F or D-pad up.
 
-Everyone starts with a Pip-9. Each gun kill gives you the next weapon. Get a kill with Null Choir to win. A knife kill counts on the scoreboard and knocks the victim back one weapon, down to the Pip-9. The attacker keeps their current gun. Respawns take three seconds and favor the point farthest from the nearest living opponent. Reload as usual with unlimited reserve ammo. All doors start open and everyone has pressure access. There are no aliens, pickups, or purchases.
+Everyone starts with a Pip-9. Each gun kill gives you the next weapon. After Null Choir, clear the four stages below. Finish with a sword kill to win. Regular knives deal 25 damage. A knife kill counts on the scoreboard and knocks the victim back one weapon, down to the Pip-9. The attacker keeps their current gun. Respawns take three seconds and favor the point farthest from the nearest living opponent. Reload as usual with unlimited reserve ammo. All doors start open and everyone has pressure access. There are no aliens, pickups, or purchases.
+
+| Stage | Weapon | How it plays |
+| --- | --- | --- |
+| 9 | Longwatch sniper rifle | Zoom in for a precise shot. Three shots per magazine. |
+| 10 | Starfall plasma cannon | Lead moving targets with a slow orb. It bursts on impact and takes 3.2 seconds to reload. Cover blocks splash damage. |
+| 11 | Arcstring plasma bow | Aim higher at long range to compensate for arrow drop. The next arrow draws automatically. |
+| 12 | Sundering plasma sword | Use Fire or Melee. Two 50-damage hits defeat a full-health player. |
 
 ### LAN friends
 

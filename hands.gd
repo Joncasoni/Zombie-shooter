@@ -10,18 +10,20 @@ const STITCH := Color("ba703e")
 const SUPPORT := [
 	Vector3(-0.087,-0.124,-0.064),Vector3(-0.085,-0.095,-0.372),Vector3(-0.099,-0.112,-0.43),
 	Vector3(-0.076,-0.096,-0.321),Vector3(-0.082,-0.096,-0.401),Vector3(-0.099,-0.11,-0.425),
-	Vector3(-0.1,-0.116,-0.43),Vector3(-0.085,-0.095,-0.412)]
+	Vector3(-0.1,-0.116,-0.43),Vector3(-0.085,-0.095,-0.412),
+	Vector3(-0.088,-0.1,-0.44),Vector3(-0.096,-0.123,-0.44),Vector3(-0.075,-0.095,-0.4)]
 const MAG_GRIP := [
 	Vector3(-0.067,-0.052,0),Vector3(-0.073,-0.074,0),Vector3(-0.093,-0.049,0),
 	Vector3(-0.071,-0.072,0),Vector3(-0.068,-0.047,0),Vector3(-0.094,-0.05,0),
-	Vector3(-0.124,-0.066,0),Vector3(-0.074,-0.056,0)]
-const SETTLE := [0.145,0.093,0.256,0.062,0.193,0.211,0.099,0.081]
-const TRAVEL := [0.042,0.034,0.079,0.019,0.052,0.067,0.044,0.039]
-const RISE := [0.118,0.05,0.172,0.029,0.128,0.15,0.073,0.085]
-const EXTRACT := [0.15,0.198,0.198,0.171,0.161,0.184,0.221,0.166]
-const EXCHANGE_DELAY := [0.0,0.0,0.0,0.004,0.016,0.009,0.044,0.026]
-const CANT := [0.84,0.84,0.84,0.68,0.89,0.82,0.97,0.76]
-const SIGHT := [0.104,0.104,0.104,0.104,0.128,0.104,0.128,0.128]
+	Vector3(-0.124,-0.066,0),Vector3(-0.074,-0.056,0),
+	Vector3(-0.077,-0.056,0),Vector3(-0.097,-0.069,0),Vector3.ZERO]
+const SETTLE := [0.145,0.093,0.256,0.062,0.193,0.211,0.099,0.081,0.32,0.46,0.16]
+const TRAVEL := [0.042,0.034,0.079,0.019,0.052,0.067,0.044,0.039,0.095,0.115,0.028]
+const RISE := [0.118,0.05,0.172,0.029,0.128,0.15,0.073,0.085,0.20,0.245,0.065]
+const EXTRACT := [0.15,0.198,0.198,0.171,0.161,0.184,0.221,0.166,0.174,0.215,0]
+const EXCHANGE_DELAY := [0.0,0.0,0.0,0.004,0.016,0.009,0.044,0.026,0.015,0.055,0]
+const CANT := [0.84,0.84,0.84,0.68,0.89,0.82,0.97,0.76,0.75,0.93,0]
+const SIGHT := [0.104,0.104,0.104,0.104,0.128,0.104,0.128,0.128,0.145,0.155,0.104]
 var gun: Armory
 var kind: int
 var left := Node3D.new()
@@ -96,6 +98,12 @@ func animate(dt: float, fired: bool, t: float, ads: bool, dest: Vector3, slide: 
 	# Shift the exchange within each gun's authored reload duration. Keep the
 	# endpoints fixed so a cancelled reload always returns to a seated magazine.
 	t -= EXCHANGE_DELAY[kind]*4*t*(1.0-t)
+	# Release the bowstring, nock the next bolt and pull back to the grip.
+	var bow := kind==Armory.Plasma.Actor.BOW
+	var draw := 1.0
+	if bow:
+		draw = smoothstep(0.25,0.95,t) if t>0 else (1.0 if since_shot>0.12 else 0.0)
+		t = 0.0
 	var lift := smoothstep(0.0,0.22,t)*(1.0-smoothstep(0.79,1.0,t))
 	var grab := smoothstep(0.03,0.24,t)*(1.0-smoothstep(0.76 if kind==7 else 0.72,0.9,t))
 	var extract := smoothstep(0.24,0.4,t)*(1.0-smoothstep(0.58,0.72,t))
@@ -109,10 +117,16 @@ func animate(dt: float, fired: bool, t: float, ads: bool, dest: Vector3, slide: 
 	var stroke := 0.074 if kind==5 else 0.089
 	gun.pump_grip.position.z = stroke*maxf(pump,rack) if has_pump else 0.0
 	gun.slider.position.z = maxf(kick*0.035,rack*0.044 if not has_pump else 0.0)
+	if bow:
+		gun.slider.scale.z = maxf(0.01,draw)
+		gun.slider.position.z = -0.21*(1.0-draw)
+		gun.magazine.visible = draw>0.01
 	trigger.rotation.y = 0.15*kick-0.34*lift
 	gun.magazine.position = gun.mag_rest+Vector3(0,-EXTRACT[kind]*extract,0.045*extract if kind==0 else 0.0)
 	gun.magazine.position += Vector3(0.24,-0.48,0.04)*stow
 	gun.magazine.rotation.z = 0.22*stow
+	if bow:
+		gun.magazine.position.z = gun.slider.position.z
 	var hold: Vector3 = SUPPORT[kind]+Vector3.BACK*gun.pump_grip.position.z
 	var bottom: Vector3 = gun.magazine.position+MAG_GRIP[kind]
 	# Null Choir uses a twist-lock coupling. Rotate the glove about the cell.

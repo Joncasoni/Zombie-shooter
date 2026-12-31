@@ -3,6 +3,7 @@ extends SceneTree
 var game
 var guest := false
 var seen_knife := false
+var seen_sword_hit := false
 var seen_death := false
 var seen_respawn := false
 var frames := 0
@@ -24,8 +25,8 @@ func _physics_process(_dt):
 	if game.finished and game.view.results.visible:
 		done += 1
 		if done==1:
-			assert(seen_knife and seen_death and seen_respawn)
-			assert(game.final_scores[0][6]==8)
+			assert(seen_knife and seen_death and seen_respawn and seen_sword_hit)
+			assert(game.final_scores[0][6]==12)
 			print("Gun Game winner synced ",game.final_scores)
 		if done==30:
 			finish.call_deferred()
@@ -42,6 +43,8 @@ func _physics_process(_dt):
 		seen_death = true
 	elif seen_death:
 		seen_respawn = true
+	if host.weapon==game.Actor.SWORD and opponent.hp==50:
+		seen_sword_hit = true
 	if guest:
 		return false
 	if game.waiting:
@@ -56,15 +59,15 @@ func _physics_process(_dt):
 				host.buttons = game.Actor.KNIFE
 				game.handle_gun(host,0.016)
 			return false
-		if host.kills==1 and opponent.hp==100:
+		if host.kills==1 and host.weapon==0:
 			assert(opponent.weapon==2)
-			if host.weapon==0:
-				assert(opponent.position.distance_to(host.position)>28)
-			game.equip_stage(host,7)
+			assert(opponent.position.distance_to(host.position)>28)
+			game.equip_stage(host,game.Actor.SWORD)
 		host.position = Vector3(0,0.04,2)
-		opponent.position = Vector3(0,0.04,-2)
-		if frames%18==0:
-			game.shoot(host,game.Actor.GUNS[host.weapon])
+		opponent.position = Vector3(0,0.04,0)
+		if host.blade_time==0:
+			host.buttons = game.FIRE
+			game.handle_gun(host,0.016)
 	return false
 
 func finish():

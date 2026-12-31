@@ -161,7 +161,7 @@ func cabinet(station: Node3D, pos: Vector3):
 	display.material_override = tint
 
 func preview(gun: int):
-	if not live.visible or gun==offered or gun<1 or gun>Actor.CYBER:
+	if not live.visible or gun==offered or gun<1 or (gun>=Actor.GUNS.size() and gun!=Actor.CYBER):
 		return
 	offered = gun
 	var tier: int = Actor.Rarity.RARE if gun==Actor.CYBER else Actor.RARITY[gun]
