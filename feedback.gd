@@ -6,6 +6,11 @@ const GROWL = preload("res://audio/growl.ogg")
 const RELOAD = preload("res://audio/reload.ogg")
 const SEAL = preload("res://audio/seal.ogg")
 const STEP = preload("res://audio/step.ogg")
+const WALK := [
+	preload("res://audio/walk_1.ogg"), preload("res://audio/walk_2.ogg"),
+	preload("res://audio/walk_3.ogg"), preload("res://audio/walk_4.ogg")
+]
+const WALK_DB := -3.0
 const PITCHES = [1.08,1.22,0.62,1.47,0.87,0.72,0.97,0.77]
 var previous := {}
 var panels := []
@@ -92,7 +97,8 @@ func tick(game,mine,dt: float):
 		var p = game.players[id]
 		var local: bool = p==mine
 		var pos: Vector3 = p.position+Vector3.UP
-		var old: Array = previous.get(id,[0,0.0,0.0,p.position,0.0,false,100,p.hit])
+		var old: Array = previous.get(id,[0,0.0,0.0,p.position,0.0,false,100,p.hit,0])
+		var step_index: int = old[8]
 		var stride: float = old[4]
 		var grounded: bool = p.is_on_floor() if local or game.multiplayer.is_server() else absf(p.position.y-old[3].y)<0.01
 		if old[0]!=p.shots:
@@ -112,9 +118,10 @@ func tick(game,mine,dt: float):
 		if grounded and p.hp>0:
 			stride += Vector2(p.position.x-old[3].x,p.position.z-old[3].z).length()
 			if stride>1.8 or (not old[5] and previous.has(id)):
-				play(footstep,p.position,-16 if old[5] else -10,1.04 if old[5] else 0.74,local)
+				play(WALK[step_index],p.position,WALK_DB,1.0 if old[5] else 0.74,local)
+				step_index = (step_index+1)%WALK.size()
 				stride = 0.0
-		previous[id] = [p.shots,p.blade_time,p.reload_time,p.position,stride,grounded,p.hp,p.hit]
+		previous[id] = [p.shots,p.blade_time,p.reload_time,p.position,stride,grounded,p.hp,p.hit,step_index]
 	roar_time -= dt
 	if roar_time<=0:
 		var nearest := 18.0
@@ -132,7 +139,6 @@ func tick(game,mine,dt: float):
 var music := AudioStreamPlayer.new()
 var player_hit: AudioStream
 var alien_hit: AudioStream
-var footstep: AudioStream = STEP
 
 func approved_clip(stem: String) -> AudioStream:
 	var path := "res://audio/"+stem+".ogg"
@@ -148,9 +154,6 @@ func _ready():
 		music.play()
 	player_hit = approved_clip("player_hit")
 	alien_hit = approved_clip("alien_hit")
-	var walk := approved_clip("walk")
-	if walk:
-		footstep = walk
 
 func set_music_volume(value: float):
 	music.volume_db = -6.0+linear_to_db(clampf(value,0.0001,1.0))

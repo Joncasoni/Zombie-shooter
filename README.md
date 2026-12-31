@@ -118,9 +118,9 @@ godot --headless --script tests/squad.gd -- --join 127.0.0.1
 godot --headless --script tests/squad.gd -- --join 127.0.0.1
 ```
 
-This is a mechanics prototype. The title art, planetary view, material textures and dispenser illustration are original AI-generated assets. The characters, weapons and knife use procedural 3D models. The six sound effects are original generated clips, spatialized in Godot. No third-party game assets are included.
+This is a mechanics prototype. The title art, planetary view, material textures and dispenser illustration are original AI-generated assets. The characters, weapons and knife use procedural 3D models. The sound effects are original generated clips, spatialized in Godot. No third-party game assets are included.
 
 
 ### Audio review
 
-Present five prototypes for each new sound or music cue before putting a selection into gameplay. Preserve the current shooting sounds. This test has the original active audio. The Music slider defaults to 25%. It controls only the score once selected.
+Present five prototypes for each new sound or music cue before putting a selection into gameplay. Preserve the current shooting sounds. Walking uses the four individual steps from prototype 3 at −3 dB. The Music slider defaults to 25%. It controls only the score once selected.

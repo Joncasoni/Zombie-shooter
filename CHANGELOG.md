@@ -2,6 +2,8 @@
 
 ## Loadout playtest
 
+- Switched to padded footstep 3, played one contact per stride at −3 dB.
+
 - Night Shift now restocks immediately. Both weapon slots can be replaced.
 - Added finite reserves, partial reloads, matching wall refills and a Watch Floor ammo terminal.
 - Added editable keyboard, mouse and gamepad bindings plus a separate music slider.
