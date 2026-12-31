@@ -1,11 +1,42 @@
 extends NavigationRegion3D
 
 # Relay Nine. Coordinates are in metres, +Z points toward the loading doors.
-const STARTS = [Vector3(-5,0.1,3), Vector3(-3,0.1,3), Vector3(-5,0.1,4.6), Vector3(-3,0.1,4.6)]
-const VENTS = [Vector3(-7,0.1,-5), Vector3(7,0.1,-5), Vector3(-8,0.1,4.8),
-	Vector3(8,0.1,4.8), Vector3(-5,4.1,-5), Vector3(5,4.1,-5)]
-const CONCRETE = Color("777570")
-const STEEL = Color("374249")
+const STARTS = [Vector3(-2,0.1,3),Vector3(2,0.1,3),Vector3(-2,0.1,4.6),Vector3(2,0.1,4.6)]
+const VENTS = [
+	Vector3(-8,0.1,-5),Vector3(8,0.1,-5),Vector3(-8,0.1,5),Vector3(8,0.1,5),
+	Vector3(-6,4.1,-21),Vector3(6,4.1,-21),
+	Vector3(17,0.1,-7),Vector3(27,0.1,7),
+	Vector3(-17,0.1,7),Vector3(-27,0.1,-7),
+	Vector3(-7,0.1,21),Vector3(7,0.1,21)]
+const ZONES = ["WATCH FLOOR","LONG RANGE","RADAR OPS","GARRISON","POWER HALL"]
+const GATES = [Vector3(0,0,-6),Vector3(12,0,0),Vector3(-12,0,0),Vector3(0,0,6)]
+const ANGLES = [0.0,-PI/2,PI/2,PI]
+const STATIONS = [Vector3(-4.15,0,-5.51),Vector3(22,0,-7.64),Vector3(0,4,-21.42)]
+const PRICE = 750
+const LIME = Color("7cfcaa")
+var opened := 0
+var gates := []
+var shutters := []
+var alarms := []
+var lights := []
+var blades := []
+var vent_roots := []
+var scopes := []
+
+static func sector(pos: Vector3) -> int:
+	if pos.z < -6 and absf(pos.x)<12: return 1
+	if pos.x>12: return 2
+	if pos.x< -12: return 3
+	if pos.z>6: return 4
+	return 0
+
+func accessible(pos: Vector3) -> bool:
+	var zone := sector(pos)
+	return zone==0 or bool(opened & (1<<(zone-1)))
+
+const CONCRETE = Color("abb9bf")
+const DECK = Color("9baab7")
+const STEEL = Color("526171")
 const BLACK = Color("171f22")
 const AMBER = Color("eb7830")
 const ICE = Color("83d7e5")
@@ -26,11 +57,13 @@ func block(pos: Vector3, size: Vector3, color: Color, solid := true, slope := 0.
 			mat.emission_enabled = true
 			mat.emission = color
 			mat.emission_energy_multiplier = 2.0
-		elif color == CONCRETE or color == STEEL:
-			mat.albedo_texture = preload("res://art/cast.webp")
+		elif color == CONCRETE or color == STEEL or color == DECK:
+			mat.albedo_texture = preload("res://art/hull.webp") if color==CONCRETE else preload("res://art/deck.webp")
+			mat.metallic = 0.18
+			mat.roughness = 0.58
 			mat.uv1_triplanar = true
 			mat.uv1_world_triplanar = true
-			mat.uv1_scale = Vector3.ONE * 0.25
+			mat.uv1_scale = Vector3.ONE * (0.5 if color==DECK else 0.25)
 		materials[key] = mat
 	mesh.material_override = materials[key]
 	mesh.position = pos
@@ -43,6 +76,8 @@ func block(pos: Vector3, size: Vector3, color: Color, solid := true, slope := 0.
 		shape.shape.size = size
 		body.add_child(shape)
 		mesh.add_child(body)
+
+	return mesh
 
 func sign_at(title: String, pos: Vector3, color: Color, angle := 0.0):
 	var label := Label3D.new()
@@ -62,9 +97,9 @@ func lamp(pos: Vector3, color: Color):
 	var light := OmniLight3D.new()
 	light.position = pos - Vector3.UP * 0.55
 	light.light_color = color
-	light.light_energy = 3.3
+	light.light_energy = 4.3
 	light.omni_range = 9
-	light.shadow_enabled = true
+	light.shadow_enabled = absf(pos.x)<8 and absf(pos.z)<5
 	add_child(light)
 
 func _ready():
@@ -74,70 +109,167 @@ func _ready():
 	env.background_color = Color("1e272e")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("abb9cb")
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.57
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	sky.environment = env
 	add_child(sky)
-	block(Vector3(0,-0.15,0), Vector3(24,0.3,12), CONCRETE)
-	block(Vector3(0,8.1,0), Vector3(24,0.2,12), BLACK)
-	block(Vector3(0,3.88,-3), Vector3(18,0.24,6), STEEL)
-	block(Vector3(0,4.54,-0.08), Vector3(18,1.08,0.16), STEEL)
-	block(Vector3(0,5.08,-0.08), Vector3(18,0.07,0.2), AMBER, false)
-	sign_at("03   /   RELAY NINE",Vector3(0,4.53,0.02),Color.WHITE)
-	sign_at("03   CONTROL",Vector3(0,6,-5.84),ICE)
+	# A full watch floor surrounded by four independently pressurized wings.
+	for i in 5:
+		var center: Vector3 = [Vector3.ZERO,Vector3(0,0,-14),Vector3(22,0,0),Vector3(-22,0,0),Vector3(0,0,14)][i]
+		var w := 20.0 if i in [2,3] else 24.0
+		var d := 12.0 if i==0 else 16.0
+		var tint: Color = [ICE,Color("9faaff"),LIME,Color("edbe88"),AMBER][i]
+		block(center+Vector3.DOWN*0.15,Vector3(w,0.3,d),DECK)
+		block(center+Vector3.UP*8.1,Vector3(w,0.2,d),BLACK)
+		for side in [-1,1]:
+			for z in [-1,1]:
+				lamp(center+Vector3(side*w*0.235,6.85,z*d*0.248),tint if z==1 else Color("e3edff"))
+			block(center+Vector3(side*2.2,0.005,0),Vector3(0.055,0.008,d-0.7),tint,false)
+			for offset in [0,0.41]:
+				block(center+Vector3(side*(w*0.39+offset),7.55,0),Vector3(0.32,0.34,d),STEEL,false)
+		for z in [-1,0,1]:
+			block(center+Vector3(0,7.34,z*d*0.39),Vector3(w,0.52,0.4),STEEL,false)
+			block(center+Vector3(0,7.07,z*d*0.39),Vector3(w*0.68,0.04,0.09),tint,false,0,true)
+	# Double-sided, recessed portal walls.
+	for i in 4:
+		var portal := Node3D.new()
+		add_child(portal)
+		portal.position = GATES[i]
+		portal.rotation.y = ANGLES[i]
+		var extent := 8.0 if i in [1,2] else 12.0
+		for side in [-1,1]:
+			var wall = block(Vector3(side*(extent+2)*0.5,4,0),Vector3(extent-2,8,0.64),CONCRETE)
+			wall.reparent(portal,false)
+			for face in [-1,1]:
+				box_in(portal,Vector3(side*2.08,1.86,face*0.37),Vector3(0.25,3.72,0.25),STEEL)
+				box_in(portal,Vector3(side*2.08,1.86,face*0.51),Vector3(0.056,3.39,0.05),ICE,true)
+				box_in(portal,Vector3(side*(extent-0.5),3.8,face*0.33),Vector3(0.36,7.6,0.3),STEEL)
+		var lintel = block(Vector3(0,5.83,0),Vector3(4,4.34,0.64),STEEL)
+		lintel.reparent(portal,false)
+		var back = sign_at("00   WATCH FLOOR",Vector3(0,4.04,-0.36),ICE,PI)
+		back.reparent(portal,false)
+		back.pixel_size = 0.003
 	for side in [-1,1]:
-		var x: float = side * 10.5
-		var tint := ICE if side < 0 else AMBER
-		block(Vector3(12*side,4,0), Vector3(0.24,8,12), CONCRETE)
-		block(Vector3(0,4,6*side), Vector3(24,8,0.24), CONCRETE)
-		block(Vector3(9*side,2.7,0), Vector3(0.2,5.4,6.3), STEEL)
-		block(Vector3(9*side,2,-4.55), Vector3(0.2,4,3), CONCRETE)
-		block(Vector3(x,3.88,-4.5), Vector3(3,0.24,3), STEEL)
-		# A continuous collider under the treads avoids head bob and snagging.
-		block(Vector3(x,1.968,-0.06), Vector3(3,0.2,sqrt(52.0)), STEEL, true, atan2(4.0,6.0))
-		for i in 24:
-			block(Vector3(x,(i+0.5)/6.0,3-(i+0.5)/4.0), Vector3(2.94,0.155,0.25), BLACK, false)
-			block(Vector3(x,(i+1)/6.0,3-i/4.0),Vector3(2.93,0.02,0.035),tint,false)
-		lamp(Vector3(x,6.8,-1),tint)
-		lamp(Vector3(4*side,3.55,-2),tint)
-		lamp(Vector3(5*side,6.1,3.5),tint)
-		lamp(Vector3(4*side,7.7,-3),Color("d1e8ff"))
-		# Two utility rooms with a wide entrance each.
-		block(Vector3(5*side,1.88,-4),Vector3(0.2,3.76,4),CONCRETE)
-		for edge in [-1,1]:
-			block(Vector3(7*side+edge*1.53,1.88,-2), Vector3(0.94,3.76,0.2),CONCRETE)
-		block(Vector3(7*side,3.23,-2),Vector3(2.2,1.06,0.2),STEEL)
-		sign_at("04   STORES" if side < 0 else "05   MED BAY",Vector3(7*side,3.2,-1.88),tint)
-		lamp(Vector3(7*side,3.47,-4),Color("f8d8b0"))
-		sign_at("01   DISPATCH" if side < 0 else "02   TURBINE",Vector3(2.6*side,3.04,-5.84),tint)
-		# Cover islands and overhead pipe runs.
-		var center := Vector3(4.8*side,0.68,1)
-		block(center,Vector3(2.3,1.36,1.8),STEEL)
-		for y in [0.19,1.18]:
-			block(Vector3(center.x,y,1),Vector3(2.35,0.09,1.85),BLACK,false)
-		for k in [-1,1]:
-			block(center+Vector3(k*0.85,0,0),Vector3(0.08,1.37,1.84),tint,false)
-			block(Vector3(side*5+k*0.2,7.74,0),Vector3(0.21,0.24,12),STEEL,false)
-		for z in [3.35,5.47]:
-			block(Vector3(side*7,0.007,z),Vector3(9.5,0.012,0.06),tint,false)
-		for z in [-4,0,4]:
-			block(Vector3(side*11.82,4,z),Vector3(0.14,8,0.22),BLACK,false)
+		block(Vector3(side*32,4,0),Vector3(0.32,8,16),CONCRETE)
+		block(Vector3(0,4,side*22),Vector3(24,8,0.32),CONCRETE)
+		for z in [-1,1]:
+			block(Vector3(side*22,4,z*8),Vector3(20,8,0.32),CONCRETE)
+			block(Vector3(side*12,4,z*15),Vector3(0.32,8,14),CONCRETE)
+		for s in [-1,1]:
+			cargo(Vector3(side*5.5,0,s*2.55),ICE)
+			cargo(Vector3(side*5,0,14+s*4.5),AMBER)
+		# Communications gallery with ramps under the treads.
+		var x: float = side*10.5
+		block(Vector3(x,3.88,-18.5),Vector3(3,0.24,7),STEEL)
+		block(Vector3(x,1.968,-12.06),Vector3(3,0.2,sqrt(52.0)),STEEL,true,atan2(4.0,6.0))
+		block(Vector3(9*side,2.57,-12),Vector3(0.19,5.14,6.28),STEEL)
+		block(Vector3(9*side,1.88,-18.5),Vector3(0.19,3.76,7),STEEL)
+		for k in 24:
+			block(Vector3(x,(k+0.5)/6.0,-9-(k+0.5)/4.0),Vector3(2.93,0.155,0.25),BLACK,false)
+			block(Vector3(x,(k+1)/6.0,-9-k/4.0),Vector3(2.93,0.02,0.035),ICE,false)
+		lamp(Vector3(x,7.5,-14),ICE)
+		lamp(Vector3(side*4.5,3.53,-19),ICE)
 		for k in 4:
-			block(Vector3(side*(2+k*0.8),4.93,-5.56),Vector3(0.76,1.86,0.5),BLACK,false)
-			for row in 5:
-				block(Vector3(side*(2+k*0.8),4.4+row*0.3,-5.3),Vector3(0.48,0.04,0.03),tint,false,0,true)
-	# Split the ground floor but leave two crossovers.
-	block(Vector3(0,1.88,0),Vector3(0.25,3.76,5.2),CONCRETE)
-	for point in VENTS:
-		var wall_z := -5.84 if point.z < 0 else 5.84
-		var vent := Vector3(point.x,point.y+1.05,wall_z)
-		block(vent,Vector3(1.8,2.3,0.06),BLACK,false)
-		for i in 6:
-			block(vent+Vector3(0,i*0.36-0.91,-signf(wall_z)*0.04),Vector3(1.65,0.05,0.03),Color("ce321c"),false,0,true)
+			var rack := Vector3(side*(2.5+k*0.98),0,-19)
+			block(rack+Vector3.UP*1.48,Vector3(0.94,2.96,1.5),STEEL)
+			for n in 7:
+				block(rack+Vector3(0,0.37+n*0.35,0.77),Vector3(0.69,0.034,0.05),ICE,false,0,true)
+		# Armored power conduits and stacked bunks.
+		for xoff in [-1,1]:
+			var base := Vector3(side*6.5,0,14+xoff*1.64)
+			block(base+Vector3.UP*4,Vector3(2,8,2),STEEL)
+			for j in 6:
+				block(base+Vector3.UP*(0.85+j*1.1),Vector3(2.08,0.13,2.08),AMBER,false,0,true)
+			var bunk := Vector3(-22+xoff*4,0,side*4)
+			block(bunk+Vector3.UP*1.4,Vector3(4,2.8,1.7),STEEL)
+			for j in 2:
+				block(bunk+Vector3(0,0.8+j*1.25,-side*0.86),Vector3(3.55,0.97,0.04),BLACK,false)
+				block(bunk+Vector3(0,0.47+j*1.25,-side*0.92),Vector3(3.36,0.19,0.2),CONCRETE,false)
+				block(bunk+Vector3(0,1.19+j*1.25,-side*0.9),Vector3(2.8,0.035,0.04),AMBER,false,0,true)
+		cargo(Vector3(22+side*4,0,side*3.9),LIME)
+		cargo(Vector3(-22,0,side*1.8),AMBER)
+	block(Vector3(0,3.88,-19),Vector3(18,0.24,6),DECK)
+	block(Vector3(0,4.56,-16),Vector3(18,1.12,0.17),STEEL)
+	block(Vector3(0,5.14,-16),Vector3(18,0.06,0.19),ICE,false,0,true)
+	sign_at("NIGHT SHIFT   /   UPPER LINK",Vector3(0,4.55,-15.89),Color.WHITE)
+	sign_at("RELAY   09    //    ORBITAL WATCH",Vector3(0,6.65,-21.78),ICE)
+	window(Vector3(0,5.86,-5.65),0,15.6,3.45)
+	window(Vector3(0,5.86,5.65),PI,15.6,3.45)
+	window(Vector3(31.78,4.12,0),-PI/2,14,5.6)
+	window(Vector3(-31.78,4.12,0),PI/2,14,5.6)
+	scope(Vector3(4.3,0,-5.44),0,3.8)
+	scope(Vector3(22,0,7.6),PI,5.4)
+	scope(Vector3(0,0,21.59),PI,5.4)
+	for x in [-4.3,4.3]:
+		scope(Vector3(x,0,5.44),PI,3.6)
+	cargo(Vector3(22,0,0),ICE)
 	install_shops()
-	if not multiplayer.is_server():
-		return
+	for i in VENTS.size():
+		fit_vent(i)
+	build_nav()
+	for i in GATES.size():
+		fit_gate(i)
+
+func cargo(pos: Vector3,tint: Color):
+	block(pos+Vector3.UP*0.67,Vector3(2.42,1.34,1.64),STEEL)
+	for y in [0.1,1.26]:
+		block(pos+Vector3.UP*y,Vector3(2.48,0.12,1.69),BLACK,false)
+	for side in [-1,1]:
+		block(pos+Vector3(side*0.95,0.67,0),Vector3(0.13,1.37,1.71),tint,false)
+		block(pos+Vector3(0,0.75,0.836*side),Vector3(1.54,0.45,0.05),BLACK,false)
+		for k in 7:
+			block(pos+Vector3(-0.49+k*0.16,0.75,0.872*side),Vector3(0.085,0.15,0.03),tint if k<4 else STEEL,false,k<4)
+
+func window(pos: Vector3,angle: float,w: float,h: float):
+	var root := Node3D.new()
+	add_child(root)
+	root.position = pos
+	root.rotation.y = angle
+	var vista := Sprite3D.new()
+	vista.texture = preload("res://art/outpost.webp")
+	vista.pixel_size = w/vista.texture.get_width()
+	vista.scale.y = h/(vista.texture.get_height()*vista.pixel_size)
+	root.add_child(vista)
+	for s in [-1,1]:
+		box_in(root,Vector3(0,h*0.5*s,0.06),Vector3(w+0.22,0.19,0.22),BLACK)
+		box_in(root,Vector3(0,h*0.5*s,0.18),Vector3(w,0.035,0.02),ICE,true)
+	for k in range(-2,3):
+		box_in(root,Vector3(k*w/4,0,0.08),Vector3(0.155,h,0.22),STEEL)
+
+func scope(pos: Vector3,angle: float,w: float):
+	var root := Node3D.new()
+	add_child(root)
+	root.position = pos+Vector3.UP*1.75
+	root.rotation.y = angle
+	box_in(root,Vector3.ZERO,Vector3(w,2.58,0.14),STEEL)
+	box_in(root,Vector3(0,0,0.08),Vector3(w-0.16,2.36,0.04),Color("071e27"))
+	for k in 3:
+		var circle := MeshInstance3D.new()
+		var ring := TorusMesh.new()
+		ring.outer_radius = 0.27+k*0.29
+		ring.inner_radius = ring.outer_radius-0.013
+		circle.mesh = ring
+		circle.rotation.x = PI/2
+		circle.position = Vector3(-0.49,0,0.12)
+		root.add_child(circle)
+		var ink := StandardMaterial3D.new()
+		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ink.albedo_color = Color("228892")
+		circle.material_override = ink
+	var arm := Node3D.new()
+	root.add_child(arm)
+	arm.position = Vector3(-0.49,0,0.15)
+	box_in(arm,Vector3(0.44,0,0),Vector3(0.88,0.018,0.015),LIME,true)
+	scopes.append(arm)
+	for k in 8:
+		box_in(root,Vector3(-0.49+cos(k*4.7)*k*0.1,sin(k*3.4)*0.57,0.14),Vector3(0.052,0.052,0.02),AMBER if k==3 else ICE,true)
+		box_in(root,Vector3(1,0.51-k*0.155,0.14),Vector3(0.41+0.23*sin(k),0.039,0.02),ICE,true)
+	var legend = sign_at("RLY 09    /    TRACKING",Vector3(0,1,0.14),ICE)
+	legend.pixel_size = 0.00165
+	legend.reparent(root,false)
+
+func build_nav():
 	var nav := NavigationMesh.new()
 	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nav.cell_size = 0.125
@@ -150,8 +282,6 @@ func _ready():
 	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map,nav.cell_size)
 	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map,nav.cell_height)
 	bake_navigation_mesh(false)
-
-const STATIONS = [Vector3(-2.6,0,-5.66), Vector3(2.6,0,-5.66), Vector3(0,4,-5.45)]
 
 func install_shops():
 	for i in 3:
@@ -175,3 +305,170 @@ func install_shops():
 		block(p+Vector3(-0.41,1.42,0.1),Vector3(0.15,0.31,0.08),color,false,0,true)
 		block(p+Vector3(0.15,1.41,0.1),Vector3(0.34 if i==1 else 0.13,0.18,0.08),color,false,0,true)
 		sign_at(title,p+Vector3(0,2.17,0.12),color).pixel_size = 0.0018
+
+func fit_gate(i: int):
+	var root := Node3D.new()
+	add_child(root)
+	var width := 4.0
+	var leaves := []
+	for side in [-1,1]:
+		var leaf := Node3D.new()
+		root.add_child(leaf)
+		leaf.position.x = side*width*0.5
+		var middle: float = -side*width*0.25
+		var door = block(Vector3(middle,1.83,0),Vector3(width*0.5,3.66,0.21),STEEL,true)
+		door.reparent(leaf,false)
+		box_in(leaf,Vector3(middle,1.57,0.13),Vector3(width*0.5-0.22,2.96,0.06),CONCRETE)
+		box_in(leaf,Vector3(middle,1.75,0.17),Vector3(width*0.5-0.07,0.73,0.05),BLACK)
+		for k in 5:
+			box_in(leaf,Vector3(-side*(0.36+0.18*k),0.4,0.18),Vector3(0.092,0.31,0.035),AMBER).rotation.z = -0.42
+		for k in 6:
+			if k%2==int(side>0):
+				var lock := box_in(leaf,Vector3(-side*width*0.5,0.38+0.46*k,0.21),Vector3(0.32,0.37,0.095),BLACK)
+				lock.rotation.z = 0.15*side
+				box_in(leaf,lock.position+Vector3(0,0,0.053),Vector3(0.145,0.05,0.018),AMBER,true)
+		var label = sign_at("UNLOCK" if side<0 else "750 PTS",Vector3(middle,1.75,0.24),Color("ffbd77"))
+		label.pixel_size = 0.00245
+		label.reparent(leaf,false)
+		box_in(root,Vector3(side*width*0.49,1.8,0.15),Vector3(0.21,3.6,0.32),BLACK)
+		var strip := box_in(root,Vector3(side*width*0.49,1.8,0.32),Vector3(0.054,2.53,0.02),AMBER,true)
+		var lit := box_in(root,strip.position,Vector3(0.054,2.53,0.02),ICE,true)
+		lit.hide()
+		leaves.append([leaf,door.get_child(0),strip,lit,side,label])
+	box_in(root,Vector3(0,3.36,0.38),Vector3(width,0.54,0.29),BLACK)
+	box_in(root,Vector3(0,3.15,0.54),Vector3(2.65,0.04,0.03),ICE,true)
+	var header = sign_at("0%d   /   %s"%[i+1,ZONES[i+1]],Vector3(0,3.42,0.54),ICE)
+	header.pixel_size = 0.00255
+	header.reparent(root,false)
+	root.position = GATES[i]
+	root.rotation.y = ANGLES[i]
+	var motor := AudioStreamPlayer3D.new()
+	gates.append([leaves,motor,0.0])
+	root.add_child(motor)
+	motor.unit_size = 8
+	motor.stream = motor_sound()
+
+func motor_sound() -> AudioStreamWAV:
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = 22050
+	var samples := PackedByteArray()
+	samples.resize(22050*3)
+	var phase := 0.0
+	for i in 33075:
+		var t := i/22050.0
+		var speed := sin(PI*clampf((t-0.17)/1.03,0,1))
+		var clack := exp(-22*t)+exp(-37*absf(t-0.14))+exp(-22*absf(t-1.2))
+		phase += TAU*(55+89*speed)/22050
+		var hum := sin(phase)+0.26*sin(phase*3.03)
+		var v := hum*(0.13*speed+0.29*clack)+randf_range(-1,1)*(0.07*speed+0.45*clack)
+		samples.encode_s16(i*2,roundi(clampf(v,-1,1)*32000))
+	stream.data = samples
+	return stream
+
+func set_doors(mask: int):
+	for i in gates.size():
+		if (mask^opened)&(1<<i):
+			var gate: Array = gates[i]
+			gate[2] = 0.0
+			if mask&(1<<i):
+				gate[1].play()
+			else:
+				gate[1].stop()
+			pose_gate(i,mask)
+	opened = mask
+
+func pose_gate(i: int,mask: int):
+	var t := smoothstep(0.17,1.2,gates[i][2])
+	for parts in gates[i][0]:
+		var leaf: Node3D = parts[0]
+		leaf.visible = t<1.0
+		parts[5].visible = not (mask&(1<<i))
+		leaf.position.x = parts[4]*(2.0+2.14*t)
+		parts[1].collision_layer = 0 if t>=1.0 else 1
+		parts[2].visible = not (mask&(1<<i))
+		parts[3].visible = not parts[2].visible
+
+func advance(dt: float):
+	for arm in scopes:
+		arm.rotation.z -= dt*1.6
+	for i in gates.size():
+		if (opened&(1<<i)) and gates[i][2]<1.2:
+			gates[i][2] += dt
+			pose_gate(i,opened)
+
+func box_in(root: Node3D, pos: Vector3, dims: Vector3, color: Color, glow:=false) -> MeshInstance3D:
+	var mesh = block(pos,dims,color,false,0,glow)
+	mesh.reparent(root,false)
+	return mesh
+
+func fit_vent(i: int):
+	var point: Vector3 = VENTS[i]
+	var root := Node3D.new()
+	add_child(root)
+	root.position = Vector3(point.x,point.y-0.1,point.z+signf(point.z)*(0.61 if i<4 else 0.79))
+	root.rotation.y = PI if point.z>0 else 0
+	vent_roots.append(root)
+	box_in(root,Vector3(0,1.14,0),Vector3(1.94,2.28,0.07),Color("081017"))
+	var rotor := Node3D.new()
+	root.add_child(rotor)
+	rotor.position = Vector3(0,1.11,0.07)
+	for k in 8:
+		var angle := TAU*k/8
+		box_in(rotor,Vector3(cos(angle),sin(angle),0)*0.44,Vector3(0.72,0.2,0.045),Color("34495a")).rotation.z = angle+0.27
+	for k in 3:
+		var hub := MeshInstance3D.new()
+		var cylinder := CylinderMesh.new()
+		cylinder.top_radius = [0.236,0.18,0.082][k]
+		cylinder.bottom_radius = cylinder.top_radius
+		cylinder.height = 0.026
+		hub.mesh = cylinder
+		hub.rotation.x = PI/2
+		hub.position = Vector3(0,1.11,0.105+k*0.017)
+		var metal := StandardMaterial3D.new()
+		metal.albedo_color = [STEEL,BLACK,AMBER][k]
+		hub.material_override = metal
+		root.add_child(hub)
+	for j in range(-5,6):
+		box_in(root,Vector3(j*0.16,1.11,0.161),Vector3(0.025,2.0,0.022),BLACK)
+	blades.append(rotor)
+	for side in [-1,1]:
+		box_in(root,Vector3(side*0.98,1.14,0.09),Vector3(0.2,2.28,0.26),STEEL)
+		for k in 5:
+			box_in(root,Vector3(side*0.98,0.23+k*0.43,0.23),Vector3(0.08,0.19,0.02),AMBER).rotation.z = side*0.41
+	box_in(root,Vector3(0,2.33,0.1),Vector3(2.18,0.33,0.22),BLACK)
+	var tag = sign_at("AIR RETURN   /   %02d"%(i+1),Vector3(0,2.33,0.23),Color.WHITE)
+	tag.pixel_size = 0.0017
+	tag.reparent(root,false)
+	alarms.append(box_in(root,Vector3(0,2.12,0.18),Vector3(1.8,0.06,0.06),Color("ff3510"),true))
+	var light := OmniLight3D.new()
+	root.add_child(light)
+	light.position = Vector3(0,1.33,0.41)
+	light.light_color = Color("ff3e1a")
+	light.omni_range = 3.5
+	lights.append(light)
+	var plates := []
+	for k in 3:
+		var panel := Node3D.new()
+		root.add_child(panel)
+		panel.position = Vector3(0,0.38+k*0.67,0.23)
+		box_in(panel,Vector3.ZERO,Vector3(1.84,0.54,0.09),STEEL)
+		box_in(panel,Vector3(0,0.02,0.052),Vector3(1.39,0.33,0.04),BLACK)
+		for side in [-1,1]:
+			box_in(panel,Vector3(side*0.76,0,0.068),Vector3(0.074,0.34,0.04),ICE,true)
+			box_in(panel,Vector3(side*0.31,0,0.09),Vector3(0.68,0.087,0.05),CONCRETE).rotation.z = side*0.28
+		plates.append(panel)
+	shutters.append(plates)
+
+func show_vents(seals: Array, pressure: Array,dt: float):
+	var pulse := 0.5+0.5*sin(Time.get_ticks_msec()*0.015)
+	for i in VENTS.size():
+		var active: bool = pressure[i]>0
+		alarms[i].visible = active
+		lights[i].light_energy = 2.0+pulse*5 if active else 0.23
+		blades[i].rotation.z += dt*(6 if active else 1.5)
+		for j in 3:
+			var plate: Node3D = shutters[i][j]
+			plate.visible = seals[i]>j
+			plate.position.z = 0.23+(pulse*0.065 if active and seals[i]==j+1 else 0.0)
+

@@ -1,0 +1,91 @@
+extends Node3D
+
+const COLORS = [Color("36e8ff"),Color("68ffa4"),Color("ff953f"),Color("ff677b"),Color("98a4ff"),Color("ff7b42"),Color("efee68"),Color("cc6aff")]
+const SPEED = 48.0
+var shooter: CharacterBody3D
+var origin: Vector3
+var direction: Vector3
+var damage: float
+var pistol: bool
+var number: int
+var travelled := 0.0
+var faded := false
+var life := 0.11
+var light: OmniLight3D
+var streak := Node3D.new()
+var offset: Vector3
+var color: Color
+
+func rod(parent: Node3D, size: Vector3, tint: Color, opacity: float) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	var shape := SphereMesh.new()
+	shape.radial_segments = 8
+	shape.rings = 4
+	part.mesh = shape
+	part.scale = size*Vector3(1,0.5,1)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(tint,opacity)
+	if opacity<1:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.emission_enabled = true
+	mat.emission = tint
+	mat.emission_energy_multiplier = 1.6
+	part.material_override = mat
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(part)
+	return part
+
+func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: Vector3, gun: int, power: float, shot: int, main: bool):
+	origin = start
+	shooter = owner_actor
+	direction = ray.normalized()
+	damage = power
+	number = shot
+	pistol = gun==0
+	offset = muzzle
+	position = start+muzzle
+	color = COLORS[gun]
+	add_child(streak)
+	look_at(position+direction,Vector3.UP)
+	rod(streak,Vector3(0.042,0.042,0.49),Color.WHITE,1)
+	rod(streak,Vector3(0.092,0.092,0.8),color,0.72)
+	rod(streak,Vector3(0.17,0.17,1.1),color,0.21)
+	rod(streak,Vector3(0.055,0.055,1.38),color,0.45).position.z = 0.52
+	if main:
+		light = OmniLight3D.new()
+		light.light_color = color
+		light.omni_range = 2.4
+		light.light_energy = 3.0
+		add_child(light)
+
+func step(dt: float) -> Dictionary:
+	if faded:
+		life -= dt
+		streak.scale = Vector3.ONE*maxf(0.01,life*8)
+		if light:
+			light.light_energy = maxf(0.0,life*35)
+		if life<=0:
+			queue_free()
+		return {}
+	var start := origin+direction*travelled
+	travelled += dt*SPEED
+	var end := origin+direction*travelled
+	var q := PhysicsRayQueryParameters3D.create(start,end,5)
+	var result := get_world_3d().direct_space_state.intersect_ray(q)
+	position = end+offset*maxf(0.0,1-travelled/4)
+	if not result.is_empty():
+		position = result.position+result.normal*0.04
+		faded = true
+		streak.queue_free()
+		streak = Node3D.new()
+		add_child(streak)
+		rod(streak,Vector3.ONE*0.36,color,0.57)
+		for i in 5:
+			var spark := rod(streak,Vector3(0.025,0.29,0.025),color,0.93)
+			spark.rotation.z = i*1.257
+			spark.position = spark.basis.y*0.25
+	elif travelled>65:
+		queue_free()
+	return result

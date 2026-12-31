@@ -23,7 +23,8 @@ var ammo := Label.new()
 var prompt := Label.new()
 var reticle := Label.new()
 var camera: Camera3D
-var weapon: Node3D
+const Armory = preload("res://armory.gd")
+var weapon: Armory
 var flash: OmniLight3D
 var current := -1
 var current_tier := -1
@@ -73,22 +74,37 @@ func store(key: String,value):
 	settings.set_value("pad",key,value)
 	settings.save("user://controls.cfg")
 
+func plate(label: Label, edge: Color):
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("07151dd9")
+	panel.border_width_left = 3
+	panel.border_color = edge
+	panel.content_margin_left = 13
+	panel.content_margin_right = 13
+	panel.content_margin_top = 5
+	panel.content_margin_bottom = 5
+	label.add_theme_stylebox_override("normal",panel)
+	label.add_theme_constant_override("outline_size",1)
+
 func setup(session):
 	game = session
 	settings.load("user://controls.cfg")
 	add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	text(wave,hud,"",22)
+	text(wave,hud,"",18)
+	plate(wave,Color("ff8958"))
 	wave.position = Vector2(26,20)
-	text(vitals,hud,"",21)
+	text(vitals,hud,"",19)
+	plate(vitals,Color("58d9ff"))
 	vitals.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	vitals.position += Vector2(28,-86)
-	text(ammo,hud,"",21)
+	text(ammo,hud,"",19)
+	plate(ammo,Color("58d9ff"))
 	ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ammo.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	ammo.position += Vector2(-420,-86)
-	ammo.size.x = 395
-	text(prompt,hud,"",21)
+	ammo.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	ammo.position += Vector2(-289,20)
+	ammo.size.x = 264
+	text(prompt,hud,"",20)
 	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt.position += Vector2(-445,80)
@@ -138,7 +154,7 @@ func setup(session):
 		check.text = "Invert vertical look" if check == invert else "Swap triggers and bumpers"
 		check.button_pressed = settings.get_value("pad",check.text,false)
 		check.toggled.connect(func(v): store(check.text,v))
-	text(Label.new(),column,"WASD / LS   Move     Shift / L3   Sprint\nMouse / RS   Look     LMB / RT   Fire     RMB / LT   Aim\nR / X   Reload     E / A   Buy or revive     Q / Y   Swap\nEsc / Start   Options      •      Online play continues",15)
+	text(Label.new(),column,"WASD / LS   Move     Shift / L3   Sprint\nMouse / RS   Look     LMB / RT   Fire     RMB / LT   Aim\nR / X   Reload     E / A   Buy, revive or hold to patch     Q / Y   Swap\nEsc / Start   Options      •      Online play continues",15)
 	button(cancel,"Leave",func(): game.leave())
 	button(Button.new(),"Quit",func(): get_tree().quit())
 	add_child(sound)
@@ -197,42 +213,13 @@ func attach(p: Actor):
 func equip(p: Actor):
 	if is_instance_valid(weapon):
 		weapon.queue_free()
-	weapon = Node3D.new()
-	weapon.position = Vector3(0.19,-0.21,-0.32)
+	weapon = Armory.new()
+	weapon.position = Vector3(0.21,-0.215,-0.385)
 	camera.add_child(weapon)
 	current = p.weapon
 	current_tier = p.tier
-	var length: float = [0.34,0.61,0.78,0.45,0.81,0.68,0.74,0.62][current]
-	var steel := Color("4b5153")
-	var accent: Color = Actor.TINTS[p.tier] if current else Color("ff772c")
-	p.part(weapon,Vector3(0,-0.085,0),Vector3(0.087,0.21,0.12),Actor.DARK).rotation.x = -0.17
-	p.part(weapon,Vector3(0,0,-length/2),Vector3(0.105,0.105,length),steel)
-	p.part(weapon,Vector3(0,0.056,-length/2),Vector3(0.087,0.013,length),Actor.DARK)
-	p.part(weapon,Vector3(0,0.077,0),Vector3(0.105,0.034,0.026),Actor.DARK)
-	p.part(weapon,Vector3(0,0.079,-length+0.025),Vector3(0.012,0.034,0.014),accent)
-	p.part(weapon,Vector3(0,-0.015,-length),Vector3(0.083,0.076,0.18),Actor.DARK)
-	if current in [2,5]:
-		p.part(weapon,Vector3(0,-0.061,-length*0.7),Vector3(0.132,0.09,0.25),Color("884c2a"))
-		p.part(weapon,Vector3(0,-0.069,-length),Vector3(0.065,0.06,0.165),Actor.DARK)
-	if current in [4,6,7]:
-		p.part(weapon,Vector3(0,0.073,-0.16),Vector3(0.124,0.024,0.16),Actor.DARK)
-		for x in [-0.052,0.052]:
-			p.part(weapon,Vector3(x,0.124,-0.16),Vector3(0.014,0.099,0.032),Actor.DARK)
-		p.part(weapon,Vector3(0,0.17,-0.16),Vector3(0.12,0.015,0.032),Actor.DARK)
-	if current==6:
-		p.part(weapon,Vector3(-0.05,-0.135,-0.2),Vector3(0.21,0.18,0.15),Actor.UNIFORM)
-	for side in [-1,1]:
-		p.part(weapon,Vector3(side*0.036,0.088,0.014),Vector3(0.012,0.012,0.005),accent)
-		p.part(weapon,Vector3(side*0.053,0.005,-length/2),Vector3(0.003,0.007,length*0.62),accent)
-		for k in 6:
-			p.part(weapon,Vector3(side*0.053,0.032,-0.026-k*0.018),Vector3(0.004,0.034,0.009),Actor.DARK)
-	p.part(weapon,Vector3(0,-0.127,0.037),Vector3(0.16,0.185,0.18),Actor.DARK,true)
-	p.part(weapon,Vector3(0.067,-0.2,0.18),Vector3(0.19,0.18,0.33),Actor.UNIFORM,true).rotation.y = 0.43
-	if current:
-		p.part(weapon,Vector3(0,-0.103,-0.175),Vector3(0.09,0.19,0.13),Actor.DARK)
-		p.part(weapon,Vector3(-0.042,-0.08,-0.36),Vector3(0.18,0.15,0.23),Actor.DARK,true)
-		for i in 9:
-			p.part(weapon,Vector3(0,0,-0.22-i*0.022),Vector3(0.119,0.115,0.011),Actor.DARK)
+	weapon.build(current,current_tier if current else 0)
+	flash.light_color = Armory.Plasma.COLORS[current]
 
 func _input(event):
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -289,7 +276,7 @@ func read(p: Actor,dt: float):
 		swap = swap or Input.is_joy_button_pressed(pad,JOY_BUTTON_Y)
 		reload = reload or Input.is_joy_button_pressed(pad,JOY_BUTTON_X)
 	p.move = p.move.limit_length()
-	flags = int(fire)+2*int(sprint)+4*int(reload)+8*int(interact)+16*int(swap)+32*int(aiming)
+	flags = int(fire)+2*int(sprint)+4*int(reload)+8*int(interact)+16*int(swap)+32*int(aiming)+64*int(interact)
 	p.buttons = flags & ~(held & 28)
 	held = flags
 
@@ -317,14 +304,16 @@ func update_display(p: Actor,dt: float):
 	camera.rotation.x = p.pitch
 	camera.position.y = 1.57 if p.hp else 0.55
 	weapon.visible = p.hp>0
-	var dest := Vector3(0,-0.128 if current in [4,6,7] else -0.104,-0.31) if ads else Vector3(0.19,-0.21,-0.32)
+	weapon.show_charge(float(p.magazines[mini(current,1)])/Actor.GUNS[current][2],kick)
+	var dest := Vector3(0,-0.128 if current in [4,6,7] else -0.104,-0.31) if ads else Vector3(0.21,-0.215,-0.385)
 	dest.y += 0.005*sin(p.step)-dip*0.16
 	dest.z += kick*0.055
 	weapon.position = weapon.position.lerp(dest,minf(dt*20,1))
 	weapon.rotation = Vector3(kick*0.084,0 if ads else 0.065,dip*0.83)
 	reticle.text = "×" if marker>0 else "+"
 	reticle.modulate = Color.ORANGE_RED if marker>0 or p.hurt>2.85 else Color.WHITE
-	wave.text = "ROUND %02d    /    %d LEFT    •    %d/4"%[game.wave,game.remaining+game.infected.size(),game.players.size()]
+	wave.text = "ROUND %02d    /    %d LEFT    •    %d/4"%[game.wave,game.remaining+game.incoming()+game.infected.size(),game.players.size()]
+	wave.text += "    /    "+game.Station.ZONES[game.Station.sector(p.position)]
 	if game.waiting:
 		wave.text = "SQUAD   %d/4    •    "%game.players.size()
 		wave.text += "F / D-pad up to start" if multiplayer.is_server() else "Waiting for host"
@@ -338,10 +327,25 @@ func update_display(p: Actor,dt: float):
 	prompt.modulate = Color.WHITE
 	var key := "[A]  " if driven else "[E]  "
 	var shop: int = game.station_near(p)
+	var gate: int = game.gate_near(p)
+	var vent: int = game.vent_near(p)
 	if p.hp<=0:
 		prompt.text = "DOWN   /   Wait for a revive or the next round"
 	elif game.ally_near(p):
 		prompt.text = key+"Revive teammate"
+	elif gate>=0:
+		prompt.text = key+"Unlock "+game.Station.ZONES[gate+1]+"   /   750 PTS"
+		prompt.modulate = Color.SALMON if p.points<750 else Color.AQUAMARINE
+	elif vent>=0:
+		if game.pressure[vent]>0:
+			prompt.text = "BREACH   /   Stand clear"
+			prompt.modulate = Color.ORANGE_RED
+		elif game.seals[vent]<3:
+			prompt.text = "Hold "+key+"Patch vent   %d/3   %d%%"%[game.seals[vent],int(p.patch_time*100/0.58)]
+			if p.patches<6:
+				prompt.text += "   +10"
+		else:
+			prompt.text = "SEALED   /   3 of 3"
 	elif shop==2:
 		prompt.text = "New stock next round" if p.sold else key+"%s %s   •   950 PTS"%[Actor.TIERS[p.quality],Actor.GUNS[p.offer][0]]
 	elif shop>=0:
