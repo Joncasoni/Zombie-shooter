@@ -1,5 +1,9 @@
 # Unreleased
 
+## Fixed weapon rarities
+
+- Each gun has one rarity across wall purchases, Night Shift and both slots. Rarer models appear less often. Removed the random damage bonus and retained each model’s base stats.
+
 ## Power Hall breaker
 
 - Face the handle and hold Interact to pull it down. Releasing early cancels the pull. The host synchronizes lever movement and grid power for the squad.

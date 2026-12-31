@@ -77,7 +77,7 @@ The Pip-9 starts with 12 shots loaded and 60 in reserve. Plasma bolts travel at 
 
 Start at zero points. A damaging shot gives 10 points once, even if multiple pellets hit. The shooter receives 100 more on a kill. Six three-hit kills earn 780 solo, enough for a 750-point door or the Bandrunner wall buy in Watch Floor for 650. The first clear brings every player's cumulative earnings to at least 750 to account for shared kills, counting points already spent. Later clears award 150. Revive downed teammates up close or wait until the next round.
 
-Night Shift upstairs offers unlimited purchases at 950 points each while powered. Each purchase reveals a different gun with a new rarity roll. The first purchase fills slot two. After that, the equipped gun is replaced, including the pistol if selected. The other slot keeps its magazine, reserve and rarity. Switch before buying to protect a favorite.
+Night Shift upstairs offers unlimited purchases at 950 points each while powered. Each purchase reveals a different gun. Each model always has the same rarity and stats, including when bought from a wall. The first purchase fills slot two. After that, the equipped gun is replaced, including the pistol if selected. The other slot keeps its magazine, reserve and rarity. Switch before buying to protect a favorite.
 
 Each reload transfers only the available rounds needed to fill the magazine. Switching or using the knife cancels a reload without spending extra rounds. Clearing a round does not replenish reserves.
 
@@ -92,26 +92,20 @@ Walk within 1.3 metres of a pickup to collect it. Unclaimed drops disappear afte
 - **Plasma sword** has a 2% chance on each other kill. It temporarily replaces the collector’s gun for 10 seconds. Hold fire or tap melee to swing. Each sweep deals 900 damage to each exposed alien in a forward arc within 3.15 metres. Your gun returns automatically when the timer runs out. Going down ends the sword early.
 
 
-| Gun | Magazine | Reserve |
-| --- | ---: | ---: |
-| Pip-9 | 12 | 60 |
-| Bandrunner | 32 | 160 |
-| Hatchjaw | 8 | 32 |
-| Chattercoil | 42 | 210 |
-| Fartrace | 14 | 42 |
-| Sunmaul | 12 | 24 |
-| Gridhammer | 72 | 216 |
-| Null Choir | 40 | 120 |
-
 ### Night Shift rarity
 
-| Tier | Chance | Damage multiplier |
-| --- | ---: | ---: |
-| Common | 40% | 1.0 |
-| Uncommon | 30% | 1.2 |
-| Rare | 18% | 1.4 |
-| Epic | 9% | 1.6 |
-| Legendary | 3% | 1.8 |
+Rarity determines how often a model appears. All shots use the gun's base damage. The odds below apply at the start of each round. After a purchase, the next draw excludes the purchased model and redistributes its chance in proportion to the remaining weights.
+
+| Gun | Rarity | Full pool chance | Magazine | Reserve |
+| --- | --- | ---: | ---: | ---: |
+| Pip-9 | Common | Starter only | 12 | 60 |
+| Bandrunner | Common | 30% | 32 | 160 |
+| Hatchjaw | Uncommon | 18% | 8 | 32 |
+| Chattercoil | Uncommon | 18% | 42 | 210 |
+| Fartrace | Rare | 13% | 14 | 42 |
+| Sunmaul | Epic | 9% | 12 | 24 |
+| Gridhammer | Epic | 9% | 72 | 216 |
+| Null Choir | Legendary | 3% | 40 | 120 |
 
 ### Checks
 

@@ -42,6 +42,11 @@ const GUNS = [
 	["Gridhammer",51,72,0.101,2.45,1,216],
 	["Null Choir",88,40,0.09,1.7,1,120]
 ]
+# Indexed by gun ID. The starter never enters the vending pool.
+enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY }
+const RARITY = [Rarity.COMMON, Rarity.COMMON, Rarity.UNCOMMON, Rarity.UNCOMMON,
+	Rarity.RARE, Rarity.EPIC, Rarity.EPIC, Rarity.LEGENDARY]
+const OFFER_WEIGHT = [30,18,13,9,3]
 const TIERS = ["Common","Uncommon","Rare","Epic","Legendary"]
 const TINTS = [Color("cbc5bb"),Color("61df8f"),Color("54c9ff"),Color("cb8fff"),Color("ffaf35")]
 const SHIELD_CAPACITY := 50
@@ -63,13 +68,15 @@ var slot := 0
 var guns := [0,EMPTY]
 var magazines := [GUNS[0][2],0]
 var reserves := [GUNS[0][6],0]
-var tiers := [0,0]
+var tiers: Array:
+	get: return [RARITY[guns[0]], RARITY[guns[1]] if guns[1]!=EMPTY else 0]
 var weapon: int:
 	get: return guns[slot]
 var tier: int:
-	get: return tiers[slot]
+	get: return RARITY[weapon]
 var offer := 0
-var quality := 0
+var quality: int:
+	get: return RARITY[offer]
 var shots := 0
 var hit := 0
 var cooldown := 0.0
@@ -112,13 +119,25 @@ func award(value: int):
 	earned += value
 	points += value
 
+static func pool_weight(exclude: int) -> int:
+	var total := 0
+	for gun in range(1,GUNS.size()):
+		if gun!=exclude:
+			total += OFFER_WEIGHT[RARITY[gun]]
+	return total
+
+static func gun_for_ticket(ticket: int, exclude: int) -> int:
+	for gun in range(1,GUNS.size()):
+		if gun==exclude:
+			continue
+		ticket -= OFFER_WEIGHT[RARITY[gun]]
+		if ticket<0:
+			return gun
+	return EMPTY
+
 func roll(exclude := EMPTY):
-	var r := randi_range(1,100)
-	quality = 0 if r<=40 else 1 if r<=70 else 2 if r<=88 else 3 if r<=97 else 4
-	# A paid roll always reveals a different gun. Round starts draw from the full pool.
-	offer = randi_range(1,GUNS.size()-1-int(exclude!=EMPTY))
-	if exclude!=EMPTY and offer>=exclude:
-		offer += 1
+	# Paid rolls omit the last purchase. Round starts restore the full pool.
+	offer = gun_for_ticket(randi_range(0,pool_weight(exclude)-1),exclude)
 
 func wall_slot(which: int) -> int:
 	if which<0 or which>1:
@@ -144,7 +163,6 @@ func buy(which: int):
 	if guns[1]==EMPTY:
 		slot = 1
 	guns[slot] = offer if which == 2 else which+1
-	tiers[slot] = quality if which == 2 else 0
 	magazines[slot] = GUNS[weapon][2]
 	reserves[slot] = max_reserve()
 	reload_time = 0
@@ -536,9 +554,8 @@ func unpack(s: Array):
 	slot = s[5]
 	guns = s[6]
 	magazines = s[7]
-	tiers = s[8]
+	# Keep legacy snapshot positions 8 and 10, deriving rarity from gun IDs.
 	offer = s[9]
-	quality = s[10]
 	shots = s[11]
 	hit = s[12]
 	reload_time = s[13]

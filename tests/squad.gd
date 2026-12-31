@@ -69,13 +69,11 @@ func _physics_process(_dt):
 			mine.points = 1900
 			mine.buttons = game.USE
 			mine.offer = 4
-			mine.quality = 2
 			game.handle_gun(mine,0.017)
 			mine.magazines[1] = 9
 			mine.reserves[1] = 17
 			mine.swap_guns()
 			mine.offer = 3
-			mine.quality = 1
 			game.handle_gun(mine,0.017)
 		if ready_frames==65:
 			mine.refills = 2

@@ -590,7 +590,7 @@ func update_display(p: Actor,dt: float):
 			bonus.text += "\n"
 		bonus.text += "MAX AMMO   /   SQUAD REFILLED"
 	bonus.visible = p.hp>0 and not bonus.text.is_empty()
-	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.GUNS[current][0],Actor.TIERS[p.tier] if current else "",rounds]
+	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.GUNS[current][0],Actor.TIERS[p.tier],rounds]
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
 	if p.sword_time>0:
 		ammo.text = "PLASMA SWORD\nReturns to "+Actor.GUNS[current][0]
@@ -599,7 +599,7 @@ func update_display(p: Actor,dt: float):
 	reserve.modulate = Color("b1c1ce")
 	if p.guns[other]>=0:
 		reserve.text = "[%s]    %d    %s    %d/%d"%[controls.label_for("swap",driven),other+1,Actor.GUNS[p.guns[other]][0],p.magazines[other],p.reserves[other]]
-		reserve.modulate = Actor.TINTS[p.tiers[other]] if p.guns[other] else Color.WHITE
+		reserve.modulate = Actor.TINTS[Actor.RARITY[p.guns[other]]]
 	reserve.visible = p.sword_time<=0
 	prompt.text = ""
 	prompt.modulate = Color.WHITE
@@ -647,7 +647,7 @@ func update_display(p: Actor,dt: float):
 	elif shop>=0 and p.wall_slot(shop)>=0:
 		refill_prompt(p,p.wall_slot(shop),key)
 	elif shop>=0:
-		prompt.text = key+"%s   •   %d PTS"%[Actor.GUNS[shop+1][0],[650,800][shop]]
+		prompt.text = key+"%s %s   •   %d PTS"%[Actor.TIERS[Actor.RARITY[shop+1]],Actor.GUNS[shop+1][0],[650,800][shop]]
 	if shop>=0 and (shop==2 or p.wall_slot(shop)<0) and (shop!=2 or game.station.powered) and not game.ally_near(p) and p.hp>0:
 		if p.guns[other]>=0:
 			prompt.text += "\nReplaces %s in slot %d"%[Actor.GUNS[current][0],p.slot+1]
@@ -655,8 +655,8 @@ func update_display(p: Actor,dt: float):
 			prompt.text += "\nFills slot %d"%[other+1]
 		if p.points<[650,800,950][shop]:
 			prompt.modulate = Color.SALMON
-		elif shop==2:
-			prompt.modulate = Actor.TINTS[p.quality]
+		else:
+			prompt.modulate = Actor.TINTS[p.quality if shop==2 else Actor.RARITY[shop+1]]
 
 	prompt.visible = not prompt.text.is_empty() and focus==0
 

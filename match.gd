@@ -509,7 +509,7 @@ func shoot(p: Actor,spec: Array):
 		var spread := 0.0 if not i else (0.062 if p.buttons&AIM else 0.115)
 		rays.append(direction * Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1))
 	var muzzle := direction*Vector3(0 if p.buttons&AIM else 0.16,-0.12,-0.52)
-	var power: float = spec[1]*(1.0+p.tier*0.2 if p.weapon else 1.0)
+	var power: float = spec[1]
 	launch_bolts(p,start,rays,muzzle,p.weapon,power)
 	if online and multiplayer.get_peers().size():
 		trace.rpc(players.find_key(p),start,rays,muzzle,p.weapon)
