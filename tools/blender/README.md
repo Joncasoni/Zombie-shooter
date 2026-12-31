@@ -40,3 +40,15 @@ godot --rendering-method gl_compatibility --resolution 832x960 --script tools/bl
 ```
 
 The concept numbers in the presentation start at one. The Blender filenames start at zero. Needleback (runner3) and Eclipse Oracle (boss0) have playable variants with extra rig segments. The other eight are reserved for future maps. All ten preview models can still be regenerated.
+
+## Station architecture
+
+Rebuild these five editable assets and their exports from the project root with Blender 4.3.2. This overwrites manual changes to the generated files.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- bulkhead intake luminaire orrery transom
+godot --headless --editor --quit
+godot --headless --script tests/architecture.gd
+```
+
+Both leaves of each bulkhead share one model. The second leaf rotates 180 degrees about the vertical axis. For the air return, Frame is the stationary housing, Slide rotates at the fan hub and Magazine is one of the three removable panels. The station kit batches each assembly by joint and shares it across all placements. Finish colors and emissive masks come from the named Blender materials. Collision, labels and repair state stay in Godot.

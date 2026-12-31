@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 11
+
+- New double-sided armored doors, caged air returns and ceiling lights. A suspended tracker marks the Watch Floor, and overhead numbers identify four sector entrances. Existing collisions, power, breach timing and prices are unchanged.
+
 ## Relay Nine special encounters
 
 - Added Needleback-only rounds at 10, 30, 50 and onward, plus one Eclipse Oracle with Hunters every twentieth round. The boss has a shootable eye and a sweeping beam.

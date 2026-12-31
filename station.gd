@@ -163,9 +163,10 @@ func sign_at(title: String, pos: Vector3, color: Color, angle := 0.0):
 	add_child(label)
 	return label
 
+var kit := preload("res://station_kit.gd").new()
+
 func lamp(pos: Vector3, color: Color):
-	block(pos, Vector3(2.6,0.13,0.45), BLACK, false)
-	block(pos-Vector3.UP*0.08, Vector3(2.35,0.05,0.29), color, false, 0, true)
+	kit.mount(self,kit.FIXTURE,pos,color)
 	var light := OmniLight3D.new()
 	light.position = pos - Vector3.UP * 0.55
 	light.light_color = color
@@ -221,6 +222,13 @@ func _ready():
 		portal.position = GATES[i]
 		portal.rotation.y = ANGLES[i]
 		trim_portal(portal,i)
+		if i in [1,2,4,5]:
+			var hue: Color = [ICE,LIME,AMBER,ICE,ICE,AMBER][i]
+			kit.mount(portal,kit.TRANSOM,Vector3(0,5.67,0.325),hue)
+			var numeral = sign_at("0%d"%(i+1),Vector3(0,5.67,0.74),hue)
+			numeral.pixel_size = 0.014
+			numeral.outline_size = 0
+			numeral.reparent(portal,false)
 		var extent := 10.0 if i in [4,5] else (8.0 if i in [1,2] else 12.0)
 		for side in [-1,1]:
 			if i==6: extent = 3.0 if side>0 else 13.0
@@ -299,6 +307,7 @@ func _ready():
 	cargo(Vector3(22,0,0),ICE)
 	preload("res://watch.gd").new().build(self)
 	build_foundry()
+	kit.mount(self,kit.TRACKER,Vector3(0,6.72,0),ICE)
 	preload("res://barracks.gd").new().build(self)
 	preload("res://operations.gd").new().build(self)
 	power_glow = preload("res://powerworks.gd").new().build(self)
@@ -510,23 +519,21 @@ func fit_gate(i: int):
 		var middle: float = -side*width*0.25
 		var door = block(Vector3(middle,1.83,0),Vector3(width*0.5,3.66,0.21),STEEL,true)
 		door.reparent(leaf,false)
-		box_in(leaf,Vector3(middle,1.57,0.13),Vector3(width*0.5-0.22,2.96,0.06),CONCRETE)
-		box_in(leaf,Vector3(middle,1.75,0.17),Vector3(width*0.5-0.07,0.73,0.05),BLACK)
-		for k in 5:
-			box_in(leaf,Vector3(-side*(0.36+0.18*k),0.4,0.18),Vector3(0.092,0.31,0.035),AMBER).rotation.z = -0.42
-		for k in 6:
-			if k%2==int(side>0):
-				var lock := box_in(leaf,Vector3(-side*width*0.5,0.38+0.46*k,0.21),Vector3(0.32,0.37,0.095),BLACK)
-				lock.rotation.z = 0.15*side
-				box_in(leaf,lock.position+Vector3(0,0,0.053),Vector3(0.145,0.05,0.018),AMBER,true)
+		door.visible = false
+		var shield := kit.mount(leaf,kit.BULKHEAD,Vector3.ZERO,AMBER)
+		if side>0: shield.rotation.y = PI
 		var label = sign_at("UNLOCK" if side<0 else "%d PTS"%door_price(),Vector3(middle,1.75,0.24),Color("ffbd77"))
-		label.pixel_size = 0.00245
+		label.pixel_size = 0.00272
 		label.reparent(leaf,false)
+		var reverse := label.duplicate() as Label3D
+		reverse.position.z *= -1
+		reverse.rotation.y = PI
+		leaf.add_child(reverse)
 		box_in(root,Vector3(side*width*0.49,1.8,0.15),Vector3(0.21,3.6,0.32),BLACK)
 		var strip := box_in(root,Vector3(side*width*0.49,1.8,0.32),Vector3(0.054,2.53,0.02),AMBER,true)
 		var lit := box_in(root,strip.position,Vector3(0.054,2.53,0.02),ICE,true)
 		lit.hide()
-		leaves.append([leaf,door.get_child(0),strip,lit,side,label])
+		leaves.append([leaf,door.get_child(0),strip,lit,side,label,reverse])
 	box_in(root,Vector3(0,3.36,0.38),Vector3(width,0.54,0.29),BLACK)
 	box_in(root,Vector3(0,3.15,0.54),Vector3(2.65,0.04,0.03),ICE,true)
 	var header = sign_at("0%d   /   %s"%[i+1,ZONES[i+1]],Vector3(0,3.42,0.54),ICE)
@@ -574,6 +581,7 @@ func set_doors(mask: int):
 	var cost := "%d PTS"%door_price()
 	for gate in gates:
 		gate[0][1][5].text = cost
+		gate[0][1][6].text = cost
 
 func pose_gate(i: int,mask: int):
 	var t := smoothstep(0.17,1.2,gates[i][2])
@@ -581,6 +589,7 @@ func pose_gate(i: int,mask: int):
 		var leaf: Node3D = parts[0]
 		leaf.visible = t<1.0
 		parts[5].visible = not (mask&(1<<i))
+		parts[6].visible = parts[5].visible
 		leaf.position.x = parts[4]*(2.0+2.14*t)
 		parts[1].collision_layer = 0 if t>=1.0 else 1
 		parts[2].visible = not (mask&(1<<i))
@@ -608,34 +617,9 @@ func fit_vent(i: int):
 	root.rotation.y = PI if point.z>0 else 0
 	vent_roots.append(root)
 	colony.build(root,i,shell,spore)
-	box_in(root,Vector3(0,1.14,0),Vector3(1.94,2.28,0.07),Color("081017"))
-	var rotor := Node3D.new()
-	root.add_child(rotor)
-	rotor.position = Vector3(0,1.11,0.07)
-	for k in 8:
-		var angle := TAU*k/8
-		box_in(rotor,Vector3(cos(angle),sin(angle),0)*0.44,Vector3(0.72,0.2,0.045),Color("34495a")).rotation.z = angle+0.27
-	for k in 3:
-		var hub := MeshInstance3D.new()
-		var cylinder := CylinderMesh.new()
-		cylinder.top_radius = [0.236,0.18,0.082][k]
-		cylinder.bottom_radius = cylinder.top_radius
-		cylinder.height = 0.026
-		hub.mesh = cylinder
-		hub.rotation.x = PI/2
-		hub.position = Vector3(0,1.11,0.105+k*0.017)
-		var metal := StandardMaterial3D.new()
-		metal.albedo_color = [STEEL,BLACK,AMBER][k]
-		hub.material_override = metal
-		root.add_child(hub)
-	for j in range(-5,6):
-		box_in(root,Vector3(j*0.16,1.11,0.161),Vector3(0.025,2.0,0.022),BLACK)
+	kit.mount(root,kit.INTAKE,Vector3.ZERO,ICE)
+	var rotor := kit.mount(root,kit.INTAKE,Vector3(0,1.11,0.02),ICE,"Slide")
 	blades.append(rotor)
-	for side in [-1,1]:
-		box_in(root,Vector3(side*0.98,1.14,0.09),Vector3(0.2,2.28,0.26),STEEL)
-		for k in 5:
-			box_in(root,Vector3(side*0.98,0.23+k*0.43,0.23),Vector3(0.08,0.19,0.02),AMBER).rotation.z = side*0.41
-	box_in(root,Vector3(0,2.33,0.1),Vector3(2.18,0.33,0.22),BLACK)
 	var tag = sign_at("AIR RETURN   /   %02d"%(i+1),Vector3(0,2.33,0.23),Color.WHITE)
 	tag.pixel_size = 0.0017
 	tag.reparent(root,false)
@@ -648,14 +632,7 @@ func fit_vent(i: int):
 	lights.append(light)
 	var plates := []
 	for k in 3:
-		var panel := Node3D.new()
-		root.add_child(panel)
-		panel.position = Vector3(0,0.38+k*0.67,0.23)
-		box_in(panel,Vector3.ZERO,Vector3(1.84,0.54,0.09),STEEL)
-		box_in(panel,Vector3(0,0.02,0.052),Vector3(1.39,0.33,0.04),BLACK)
-		for side in [-1,1]:
-			box_in(panel,Vector3(side*0.76,0,0.068),Vector3(0.074,0.34,0.04),ICE,true)
-			box_in(panel,Vector3(side*0.31,0,0.09),Vector3(0.68,0.087,0.05),CONCRETE).rotation.z = side*0.28
+		var panel := kit.mount(root,kit.INTAKE,Vector3(0,0.38+k*0.67,0.23),ICE,"Magazine")
 		plates.append(panel)
 	shutters.append(plates)
 
