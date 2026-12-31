@@ -11,6 +11,7 @@ const USE := 8
 const SWITCH := 16
 const AIM := 32
 const REPAIR := 64
+const INPUT_MASK := 127 | Actor.CROUCH
 const EDGES := USE|SWITCH|RELOAD|Actor.JUMP|Actor.KNIFE
 const Plasma = preload("res://plasma.gd")
 @onready var station: Station = $Station
@@ -23,6 +24,7 @@ var rest := []
 func reset_station():
 	feedback.reset()
 	station.set_doors(0)
+	station.set_power(false)
 	seals.resize(Station.VENTS.size())
 	pressure.resize(seals.size())
 	rest.resize(seals.size())
@@ -154,8 +156,11 @@ func remove_player(id: int):
 		players.erase(id)
 		input_age.erase(id)
 
+var elite_budget := 0
+
 func next_wave():
 	wave += 1
+	elite_budget = mini(6,players.size()+int(wave/10.0)) if wave%5==0 else 0
 	countdown = 7 if wave>1 else 5
 	remaining = 4+2*players.size()+(wave-1)*(2+players.size())
 	spawn_delay = 0
@@ -167,6 +172,7 @@ func next_wave():
 		elif wave>2:
 			p.award(150)
 		p.hp = 100
+		p.stamina = 4.0
 		p.roll()
 	print("Wave ",wave," / ",remaining)
 
@@ -192,7 +198,7 @@ func command(seq: int, motion: Vector2, yaw: float, look: float, flags: int):
 	p.move = motion.limit_length()
 	p.rotation.y = wrapf(yaw,-PI,PI)
 	p.pitch = clampf(look,-1.4,1.4)
-	p.buttons = (flags & 127) | (p.buttons & EDGES)
+	p.buttons = (flags & INPUT_MASK) | (p.buttons & EDGES)
 	input_age[id] = 0.0
 
 func broadcast_state():
@@ -205,11 +211,20 @@ func broadcast_state():
 		squad[id] = p.pack()+[p.last_action]
 	for id in infected:
 		var z: Actor = infected[id]
-		horde[id] = [z.position,z.rotation.y]
-	snapshot.rpc(squad,horde,wave,remaining,countdown,finished,waiting,station.opened,seals,pressure)
+		horde[id] = [z.position,z.rotation.y,z.species]
+	# Compact the repeated actor fields before ENet packs the unreliable update.
+	var state := var_to_bytes([squad,horde,wave,remaining,countdown,finished,waiting,station.opened,seals,pressure,station.powered])
+	snapshot.rpc(state.compress(FileAccess.COMPRESSION_ZSTD),state.size())
 
 @rpc("authority","call_remote","unreliable_ordered",2)
-func snapshot(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wait: float, over: bool, lobby: bool, doors: int, plates: Array, hits: Array):
+func snapshot(packet: PackedByteArray, size: int):
+	if size<=0 or size>65536:
+		return
+	var state = bytes_to_var(packet.decompress(size,FileAccess.COMPRESSION_ZSTD))
+	if state is Array and state.size()==11:
+		apply_state.callv(state)
+
+func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wait: float, over: bool, lobby: bool, doors: int, plates: Array, hits: Array, power_on: bool):
 	var local := multiplayer.get_unique_id()
 	if not squad.has(local):
 		return
@@ -222,6 +237,7 @@ func snapshot(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wa
 	finished = over
 	waiting = lobby
 	station.set_doors(doors)
+	station.set_power(power_on)
 	seals = plates
 	pressure = hits
 	for id in players.keys():
@@ -254,6 +270,7 @@ func snapshot(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wa
 		var data: Array = horde[id]
 		if not infected.has(id):
 			infected[id] = spawn_at(data[0],true)
+			infected[id].specialize(data[2])
 		infected[id].target = data[0]
 		infected[id].rotation.y = data[1]
 
@@ -282,7 +299,7 @@ func _physics_process(dt: float):
 			var actions := mine.buttons & (Actor.JUMP|Actor.KNIFE)
 			if actions:
 				action.rpc_id(1,actions)
-			command.rpc_id(1,sequence,mine.move,mine.rotation.y,mine.pitch,mine.buttons & 127)
+			command.rpc_id(1,sequence,mine.move,mine.rotation.y,mine.pitch,mine.buttons & INPUT_MASK)
 			var before := mine.position
 			mine.walk(dt)
 			history.append([sequence,mine.position-before])
@@ -375,6 +392,8 @@ func handle_gun(p: Actor,dt: float):
 		if ally:
 			ally.hp = 75
 			ally.hurt = 0.8
+		elif station.at_breaker(p.position):
+			station.set_power(true)
 		else:
 			var gate := gate_near(p)
 			if gate>=0:
@@ -382,7 +401,9 @@ func handle_gun(p: Actor,dt: float):
 					p.points -= Station.PRICE
 					station.set_doors(station.opened | (1<<gate))
 			else:
-				p.buy(station_near(p))
+				var shop := station_near(p)
+				if shop!=2 or station.powered:
+					p.buy(shop)
 	if p.buttons & SWITCH and p.secondary:
 		p.weapon = p.secondary if not p.weapon else 0
 		p.cooldown = 0.24
@@ -402,7 +423,7 @@ func handle_gun(p: Actor,dt: float):
 		shoot(p,spec)
 
 func shoot(p: Actor,spec: Array):
-	var start := p.position+Vector3.UP*1.57
+	var start := p.position+Vector3.UP*p.eye
 	var direction := p.basis * Basis(Vector3.RIGHT,p.pitch)
 	var rays := PackedVector3Array()
 	for i in spec[5]:
@@ -526,7 +547,7 @@ func breaches(dt: float,live: Array):
 		if chosen>=0:
 			pressure[chosen] = 0.9
 			remaining -= 1
-			spawn_delay = maxf(0.35,1.55-wave*0.08)/sqrt(players.size())
+			spawn_delay = maxf(0.35,1.52-wave*0.05)/sqrt(players.size())
 	for i in Station.VENTS.size():
 		rest[i] -= dt
 		if pressure[i]<=0:
@@ -543,7 +564,12 @@ func breaches(dt: float,live: Array):
 			serial += 1
 			var z := spawn_at(Station.VENTS[i],true)
 			z.rotation.y = PI if z.position.z<0 else 0
-			z.hp = 120+20*(wave-1)
+			z.hp = 120+9*(wave-1)
+			if elite_budget>0:
+				var heavy := elite_budget%2==0
+				z.specialize(Actor.Species.WARDEN if heavy else Actor.Species.SIPHON)
+				z.hp = roundi(z.hp*(2.2 if heavy else 1.45))
+				elite_budget -= 1
 			infected[serial] = z
 
 func incoming() -> int:
@@ -563,7 +589,11 @@ func chase(z: Actor,live: Array,dt: float):
 	var delta := prey.position-z.position
 	if delta.length()<1.35 and clear_path(z,prey):
 		if z.cooldown<=0 and prey.hp>0:
-			prey.hp = maxi(0,prey.hp-30)
+			prey.hp = maxi(0,prey.hp-34)
+			if z.species==Actor.Species.SIPHON:
+				prey.stamina = 0
+				prey.recovery = 1.4
+				prey.exhausted = true
 			prey.hurt = 3.4
 			z.cooldown = 1.12
 		z.velocity = Vector3.ZERO
@@ -583,5 +613,15 @@ func chase(z: Actor,live: Array,dt: float):
 	dir = dir.limit_length()
 	if dir.length()>0.1:
 		z.rotation.y = atan2(-dir.x,-dir.z)
-	z.velocity = dir*minf(4.7,1.28+wave*0.21)+Vector3.DOWN*2
+	var speed := minf(4.55,1.37+wave*0.12)
+	if z.species==Actor.Species.SIPHON:
+		speed = minf(5.45,speed*1.45)
+	elif z.species==Actor.Species.WARDEN:
+		speed *= 0.85
+	else:
+		for other: Actor in infected.values():
+			if other.species==Actor.Species.WARDEN and z.position.distance_squared_to(other.position)<25 and clear_path(z,other):
+				speed *= 1.3
+				break
+	z.velocity = dir*speed+Vector3.DOWN*2
 	z.move_and_slide()

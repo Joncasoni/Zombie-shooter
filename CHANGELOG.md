@@ -1,5 +1,12 @@
 # Unreleased
 
+## Surge playtest
+
+- Added crouch, sprint stamina, sliding and distinct weapon recoil.
+- Added Siphons and Wardens every fifth round, slower Hunter scaling, and three-hit downs.
+- Connected Night Shift and two wings’ lighting to a shared breaker. Added vent growths.
+- Compressed multiplayer updates and added tests for movement, power and special rounds.
+
 ## Hunter playtest
 
 - Renamed all eight weapons and linked the shop prompts and signs to the weapon catalog.

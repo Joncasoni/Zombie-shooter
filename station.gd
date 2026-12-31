@@ -102,6 +102,8 @@ func lamp(pos: Vector3, color: Color):
 	light.omni_range = 9
 	light.shadow_enabled = absf(pos.x)<8 and absf(pos.z)<5
 	add_child(light)
+	if sector(pos) in [1,4]:
+		grid_lamps.append(light)
 
 func _ready():
 	var sky := WorldEnvironment.new()
@@ -110,7 +112,7 @@ func _ready():
 	env.background_color = Color("1e272e")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("abb9cb")
-	env.ambient_light_energy = 0.44
+	env.ambient_light_energy = 0.34
 	env.fog_enabled = true
 	env.fog_density = 0.006
 	env.fog_light_color = Color("446684")
@@ -210,11 +212,25 @@ func _ready():
 	window(Vector3(-31.78,4.12,0),PI/2,14,5.6)
 	scope(Vector3(4.3,0,-5.44),0,3.8)
 	scope(Vector3(22,0,7.6),PI,5.4)
-	scope(Vector3(0,0,21.59),PI,5.4)
+	block(Vector3(0,1.6,21.61),Vector3(3.5,3.2,0.14),BLACK,false)
 	for x in [-4.3,4.3]:
 		scope(Vector3(x,0,5.44),PI,3.6)
 	cargo(Vector3(22,0,0),ICE)
 	install_shops()
+	block(BREAKER+Vector3.UP*1.22,Vector3(1.55,1.64,0.21),STEEL,false)
+	for x in [-0.57,0.57]:
+		block(BREAKER+Vector3(x,1.22,-0.13),Vector3(0.065,1.32,0.04),AMBER,false,0,true)
+	for y in [0.9,1.15,1.4]:
+		block(BREAKER+Vector3(0,y,-0.15),Vector3(0.7,0.13,0.18),BLACK,false)
+	grid_sign = sign_at("",BREAKER+Vector3(0,2.26,-0.21),AMBER,PI)
+	grid_sign.pixel_size = 0.003
+	set_power(false)
+	shell.albedo_color = Color("634a6b")
+	shell.roughness = 0.24
+	shell.albedo_texture = preload("res://art/chitin.webp")
+	spore.albedo_color = Color("69ffcc")
+	spore.emission_enabled = true
+	spore.emission = Color("31cca4")
 	for i in VENTS.size():
 		fit_vent(i)
 	build_nav()
@@ -347,7 +363,9 @@ func install_shops():
 			panel.pixel_size = 2.34 / panel.texture.get_height()
 			panel.position = p+Vector3(0,1.17,0.09)
 			add_child(panel)
-			sign_at("950 PTS",p+Vector3(0,2.56,0.12),color).pixel_size = 0.0024
+			vendor = panel
+			vendor_sign = sign_at("",p+Vector3(0,2.56,0.12),color)
+			vendor_sign.pixel_size = 0.0024
 			continue
 		block(p+Vector3.UP*1.46,Vector3(1.78,1.03,0.12),BLACK,false)
 		for y in [1.0,1.94]:
@@ -460,6 +478,7 @@ func fit_vent(i: int):
 	root.position = Vector3(point.x,point.y-0.1,point.z+signf(point.z)*(0.61 if i<4 else 0.79))
 	root.rotation.y = PI if point.z>0 else 0
 	vent_roots.append(root)
+	infestation(root,i)
 	box_in(root,Vector3(0,1.14,0),Vector3(1.94,2.28,0.07),Color("081017"))
 	var rotor := Node3D.new()
 	root.add_child(rotor)
@@ -523,3 +542,55 @@ func show_vents(seals: Array, pressure: Array,dt: float):
 			plate.visible = seals[i]>j
 			plate.position.z = 0.23+(pulse*0.065 if active and seals[i]==j+1 else 0.0)
 
+
+const BREAKER := Vector3(0,0,21.35)
+var powered := false
+var grid_lamps: Array[OmniLight3D] = []
+var grid_sign: Label3D
+var vendor_sign: Label3D
+var vendor: Sprite3D
+
+func at_breaker(pos: Vector3) -> bool:
+	return not powered and accessible(BREAKER) and pos.distance_to(BREAKER)<2.25
+
+func set_power(on: bool):
+	powered = on
+	for light in grid_lamps:
+		light.light_energy = 3.85 if on else 1.05
+	grid_sign.text = "GRID ONLINE" if on else "RESTORE POWER"
+	grid_sign.modulate = LIME if on else AMBER
+	vendor_sign.text = "950 PTS" if on else "OFFLINE   /   POWER HALL"
+	vendor.modulate = Color.WHITE if on else Color("575767")
+
+# Chitin and luminous spore sacs thread around the vent frame, clear of the panels.
+func infestation(root: Node3D, index: int):
+	for side in [-1,1]:
+		var prev := Vector3(side*1.04,1.96,0.23)
+		for j in 9:
+			var angle: float = 0.72*j+index+side
+			var tip := Vector3(side*(1.13+j*0.125+0.16*sin(angle)),2.16+j*0.2+0.19*cos(angle),0.22+0.09*sin(angle))
+			var stem := MeshInstance3D.new()
+			var bone := CylinderMesh.new()
+			bone.radial_segments = 7
+			bone.bottom_radius = 0.15-0.015*j
+			bone.top_radius = 0.135-0.015*j
+			bone.height = prev.distance_to(tip)+0.035
+			stem.mesh = bone
+			stem.material_override = shell
+			stem.quaternion = Quaternion(Vector3.UP,prev.direction_to(tip))
+			stem.position = (prev+tip)/2
+			root.add_child(stem)
+			if j%2==0:
+				var pod := MeshInstance3D.new()
+				pod.mesh = SphereMesh.new()
+				pod.mesh.radial_segments = 10
+				pod.mesh.rings = 5
+				pod.position = tip+Vector3(0,0,0.072)
+				pod.rotation.z = side*0.48
+				pod.scale = Vector3(0.105,0.16,0.096)*(1.0-0.065*j)
+				pod.material_override = spore
+				root.add_child(pod)
+			prev = tip
+
+var shell := StandardMaterial3D.new()
+var spore := StandardMaterial3D.new()

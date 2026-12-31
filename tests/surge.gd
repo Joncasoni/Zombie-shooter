@@ -1,0 +1,73 @@
+extends SceneTree
+
+var failures := 0
+
+func check(ok: bool, label: String):
+	if not ok:
+		printerr("FAIL ",label)
+		failures += 1
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var g = load("res://main.tscn").instantiate()
+	root.add_child(g)
+	g.begin("solo")
+	var p = g.players[1]
+	for i in 12:
+		await physics_frame
+	p.move = Vector2.UP
+	p.buttons = g.SPRINT
+	p.walk(0.016)
+	p.buttons |= p.CROUCH
+	p.walk(0.016)
+	check(p.slide_left>0 and p.velocity.length()>6,"slide launch")
+	for i in 42:
+		p.walk(0.016)
+	check(p.slide_left==0 and p.crouched and p.eye<1.1,"finish low")
+	p.buttons = g.SPRINT
+	for i in 215:
+		p.walk(0.016)
+	check(p.exhausted and not p.sprinting,"finite sprint")
+	p.buttons = 0
+	for i in 300:
+		p.walk(0.016)
+	check(p.stamina==4 and p.eye==1.57,"recovery")
+	g.station.set_doors(15)
+	p.position = g.Station.STATIONS[2]+Vector3.BACK
+	p.points = 950
+	p.buttons = g.USE
+	g.handle_gun(p,0.016)
+	check(not p.sold and p.points==950,"offline")
+	p.position = g.Station.BREAKER+Vector3.FORWARD
+	g.handle_gun(p,0.016)
+	p.position = g.Station.STATIONS[2]+Vector3.BACK
+	g.handle_gun(p,0.016)
+	check(g.station.powered and p.sold and p.points==0,"grid purchase")
+	p.position = Vector3.ZERO
+	g.wave = 4
+	g.next_wave()
+	g.pressure[0] = 0.01
+	g.seals[0] = 0
+	g.spawn_delay = 1
+	g.breaches(0.02,[p])
+	var z = g.infected.values()[0]
+	check(z.species==p.Species.SIPHON and z.hp>156,"surge spawn")
+	z.position = Vector3.FORWARD
+	for i in 3:
+		z.cooldown = 0
+		g.chase(z,[p],0.016)
+		check((p.hp>0)==(i<2) and p.stamina==0,"three hits and drain")
+	g.next_wave()
+	check(g.elite_budget==0,"ordinary round")
+	g.wave = 99
+	g.next_wave()
+	check(g.elite_budget>0 and g.remaining>0,"round 100")
+	g.leave()
+	await physics_frame
+	g.begin("solo")
+	check(not g.station.powered,"reset grid")
+	g.leave()
+	print("Surge failures: ",failures)
+	quit(1 if failures else 0)

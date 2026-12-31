@@ -13,6 +13,7 @@ This is direct ENet on UDP 24680. Start on the same LAN. Internet play needs an 
 | --- | --- | --- |
 | Move / look | WASD / mouse | Left / right stick |
 | Sprint | Hold Shift | Hold left stick click |
+| Crouch or slide from sprint | Hold C or Ctrl | Hold LB (LT with bumper firing) |
 | Fire / aim | Left / right mouse | RT / LT |
 | Jump | Space | A |
 | Cyber knife | V or middle click | Right stick click |
@@ -23,6 +24,16 @@ This is direct ENet on UDP 24680. Start on the same LAN. Internet play needs an 
 | Options | Esc | Start |
 
 The options menu saves sound level, controller sensitivity, radial dead zone, invert Y and bumper firing locally. Enter the IP using a keyboard.
+
+### Surge playtest
+
+Use this version on every computer. The network format has changed.
+
+Sprint lasts four seconds. Crouch during a grounded sprint to spend 0.6 seconds of stamina on a slide. Hold crouch to finish low. Stamina starts recovering after 0.85 seconds off sprint. Three quick hits down a healthy player. Break contact for 3.4 seconds to start healing.
+
+Every fifth round mixes in stronger aliens. Cyan Siphons drain stamina on contact. Magenta Wardens accelerate ordinary Hunters within five metres and line of sight by 30%. Solo introduces the Siphon on round 5 and both on round 10. Every round adds 9 base HP and 0.12 m/s to Hunters until speed caps at 4.55 m/s. There is no final round.
+
+The breaker at the far wall of Power Hall restores lighting there and in Long Range and enables Night Shift for the squad. Use E or X. Wall buys and doors work even when the grid is offline.
 
 ### Combat
 
@@ -75,6 +86,7 @@ godot --headless --editor --quit
 godot --headless --script tests/mechanics.gd
 godot --headless --script tests/opening.gd
 godot --headless --script tests/actions.gd
+godot --headless --script tests/surge.gd
 ```
 
 For the network test start these in four terminals within 18 seconds. Each should print RESULT true.

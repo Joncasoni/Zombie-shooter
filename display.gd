@@ -189,7 +189,7 @@ func setup(session):
 		check.text = "Invert vertical look" if check == invert else "Swap triggers and bumpers"
 		check.button_pressed = settings.get_value("pad",check.text,false)
 		check.toggled.connect(func(v): store(check.text,v))
-	text(Label.new(),options,"WASD / LS   Move     Shift / L3   Sprint\nMouse / RS   Look     LMB / RT   Fire     RMB / LT   Aim\nR / B   Reload     E / X   Buy, revive or patch     Q / Y   Swap\nSpace / A   Jump     V / R3   Cyber knife\nEsc / Start   Options      •      Online play continues",15)
+	text(Label.new(),options,"WASD / LS   Move     Shift / L3   Sprint     C / LB   Crouch or slide\nMouse / RS   Look     LMB / RT   Fire     RMB / LT   Aim\nR / B   Reload     E / X   Buy, revive or patch     Q / Y   Swap\nSpace / A   Jump     V / R3   Cyber knife\nEsc / Start   Options      •      Online play continues",15)
 	button(back,"Back",func(): menu(""))
 	button(cancel,"Leave",func(): game.leave())
 	button(exit_button,"Quit",func(): get_tree().quit())
@@ -306,6 +306,7 @@ func read(p: Actor,dt: float):
 	var flags := 0
 	var fire := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var low := Input.is_key_pressed(KEY_C) or Input.is_key_pressed(KEY_CTRL)
 	var sprint := Input.is_key_pressed(KEY_SHIFT)
 	var interact := Input.is_key_pressed(KEY_E)
 	var swap := Input.is_key_pressed(KEY_Q)
@@ -321,6 +322,7 @@ func read(p: Actor,dt: float):
 		look(p,right*dt*sensitivity.value)
 		fire = fire or (Input.is_joy_button_pressed(pad,JOY_BUTTON_RIGHT_SHOULDER) if bumpers.button_pressed else Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)>0.36)
 		aiming = aiming or (Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_SHOULDER) if bumpers.button_pressed else Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT)>0.36)
+		low = low or (Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT)>0.4 if bumpers.button_pressed else Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_SHOULDER))
 		sprint = sprint or Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_STICK)
 		jump = jump or Input.is_joy_button_pressed(pad,JOY_BUTTON_A)
 		slash = slash or Input.is_joy_button_pressed(pad,JOY_BUTTON_RIGHT_STICK)
@@ -329,7 +331,7 @@ func read(p: Actor,dt: float):
 		reload = reload or Input.is_joy_button_pressed(pad,JOY_BUTTON_B)
 	p.move = p.move.limit_length()
 	flags = int(fire)+2*int(sprint)+4*int(reload)+8*int(interact)+16*int(swap)+32*int(aiming)+64*int(interact)
-	flags |= Actor.JUMP*int(jump)+Actor.KNIFE*int(slash)
+	flags |= Actor.CROUCH*int(low)+Actor.JUMP*int(jump)+Actor.KNIFE*int(slash)
 	if input_lock:
 		held = flags & (Actor.JUMP|Actor.KNIFE)
 		input_lock = false
@@ -360,15 +362,16 @@ func update_display(p: Actor,dt: float):
 	var dip := sin(PI*p.reload_time/float(Actor.GUNS[current][4])) if p.reload_time>0 else 0.0
 	camera.fov = lerpf(camera.fov,54 if ads else 78,minf(dt*14,1))
 	camera.rotation.x = p.pitch
-	camera.position.y = 1.57 if p.hp else 0.55
+	camera.position.y = p.eye if p.hp else 0.55
 	weapon.visible = p.hp>0 and p.blade_time<0.5
 	weapon.show_charge(float(p.magazines[mini(current,1)])/Actor.GUNS[current][2],kick)
 	var dest := Vector3(0,-0.128 if current in [4,6,7] else -0.104,-0.31) if ads else Vector3(0.21,-0.215,-0.385)
 	dest.y -= 0.48*smoothstep(0.0,0.12,p.blade_time)
 	dest.y += 0.005*sin(p.step)-dip*0.16
-	dest.z += kick*0.055
+	var recoil: float = kick*Actor.KICK[current]*(0.72 if ads else 1.0)
+	dest.z += recoil*0.055
 	weapon.position = weapon.position.lerp(dest,minf(dt*20,1))
-	weapon.rotation = Vector3(kick*0.084,0 if ads else 0.065,dip*0.83)
+	weapon.rotation = Vector3(recoil*0.084,0 if ads else 0.065,dip*0.83-p.slide_left*0.38)
 	reticle.text = "×" if marker>0 else "+"
 	reticle.modulate = Color.ORANGE_RED if marker>0 or p.hurt>2.85 else Color.WHITE
 	wave.text = "ROUND %02d    /    %d LEFT    •    %d/4"%[game.wave,game.remaining+game.incoming()+game.infected.size(),game.players.size()]
@@ -378,7 +381,11 @@ func update_display(p: Actor,dt: float):
 		wave.text += "F / D-pad up to start" if multiplayer.is_server() else "Waiting for host"
 	if game.countdown>0:
 		wave.text += "    •    %ds"%ceili(game.countdown)
+	if game.wave>0 and game.wave%5==0:
+		wave.text += "    /    SURGE"
 	vitals.text = "%d HP    /    %d KILLS\n%d PTS"%[p.hp,p.kills,p.points]
+	var stance := "SLIDE" if p.slide_left>0 else ("LOW" if p.crouched else "SPRINT")
+	vitals.text += "    /    %s %d%%"%[stance,roundi(p.stamina*25)]
 	vitals.modulate = Color.ORANGE_RED if p.hurt>2.8 else Color.WHITE
 	ammo.text = "%s   %s\n%s"%[Actor.GUNS[current][0],Actor.TIERS[p.tier] if current else "", "RELOADING" if p.reload_time>0 else str(p.magazines[mini(current,1)])+"  /  ∞"]
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
@@ -392,6 +399,10 @@ func update_display(p: Actor,dt: float):
 		prompt.text = "DOWN   /   Wait for a revive or the next round"
 	elif game.ally_near(p):
 		prompt.text = key+"Revive teammate"
+	elif game.station.at_breaker(p.position):
+		prompt.text = key+"Power up Long Range and Night Shift"
+	elif shop==2 and not game.station.powered:
+		prompt.text = "OFFLINE   /   Restore the grid in Power Hall"
 	elif gate>=0:
 		prompt.text = key+"Unlock "+game.Station.ZONES[gate+1]+"   /   750 PTS"
 		prompt.modulate = Color.SALMON if p.points<750 else Color.AQUAMARINE
@@ -409,7 +420,7 @@ func update_display(p: Actor,dt: float):
 		prompt.text = "New stock next round" if p.sold else key+"%s %s   •   950 PTS"%[Actor.TIERS[p.quality],Actor.GUNS[p.offer][0]]
 	elif shop>=0:
 		prompt.text = key+"%s   •   %d PTS"%[Actor.GUNS[shop+1][0],[650,800][shop]]
-	if shop>=0 and not game.ally_near(p) and p.hp>0 and not (shop==2 and p.sold):
+	if shop>=0 and (shop!=2 or game.station.powered) and not game.ally_near(p) and p.hp>0 and not (shop==2 and p.sold):
 		if p.points<[650,800,950][shop]:
 			prompt.modulate = Color.SALMON
 		elif shop==2:

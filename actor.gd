@@ -3,6 +3,19 @@ extends CharacterBody3D
 const SKIN := Color("928976")
 const DARK := Color("20252a")
 const UNIFORM := Color("485f68")
+const CROUCH := 512
+const KICK := [0.85,0.61,1.85,0.4,1.36,1.62,0.93,1.12]
+enum Species { HUNTER, SIPHON, WARDEN }
+var species := Species.HUNTER
+var stamina := 4.0
+var recovery := 0.0
+var slide_left := 0.0
+var slide_dir := Vector3.ZERO
+var crouched := false
+var sprinting := false
+var exhausted := false
+var eye := 1.57
+var collider := CollisionShape3D.new()
 const JUMP := 128
 const KNIFE := 256
 const SWING := 0.6
@@ -110,7 +123,6 @@ func setup(undead: bool):
 	floor_max_angle = deg_to_rad(44)
 	floor_snap_length = 0.48
 	floor_constant_speed = true
-	var collider := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.34
 	capsule.height = 1.85
@@ -170,6 +182,7 @@ func animate(dt: float, speed: float):
 		legs[i].rotation.x = sin(step) * minf(speed*0.14,0.53) * (1 if i else -1)
 		arms[i].rotation.x = -0.22+0.26*sin(step+i*PI) if enemy else -0.13
 	if not enemy:
+		model.scale.y = (eye+0.28)/1.85
 		blade_mesh.visible = blade_time>0 and hp>0
 		blade_mesh.position.x = lerpf(-0.27,0.39,smoothstep(0.28,0.52,blade_time))
 		arms[1].rotation.y = 0.67*sin(PI*blade_time/SWING) if blade_mesh.visible else 0.0
@@ -178,17 +191,47 @@ func animate(dt: float, speed: float):
 
 func walk(dt: float):
 	var dir := basis * Vector3(move.x,0,move.y)
-	var speed := 5.9 if buttons & 2 else 3.9
+	var low := bool(buttons & CROUCH)
+	slide_left = maxf(0,slide_left-dt)
+	if hp<=0:
+		slide_left = 0
+	if low and not crouched and sprinting and is_on_floor() and stamina>=0.6 and dir.length()>0.5 and hp>0:
+		slide_dir = dir.normalized()
+		slide_left = 0.56
+		stamina -= 0.6
+		recovery = 0.85
+	crouched = low or slide_left>0
+	if stamina>=1.0:
+		exhausted = false
+	sprinting = hp>0 and not crouched and not exhausted and stamina>0 and bool(buttons & 2) and dir.length()>0.5
+	if sprinting:
+		stamina = maxf(0,stamina-dt)
+		recovery = 0.85
+	else:
+		recovery = maxf(0,recovery-dt)
+		if recovery<=0:
+			stamina = minf(4,stamina+dt*1.2)
+	if stamina<=0:
+		exhausted = true
+	eye = move_toward(eye,0.79 if slide_left>0 else (1.02 if crouched else 1.57),dt*5)
+	var height := eye+0.28
+	if not is_equal_approx(collider.shape.height,height):
+		collider.shape.height = height
+		collider.position.y = height/2
+	var speed := 5.9 if sprinting else (2.05 if crouched else 3.9)
+	if slide_left>0:
+		dir = slide_dir
+		speed = 3.0+9.5*slide_left
 	velocity.x = dir.x*speed if hp>0 else 0.0
 	velocity.z = dir.z*speed if hp>0 else 0.0
-	if is_on_floor() and hp>0 and buttons & JUMP:
+	if is_on_floor() and hp>0 and buttons & JUMP and not crouched:
 		velocity.y = 6.7
 	else:
 		velocity.y = -1.0 if is_on_floor() else velocity.y-24*dt
 	move_and_slide()
 
 func pack() -> Array:
-	return [position,rotation.y,hp,points,kills,weapon,secondary,magazines,tier,offer,quality,sold,shots,hit,reload_time,hurt,patches,patch_time,blade_time]
+	return [position,rotation.y,hp,points,kills,weapon,secondary,magazines,tier,offer,quality,sold,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting]
 
 func unpack(s: Array):
 	target = s[0]
@@ -209,6 +252,14 @@ func unpack(s: Array):
 	patches = s[16]
 	patch_time = s[17]
 	blade_time = s[18]
+	stamina = s[19]
+	eye = s[20]
+	slide_left = s[21]
+	slide_dir = s[22]
+	recovery = s[23]
+	exhausted = s[24]
+	crouched = s[25]
+	sprinting = s[26]
 
 var skull: Node3D
 var mandibles: Array[Node3D] = []
@@ -326,3 +377,23 @@ func make_hunter():
 		part(leg,knee,Vector3(0.2,0.225,0.201),CARAPACE,true)
 		for j in [-1,0,1]:
 			spur(leg,heel,heel+Vector3(j*0.084,-0.045,-0.229),0.058,0.008,CARAPACE)
+
+func specialize(kind: int):
+	species = kind
+	if kind==Species.HUNTER:
+		return
+	var heavy := kind==Species.WARDEN
+	var tint := Color("ff48bf") if heavy else Color("48faff")
+	materials[CORONA].albedo_color = tint
+	materials[CORONA].emission = tint
+	materials[CARAPACE].albedo_color = Color("836798") if heavy else Color("69adb7")
+	for side in [-1,1]:
+		for j in 3:
+			var base := Vector3(side*0.23,1.45-j*0.14,0.12)
+			var end := base+Vector3(side*(0.49-j*0.08),0.54-j*0.14,0.24)
+			if heavy:
+				spur(model,base,end,0.21,0.026,CARAPACE)
+				part(model,base+Vector3(side*0.18,0.06,-0.18),Vector3(0.24,0.09,0.13),CORONA,true)
+			else:
+				spur(model,base,end,0.062,0.015,JOINT)
+				spur(model,end,end+Vector3(-side*0.12,0.34,0.19),0.034,0.002,CORONA)
