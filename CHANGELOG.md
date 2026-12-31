@@ -1,5 +1,9 @@
 # Unreleased
 
+## Player damage audio
+
+- Play the fourth human hit reaction at its recorded pitch and level, with quieter positional audio for teammates.
+
 ## Relay Nine graphics pass 2
 
 - Rebuilt Hunter skull plates, jaws, claws and luminous ribs.

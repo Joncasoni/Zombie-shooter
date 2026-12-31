@@ -5,7 +5,7 @@ const SLASH = preload("res://audio/blade.ogg")
 const GROWL = preload("res://audio/growl.ogg")
 const RELOAD = preload("res://audio/reload.ogg")
 const SEAL = preload("res://audio/seal.ogg")
-const STEP = preload("res://audio/step.ogg")
+const PLAYER_HIT := preload("res://audio/player_hit.wav")
 const WALK := [
 	preload("res://audio/walk_1.ogg"), preload("res://audio/walk_2.ogg"),
 	preload("res://audio/walk_3.ogg"), preload("res://audio/walk_4.ogg")
@@ -55,7 +55,7 @@ func play(clip: AudioStream,pos: Vector3,db: float,pitch: float,local:=false):
 	voices.add_child(source)
 	source.stream = clip
 	source.volume_db = db
-	source.pitch_scale = pitch*randf_range(0.95,1.05)
+	source.pitch_scale = pitch if clip==PLAYER_HIT else pitch*randf_range(0.95,1.05)
 	source.finished.connect(source.queue_free)
 	source.play()
 
@@ -98,7 +98,7 @@ func tick(game,mine,dt: float):
 		var p = game.players[id]
 		var local: bool = p==mine
 		var pos: Vector3 = p.position+Vector3.UP
-		var old: Array = previous.get(id,[0,0.0,0.0,p.position,0.0,false,100,p.hit,0])
+		var old: Array = previous.get(id,[0,0.0,0.0,p.position,0.0,false,p.hp,p.hit,0])
 		var step_index: int = old[8]
 		var stride: float = old[4]
 		var grounded: bool = p.is_on_floor() if local or game.multiplayer.is_server() else absf(p.position.y-old[3].y)<0.01
@@ -112,10 +112,7 @@ func tick(game,mine,dt: float):
 		if local and p.hit>old[7]:
 			play(ALIEN_HIT,pos,-3,1.0,true)
 		if p.hp<old[6]:
-			if player_hit:
-				play(player_hit,pos,-7,1.0,local)
-			else:
-				play(STEP,pos,-6,0.54,local)
+			play(PLAYER_HIT,pos,0.0 if local else -5.0,1.0,local)
 		if grounded and p.hp>0:
 			stride += Vector2(p.position.x-old[3].x,p.position.z-old[3].z).length()
 			if stride>1.8 or (not old[5] and previous.has(id)):
@@ -136,19 +133,13 @@ func tick(game,mine,dt: float):
 			play(GROWL,monster.position+Vector3.UP,-8,randf_range(0.8,1.13))
 			roar_time = randf_range(1.65,3.1) if nearest<5 else 3.8
 
-# New cue assets stay outside the build until a prototype has been selected.
 const FADE_SECONDS := 1.25
 var menu_music := AudioStreamPlayer.new()
 var map_music := AudioStreamPlayer.new()
 var music_level := 0.25
 var map_mix := 0.0
 var in_map := false
-var player_hit: AudioStream
 const ALIEN_HIT := preload("res://audio/alien_hit.ogg")
-
-func approved_clip(stem: String) -> AudioStream:
-	var path := "res://audio/"+stem+".ogg"
-	return load(path) if ResourceLoader.exists(path) else null
 
 func _ready():
 	add_child(menu_music)
@@ -156,7 +147,6 @@ func _ready():
 	menu_music.stream = preload("res://audio/relay_pulse.ogg")
 	map_music.stream = preload("res://audio/night_drive.ogg")
 	set_process(false)
-	player_hit = approved_clip("player_hit")
 
 func set_music_volume(value: float):
 	music_level = clampf(value,0.0,1.0)
