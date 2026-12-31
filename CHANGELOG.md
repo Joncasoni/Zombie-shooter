@@ -1,5 +1,10 @@
 # Unreleased
 
+## Relay Nine graphics pass 9
+
+- Rebuilt Hunters, Siphons and Wardens with articulated Blender models, new shell finishes, moving elbows and planted feet. Attack timing, collision capsules and round composition are unchanged.
+- Added five boss and five runner studies to the offline Blender tools.
+
 ## Blender Bandrunner
 
 - Rebuilt the Bandrunner in Blender with a protected optic, separate magazine and slide, and a textured finish. First person, wall rack and Night Shift use the same model. Weapon stats are unchanged.

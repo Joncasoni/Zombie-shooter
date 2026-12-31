@@ -19,3 +19,24 @@ blender -b tools/blender/Bandrunner.blend --python-exit-code 1 -P tools/blender/
 The exporter combines pieces by collection and material, preserving a single surface for every named part. Check the game, aim, reload, wall rack and vending display after export.
 
 The textures patina.webp, scuffs.webp and metal_normal.webp in art/armory are adapted from [ambientCG Metal 001](https://ambientcg.com/a/Metal001), licensed under [CC0](https://docs.ambientcg.com/license/). Color and roughness were remapped for the painted casing. All three maps are resized to 768 pixels square.
+
+## Relay Nine creatures
+
+Run from the project root with Blender 4.3.2. This rebuilds the three editable models and runtime exports, overwriting hand edits.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/brood.py -- hunter siphon warden
+godot --headless --editor --quit
+godot --headless --script tests/brood.gd
+```
+
+The 14 rigid segments use parent transforms for animation. Keep their names and origins intact. The first UV channel stores the tissue palette index in U. Each runtime segment uses one surface, with shared geometry and a per-creature shader material for attack flashes and death fades.
+
+The ten round concepts are separate studies. To rebuild their models and PNG previews under the ignored Blender source directory, run the following with a graphical display available.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/brood.py -- boss0 boss1 boss2 boss3 boss4 runner0 runner1 runner2 runner3 runner4
+godot --rendering-method gl_compatibility --resolution 832x960 --script tools/blender/preview_brood.gd
+```
+
+The concept numbers in the presentation start at one. The Blender filenames start at zero. None of these ten studies is in the spawn pool.

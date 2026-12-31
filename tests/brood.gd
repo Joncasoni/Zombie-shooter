@@ -1,0 +1,43 @@
+extends SceneTree
+
+const Actor = preload("res://actor.gd")
+var failures := 0
+
+func check(ok: bool, reason: String):
+	if not ok:
+		printerr("FAIL ",reason)
+		failures += 1
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	for kind in 3:
+		var alien := Actor.new()
+		alien.setup(true)
+		root.add_child(alien)
+		alien.specialize(kind)
+		var original := alien.skull
+		alien.specialize(kind)
+		check(original==alien.skull and alien.model.get_child_count()==1,"one rig per spawn")
+		check(is_equal_approx(alien.collider.shape.height,1.85) and is_equal_approx(alien.collider.shape.radius,0.34),"collision capsule")
+		var parts := alien.model.find_children("*","MeshInstance3D",true,false)
+		check(parts.size()==14,"complete skeleton")
+		for piece in parts:
+			check(piece.mesh.get_surface_count()==1 and piece.material_override==alien.brood_material,"single surface per segment")
+		for frame in 90:
+			alien.position.z -= 0.043
+			alien.animate(1.0/60.0,2.58)
+			for i in 2:
+				var heel := alien.feet[i].global_position.y
+				check(heel>=0.072 and heel<0.27,"heel height %d / %f"%[kind,heel])
+				check(alien.forearms[i].global_transform.is_finite(),"elbow articulation")
+		var resting := alien.forearms[1].rotation
+		alien.cooldown = alien.STRIKE_INTERVAL
+		alien.animate(0.05,0)
+		check(alien.forearms[1].rotation!=resting,"strike pose")
+		alien.collapse(0.81)
+		check(alien.brood_material.get_shader_parameter("life")==0.0,"glow extinguished")
+		alien.free()
+	print("Brood failures: ",failures)
+	quit(1 if failures else 0)

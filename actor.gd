@@ -345,7 +345,7 @@ func setup(undead: bool):
 	add_child(collider)
 	add_child(model)
 	if enemy:
-		make_hunter()
+		specialize(Species.HUNTER)
 		return
 	make_operator()
 	batch_parts(model)
@@ -560,10 +560,10 @@ func animate(dt: float, _speed: float):
 		distance = 0
 	if distance>0.0001:
 		stride_direction = stride_direction.lerp(flat.normalized(),minf(dt*16,1))
-	stride_blend = move_toward(stride_blend,clampf(distance/maxf(dt,0.001)/3.7,0,1),dt*8)
+	stride_blend = move_toward(stride_blend,clampf(distance/maxf(dt,0.001)/(1.25 if enemy else 3.7),0,1),dt*8)
 	var cadence := 3.65
 	if enemy:
-		cadence = 4.38 if species==Species.SIPHON else (3.02 if species==Species.WARDEN else 3.65)
+		cadence = 4.91 if species==Species.SIPHON else 4.13
 	step = fmod(step+distance*cadence,TAU)
 	var sway := sin(step)*stride_blend
 	var bounce := absf(cos(step))*stride_blend
@@ -645,20 +645,20 @@ func animate_alien(dt: float, pulse: float):
 	if not heavy and not swift:
 		twist += 0.38*coil-0.47*strike
 	model.rotation = Vector3(pitch_angle,twist,bank-0.045*flinch)
-	var hips := HIP+Vector3(-bank*0.47,plant*(0.057 if heavy else 0.035)-0.052*strike,0)
+	var hips := HIP+Vector3(-bank*0.47,(plant-0.94*stride_blend)*(0.094 if heavy else 0.085)-0.052*strike,0)
 	model.position = hips-model.basis*HIP
 	skull.rotation = Vector3(-pitch_angle*0.63+0.15*coil-0.22*sweep+kick,-twist*0.66,0.04*pulse-bank)
+	brood_material.set_shader_parameter("flare",0.1*pulse+0.57*coil+0.75*kick)
 	skull.position.z = -0.18-(0.22 if swift else 0.08)*strike
 	for i in 2:
 		var side := 1.0 if i else -1.0
 		var swing := arc*side
 		var lift := maxf(0,cos(step)*side)*stride_blend
 		mandibles[i].rotation.z = side*(0.13+0.08*pulse+0.43*coil+0.31*strike-0.13*sweep+kick)
-		# Counter-rotate at the hip so a lunge does not drag both feet.
-		var stride := swing*(0.39 if heavy else (0.65 if swift else 0.51))
-		var flex := lift*(0.53 if heavy else 0.82)
-		legs[i].basis = model.basis.inverse()*Basis(Vector3.RIGHT,stride+flex*0.55)
-		shins[i].rotation.x = -flex
+		place_foot(i,asin(clampf(sin(step)*side,-1,1))*2/PI*stride_blend,lift)
+		var extension := 1.0 if swift or heavy or i==1 else 0.28
+		forearms[i].rotation.x = 0.08*pulse-0.14*swing+extension*(0.44*coil-0.32*strike-0.26*sweep)
+		forearms[i].rotation.y = side*extension*(0.14*coil-0.26*sweep)
 		var reach := -0.19-0.39*swing+kick
 		if heavy:
 			# Both fists rise together, drop hard, and settle at different speeds.
@@ -688,8 +688,10 @@ func collapse(dt: float) -> bool:
 		arms[i].rotation = arms[i].rotation.lerp(Vector3(-0.74+0.55*land,side*0.34,side*(0.29+recoil)),minf(1,dt*12))
 		legs[i].basis = model.basis.inverse()*Basis(Vector3.RIGHT,(1.36+side*0.15)*buckle)
 		shins[i].rotation.x = -(0.75 if heavy else 0.38)*buckle
+		forearms[i].rotation.x = lerpf(forearms[i].rotation.x,-0.72,land)
+		feet[i].rotation.x = lerpf(feet[i].rotation.x,-0.58,buckle)
 		mandibles[i].rotation.z = side*(0.43-0.38*land)
-	materials[CORONA].emission_energy_multiplier = 1.0-smoothstep(0.12,0.8,t)
+	brood_material.set_shader_parameter("life",1.0-smoothstep(0.12,0.8,t))
 	var sink := smoothstep(0.95,1.44,fall_time)
 	model.position.y -= 1.1*sink
 	return sink>=1.0
@@ -780,11 +782,6 @@ func unpack(s: Array):
 
 var skull: Node3D
 var mandibles: Array[Node3D] = []
-const CARAPACE := Color("907f7b")
-const JOINT := Color("342d37")
-const IVORY := Color("cad1bc")
-const CORONA := Color("ff6217")
-
 # Each pair joins two cross-sections. Segment orientation follows the skeleton.
 func spur(parent: Node3D, start: Vector3, end: Vector3, base: float, tip: float, tint: Color):
 	var mesh := MeshInstance3D.new()
@@ -799,269 +796,55 @@ func spur(parent: Node3D, start: Vector3, end: Vector3, base: float, tip: float,
 	mesh.quaternion = Quaternion(Vector3.UP,start.direction_to(end))
 	parent.add_child(mesh)
 
-# Store the neutral bind pose once. The surfaces are shared across the horde,
-# but material overrides stay per actor so specialists can change their tint.
-static var hunter_pose := []
-
-func save_pose():
-	var joints := [model,skull]+mandibles+arms+legs+shins
-	for joint in joints:
-		var meshes := []
-		for piece in joint.get_children():
-			if piece is MeshInstance3D:
-				meshes.append([piece.mesh,materials.find_key(piece.material_override)])
-		hunter_pose.append([joints.find(joint.get_parent()),joint.transform,meshes])
-
-func restore_pose():
-	var joints := [model]
-	for i in hunter_pose.size():
-		var bind: Array = hunter_pose[i]
-		if i:
-			var joint := Node3D.new()
-			joints[bind[0]].add_child(joint)
-			joint.transform = bind[1]
-			joints.append(joint)
-		for surface in bind[2]:
-			var piece := MeshInstance3D.new()
-			piece.mesh = surface[0]
-			piece.material_override = materials[surface[1]]
-			joints[i].add_child(piece)
-	skull = joints[1]
-	mandibles.assign(joints.slice(2,4))
-	arms.assign(joints.slice(4,6))
-	legs.assign(joints.slice(6,8))
-	shins.assign(joints.slice(8,10))
-
-# A series of tapered elliptical rings follows each limb, horn or tooth.
-# Transport the across-axis between tangents so the profile tracks the bend.
-func sheath(parent: Node3D, line: Array, radii: Array, tint: Color, flat:=1.0):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var across := Vector3.RIGHT
-	var last := PackedVector3Array()
-	for i in line.size():
-		var axis: Vector3 = (line[mini(i+1,line.size()-1)]-line[maxi(0,i-1)]).normalized()
-		if absf(axis.dot(across))>0.94:
-			across = Vector3.UP if absf(axis.y)<0.9 else Vector3.BACK
-		var normal := axis.cross(across).normalized()
-		across = normal.cross(axis)
-		var ring := PackedVector3Array()
-		for j in 8:
-			var a := TAU*j/8.0
-			ring.append(line[i]+(across*cos(a)+normal*sin(a)*flat)*radii[i])
-		if i>0:
-			for j in 8:
-				var n := (j+1)%8
-				for v in [last[j],ring[j],ring[n],last[j],ring[n],last[n]]:
-					st.set_uv(Vector2(v.x+0.37*v.z,v.y)*2.0)
-					st.add_vertex(v)
-		last = ring
-	st.generate_normals()
-	st.index()
-	var m := MeshInstance3D.new()
-	m.mesh = st.commit()
-	m.material_override = materials[tint]
-	parent.add_child(m)
-
-func make_hunter():
-	var hide := StandardMaterial3D.new()
-	hide.roughness = 0.33
-	hide.metallic = 0.19
-	hide.albedo_color = CARAPACE
-	if ResourceLoader.exists("res://art/chitin.webp"):
-		hide.albedo_texture = load("res://art/chitin.webp")
-		hide.albedo_color = Color("f9ede6")
-		hide.uv1_triplanar = true
-		hide.uv1_scale = Vector3.ONE*1.25
-		hide.emission_enabled = true
-		hide.emission = Color("212932")
-	materials[CARAPACE] = hide
-	var tendon := hide.duplicate() as StandardMaterial3D
-	tendon.albedo_color = Color("8e514a")
-	tendon.emission = Color("251317")
-	tendon.roughness = 0.63
-	tendon.metallic = 0.05
-	materials[JOINT] = tendon
-	var fang := StandardMaterial3D.new()
-	fang.albedo_color = IVORY
-	fang.roughness = 0.45
-	materials[IVORY] = fang
-	for tint in [CORONA,Color("240b0f")]:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = tint
-		mat.roughness = 0.58
-		mat.emission_enabled = tint==CORONA
-		mat.emission = tint
-		materials[tint] = mat
-	if not hunter_pose.is_empty():
-		restore_pose()
-		return
-	# Narrow belly, flared ribcage and overlapping dorsal armour.
-	plate(model,Vector3.ZERO,[[0.71,0.035,0.04,0.04],[0.81,0.212,0.146,0.03],[0.98,0.157,0.148,0.055],[1.17,0.209,0.187,0.021],[1.341,0.337,0.245,0.02],[1.474,0.268,0.205,0.018],[1.53,0.155,0.193,-0.046],[1.563,0.01,0.01,-0.078]],JOINT)
-	for k in 6:
-		var base := Vector3(0,1.08+0.078*k,0.155)
-		sheath(model,[base,base+Vector3(0,0.071,0.074),base+Vector3(0,0.113,0.147),base+Vector3(0,0.13,0.211)],[0.07,0.096,0.06,0.001],CARAPACE,0.72)
-	part(model,Vector3(0,1.21,-0.186),Vector3(0.072,0.158,0.078),CORONA,true)
-	for k in 3:
-		plate(model,Vector3(0,0.87+0.086*k,-0.023),[[-0.093,0.064,0.079,0.01],[-0.023,0.155,0.129,0.018],[0.047,0.187,0.148,0],[0.062,0.15,0.125,0]],CARAPACE,0.039)
-	skull = Node3D.new()
-	model.add_child(skull)
-	skull.position = Vector3(0,1.569,-0.18)
-	# Dark buccal cavity beneath the projecting beak and sweeping cranial hood.
-	part(skull,Vector3(0,-0.042,-0.131),Vector3(0.215,0.197,0.141),Color("240b0f"),true)
-	plate(skull,Vector3.ZERO,[[-0.075,0.116,0.124,-0.038],[0.018,0.163,0.196,-0.01],[0.102,0.187,0.246,0.024],[0.161,0.186,0.291,0.086],[0.221,0.153,0.242,0.16],[0.261,0.11,0.152,0.249],[0.291,0.005,0.016,0.351]],CARAPACE,0.024)
-	sheath(skull,[Vector3(0,0.033,-0.231),Vector3(0,0.133,-0.191),Vector3(0,0.22,-0.053),Vector3(0,0.286,0.172),Vector3(0,0.325,0.405)],[0.002,0.05,0.068,0.052,0.001],CARAPACE,0.81)
-	for s in [-1.0,1.0]:
-		for k in 5:
-			var b := Vector3(0.038*s,1.055+k*0.073,-0.151-minf(k*0.023,0.071))
-			var width := 0.159+0.032*k
-			var lip := b+Vector3(0.032*s,0.02,-0.008)
-			var arch := b+Vector3(width*0.63*s,0.087,0.025)
-			var flank := b+Vector3(width*s,0.134,0.196)
-			sheath(model,[b,lip,arch,flank,flank+Vector3(-0.096*s,0.005,0.176)],[0.003,0.042,0.067,0.083,0.011],CARAPACE,0.78)
-			if k in [1,2,3]:
-				sheath(model,[lip+Vector3(0,-0.024,-0.024),arch+Vector3(0,-0.027,-0.047),flank+Vector3(0,-0.031,-0.051)],[0.006,0.012,0.001],CORONA)
-		# Shoulder blades grow out and back like a mantis carapace.
-		for k in 3:
-			var base := Vector3(s*(0.216+0.062*k),1.436-k*0.037,0.026)
-			var arc := base+Vector3(s*(0.078+0.04*k),0.156-k*0.021,0.094)
-			var apex := arc+Vector3(s*(0.043+0.03*k),0.16-k*0.032,0.15)
-			sheath(model,[base-Vector3.UP*0.078,base,arc,apex,apex+Vector3(s*(-0.034+0.025*k),0.092-k*0.03,0.131)],[0.03,0.131,0.108,0.049,0.002],CARAPACE,1.19)
-			sheath(model,[base+Vector3(0,0,-0.155),arc+Vector3(0,0,-0.141),apex+Vector3(0,0,-0.059)],[0.002,0.016,0.002],CORONA)
-		# Recessed ocular pits and sweeping supraorbital crest.
-		sheath(skull,[Vector3(0.008*s,0.021,-0.217),Vector3(0.106*s,0.07,-0.183),Vector3(0.168*s,0.115,-0.081),Vector3(0.205*s,0.199,0.083),Vector3(0.179*s,0.304,0.304)],[0.026,0.073,0.085,0.061,0.001],CARAPACE,0.71)
-		part(skull,Vector3(0.086*s,0.025,-0.206),Vector3(0.114,0.043,0.049),CORONA,true).rotation.z = s*0.36
-		for k in 3:
-			part(skull,Vector3((0.143+0.019*k)*s,0.051+0.017*k,-0.169+0.034*k),Vector3.ONE*(0.033-0.005*k),CORONA,true)
-		for k in 5:
-			var base := Vector3((0.009+0.017*k)*s,-0.007,-0.213+k*0.004)
-			var length := 0.044+0.025*(k%2)
-			sheath(skull,[base,base+Vector3(0,-length*0.48,-0.016),base+Vector3(-0.008*s,-length,0)],[0.011,0.009,0.001],IVORY)
-		var jaw := Node3D.new()
-		skull.add_child(jaw)
-		mandibles.append(jaw)
-		jaw.position = Vector3(0.126*s,-0.006,-0.117)
-		var hinge := Vector3(0.05*s,-0.067,-0.059)
-		var fang_base := Vector3(0.01*s,-0.148,-0.137)
-		sheath(jaw,[Vector3.ZERO,hinge,fang_base],[0.051,0.053,0.03],CARAPACE)
-		sheath(jaw,[fang_base,fang_base+Vector3(-0.052*s,-0.012,-0.039),fang_base+Vector3(-0.102*s,0.046,-0.063)],[0.031,0.022,0.001],IVORY)
-		for k in 3:
-			var tooth := hinge.lerp(fang_base,(k+1)*0.24)
-			spur(jaw,tooth,tooth+Vector3(-0.081*s,0.024,-0.045),0.014,0.001,IVORY)
-		var arm := Node3D.new()
-		model.add_child(arm)
-		arms.append(arm)
-		arm.position = Vector3(0.304*s,1.352,0)
-		var elbow := Vector3(0.166*s,-0.26,-0.104)
-		var palm := Vector3(0.057*s,-0.084,-0.538)
-		sheath(arm,[Vector3.UP*0.051,Vector3.ZERO,elbow*0.46,elbow],[0.071,0.151,0.119,0.076],CARAPACE)
-		part(arm,elbow,Vector3.ONE*0.191,JOINT,true)
-		sheath(arm,[elbow,elbow.lerp(palm,0.26),elbow.lerp(palm,0.69),palm],[0.079,0.119,0.083,0.058],CARAPACE,1.12)
-		sheath(arm,[elbow.lerp(palm,0.52),elbow+Vector3(0.074*s,0.03,0),elbow+Vector3(0.156*s,0.084,0.146)],[0.095,0.067,0.001],CARAPACE)
-		part(arm,palm,Vector3(0.167,0.139,0.201),JOINT,true)
-		# Exposed flexors fan out over the wrist into the roots of the talons.
-		for tendon_side in [-1.0,1.0]:
-			var ridge := elbow.lerp(palm,0.37)+Vector3(0.093*s,0.057*tendon_side,-0.01)
-			var wrist := palm+Vector3(0.052*s,0.046*tendon_side,0.07)
-			sheath(arm,[elbow,ridge,wrist,palm],[0.02,0.031,0.014,0.006],JOINT)
-		for barb in 3:
-			var barb_root := elbow.lerp(palm,0.3+0.18*barb)+Vector3(0.046*s,0.055,0)
-			sheath(arm,[barb_root,barb_root+Vector3(0.043*s,0.059,0.04),barb_root+Vector3(0.064*s,0.096,0.112)],[0.043,0.031,0.001],CARAPACE)
-		for j in [-1.0,0.0,1.0]:
-			var hook := palm+Vector3(j*0.076,0.041-absf(j)*0.021,-0.139+absf(j)*0.039)
-			sheath(arm,[palm+Vector3(j*0.037,0,0),hook,hook+Vector3(j*0.02,-0.042,-0.069)],[0.047,0.036,0.025],CARAPACE)
-			sheath(arm,[hook+Vector3(j*0.02,-0.042,-0.069),hook+Vector3(j*0.013,-0.114,-0.093),hook+Vector3(-j*0.015,-0.188,-0.067)],[0.025,0.017,0.001],IVORY)
-		var leg := Node3D.new()
-		legs.append(leg)
-		model.add_child(leg)
-		leg.position = Vector3(0.137*s,0.848,0.044)
-		var knee := Vector3(0.083*s,-0.317,-0.203)
-		var hock := Vector3(0.033*s,-0.584,0.137)
-		var heel := Vector3(0.064*s,-0.765,-0.04)
-		sheath(leg,[Vector3.ZERO,knee*0.41,knee*0.73,knee],[0.108,0.144,0.124,0.091],JOINT)
-		sheath(leg,[Vector3(0.047*s,0.013,-0.066),knee*0.47+Vector3(0.044*s,0,-0.064),knee+Vector3(0,0,-0.054),knee+Vector3(0,-0.101,-0.099)],[0.05,0.119,0.091,0.001],CARAPACE)
-		var shin := Node3D.new()
-		shins.append(shin)
-		leg.add_child(shin)
-		shin.position = knee
-		sheath(shin,[knee,knee.lerp(hock,0.31),hock,hock+Vector3(0,0.036,0.146)],[0.104,0.117,0.062,0.001],CARAPACE)
-		sheath(shin,[hock,hock.lerp(heel,0.61),heel],[0.069,0.046,0.072],JOINT)
-		var calf := knee.lerp(hock,0.48)+Vector3(s*0.094,0.009,-0.03)
-		sheath(shin,[knee,calf,hock+Vector3(s*0.054,-0.01,-0.036),heel],[0.052,0.049,0.023,0.008],JOINT)
-		sheath(shin,[hock,hock+Vector3(s*0.039,-0.056,0.026),hock+Vector3(s*0.07,-0.124,0.115)],[0.058,0.043,0.001],CARAPACE)
-		for j in [-1.0,0.0,1.0]:
-			var toe := heel+Vector3(j*0.085,-0.025,-0.158+absf(j)*0.041)
-			sheath(shin,[heel,toe,toe+Vector3(0.011*j,-0.022,-0.062)],[0.056,0.039,0.002],CARAPACE)
-		for piece in shin.get_children():
-			piece.position -= knee
-	batch_parts(model)
-	for limb in arms+legs+shins+mandibles+[skull]:
-		batch_parts(limb)
-	save_pose()
+const BROOD = [preload("res://art/creatures/hunter.glb"),preload("res://art/creatures/siphon.glb"),preload("res://art/creatures/warden.glb")]
+const SHELL_COLORS = [Color("384758"),Color("1d4a51"),Color("4c3a54")]
+const TISSUE_COLORS = [Color("4c2126"),Color("21505c"),Color("461f37")]
+const SIGNAL_COLORS = [Color("ff6818"),Color("24edff"),Color("ff38ab")]
+var brood_material: ShaderMaterial
+var forearms: Array[Node3D] = []
+var feet: Array[Node3D] = []
 
 func specialize(kind: int):
+	if brood_material and species==kind:
+		return
+	if brood_material:
+		model.get_child(0).free()
 	species = kind
-	if kind==Species.HUNTER:
-		return
-	var heavy := kind==Species.WARDEN
-	var tint := Color("ff48bf") if heavy else Color("48faff")
-	materials[CORONA].albedo_color = tint
-	materials[CORONA].emission = tint
-	materials[CARAPACE].albedo_color = Color("ba93cd") if heavy else Color("70c7ce")
-	materials[JOINT].albedo_color = Color("743357") if heavy else Color("27626d")
-	# Bake only the extra growths. Keep the common rig and per-actor paints.
-	var mantle := Node3D.new()
-	var crown := Node3D.new()
-	model.add_child(mantle)
-	skull.add_child(crown)
-	var roots := [mantle,crown]
-	if growth_cache.has(kind):
-		for entry in growth_cache[kind]:
-			var piece := MeshInstance3D.new()
-			piece.mesh = entry[1]
-			piece.material_override = materials[entry[2]]
-			roots[entry[0]].add_child(piece)
-		return
-	for s in [-1.0,1.0]:
-		if heavy:
-			warden_shell(mantle,crown,s)
-		else:
-			siphon_fronds(mantle,crown,s)
-	growth_cache[kind] = []
-	for i in roots.size():
-		batch_parts(roots[i])
-		for piece in roots[i].get_children():
-			growth_cache[kind].append([i,piece.mesh,materials.find_key(piece.material_override)])
+	var rig: Node3D = BROOD[kind].instantiate()
+	model.add_child(rig)
+	var body := rig.get_node("Body")
+	skull = body.get_node("Skull")
+	mandibles.assign([skull.get_node("JawL"),skull.get_node("JawR")])
+	arms = [body.get_node("ArmL"),body.get_node("ArmR")]
+	legs.assign([body.get_node("LegL"),body.get_node("LegR")])
+	forearms.assign([arms[0].get_node("ForearmL"),arms[1].get_node("ForearmR")])
+	shins.assign([legs[0].get_node("ShinL"),legs[1].get_node("ShinR")])
+	feet.assign([shins[0].get_node("FootL"),shins[1].get_node("FootR")])
+	brood_material = ShaderMaterial.new()
+	brood_material.shader = preload("res://art/creatures/brood.gdshader")
+	brood_material.set_shader_parameter("hide_map",preload("res://art/chitin.webp"))
+	brood_material.set_shader_parameter("shell",SHELL_COLORS[kind])
+	brood_material.set_shader_parameter("tissue",TISSUE_COLORS[kind])
+	brood_material.set_shader_parameter("signal_color",SIGNAL_COLORS[kind])
+	for part_mesh in rig.find_children("*","MeshInstance3D"):
+		part_mesh.material_override = brood_material
 
-static var growth_cache := {}
-
-func warden_shell(mantle: Node3D, crown: Node3D, s: float):
-	# Nested shields curve around the shoulder, leaving luminous gill slits.
-	for j in 3:
-		var base := Vector3(s*0.175,1.42-j*0.122,0.04)
-		var ridge := base+Vector3(s*0.208,0.135,-0.06)
-		var edge := ridge+Vector3(s*(0.194-j*0.035),0.086-j*0.052,0.038)
-		var peak := edge+Vector3(s*0.173,0.137-j*0.066,0.17)
-		sheath(mantle,[base,ridge,edge,peak,peak+Vector3(s*0.022,0.106,0.12)],[0.119,0.219,0.18,0.083,0.002],CARAPACE,1.17)
-		sheath(mantle,[base+Vector3(0,0,-0.203),ridge+Vector3(0,-0.02,-0.255),edge+Vector3(0,-0.02,-0.213),peak+Vector3(0,0,-0.081)],[0.002,0.025,0.016,0.001],CORONA)
-	# A deep brow sprouts a pair of inward curling horns.
-	var temple := Vector3(s*0.139,0.116,-0.063)
-	var bend := Vector3(s*0.299,0.291,0.012)
-	sheath(crown,[Vector3(s*0.02,0.089,-0.177),temple,bend,Vector3(s*0.26,0.45,0.021),Vector3(s*0.178,0.526,-0.055)],[0.049,0.108,0.075,0.043,0.001],CARAPACE)
-	sheath(crown,[temple+Vector3(0,0,-0.102),bend+Vector3(0,0,-0.074),Vector3(s*0.254,0.443,-0.023)],[0.003,0.014,0.001],CORONA)
-
-func siphon_fronds(mantle: Node3D, crown: Node3D, s: float):
-	# Slender sensory streamers sweep rearward with a bright hooked tip.
-	for j in 3:
-		var root := Vector3(s*0.216,1.448-j*0.153,0.108)
-		var bend := root+Vector3(s*0.348,0.19-j*0.072,0.228)
-		var flare := bend+Vector3(s*0.238,0.263-j*0.126,0.217)
-		var hook := flare+Vector3(s*0.014,0.179-j*0.071,0.14)
-		sheath(mantle,[root,root.lerp(bend,0.49)+Vector3(0,-0.058,0),bend,flare,hook],[0.081,0.083,0.049,0.039,0.019],CARAPACE)
-		sheath(mantle,[bend+Vector3(0,0,-0.048),flare+Vector3(0,0,-0.035),hook,hook+Vector3(-s*0.132,0.105,0.156)],[0.002,0.022,0.029,0.001],CORONA)
-	# Paired feeding hooks hug the outside of the jaws.
-	var cheek := Vector3(s*0.139,0.048,-0.07)
-	var joint := Vector3(s*0.245,-0.102,-0.195)
-	var lip := Vector3(s*0.196,-0.287,-0.342)
-	sheath(crown,[cheek,joint,lip,Vector3(s*0.079,-0.308,-0.43)],[0.069,0.058,0.028,0.001],CARAPACE)
-	sheath(crown,[cheek+Vector3(0,0,-0.068),joint+Vector3(0,0,-0.062),lip+Vector3(0,0,-0.026)],[0.002,0.018,0.002],CORONA)
+# Solve the two leg segments in the actor's sagittal plane. Offset the bind
+# angles so the sole stays level even as the chest pitches into a strike.
+func place_foot(i: int, swing: float, lift: float):
+	var thigh := legs[i]
+	var calf := shins[i]
+	var hip := model.transform*thigh.position
+	var stride := 0.32 if species==Species.SIPHON else 0.38
+	var forward := hip.z+stride*swing
+	var drop := hip.y-0.083-lift*(0.105 if species==Species.WARDEN else 0.155)
+	var reach := clampf(Vector2(forward,drop).length(),0.36,0.85)
+	const UPPER := 0.37643
+	const LOWER := 0.47675
+	var bend := acos(clampf((reach*reach-UPPER*UPPER-LOWER*LOWER)/(2*UPPER*LOWER),-1,1))
+	var angle := atan2(forward,drop)+atan2(LOWER*sin(bend),UPPER+LOWER*cos(bend))
+	var upper_rotation := angle-atan2(0.203,0.317)
+	var lower_rotation := angle-bend+atan2(0.163,0.448)
+	thigh.basis = model.basis.inverse()*Basis(Vector3.RIGHT,upper_rotation)
+	calf.rotation.x = lower_rotation-upper_rotation
+	feet[i].rotation.x = -lower_rotation-0.34*lift
