@@ -21,6 +21,7 @@ jobs:
           mv Godot_v4.8-stable_linux.x86_64 godot
           chmod +x godot
           echo "$PWD" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
           unzip -qj templates.zip 'templates/windows*' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
           curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.8-stable/LICENSE.txt -o godot-license
           curl -fsSL --retry 3 https://codeload.github.com/Joncasoni/Zombie-shooter/zip/bdb00237c7b21e4067972a7c48d0869d25393d1a -o source.zip
