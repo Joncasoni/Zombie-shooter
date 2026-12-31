@@ -24,7 +24,7 @@ func _physics_process(_dt):
 		print("FAIL timeout: ",game.players.size())
 		quit(1)
 	if ready_frames>0 and game.players.size()!=4:
-		checked = checked and game.wave==1 and game.remaining==12
+		checked = checked and game.station.opened==1 and game.seals[0]==1 and game.wave==1 and game.remaining==12
 		print("RESULT ",checked," after disconnect")
 		finish.call_deferred()
 		return false
@@ -36,6 +36,12 @@ func _physics_process(_dt):
 		print("Connected four, local ID ",game.multiplayer.get_unique_id())
 	if not guest:
 		game.countdown = 5
+		if ready_frames==10:
+			mine.position = Vector3(0,0,-4.5)
+			mine.points = 750
+			mine.buttons = 8
+			game.handle_gun(mine,0.017)
+			game.seals[0] = 1
 		if ready_frames == 1:
 			var key := InputEventKey.new()
 			key.keycode = KEY_F
@@ -52,7 +58,7 @@ func _physics_process(_dt):
 					break
 		for id in game.players:
 			var player = game.players[id]
-			if player.kills==1 and player.points==610 and id!=1:
+			if player.kills==1 and player.points==110 and id!=1:
 				checked = true
 	elif shooter:
 		if ready_frames == 1:
@@ -60,14 +66,14 @@ func _physics_process(_dt):
 			click.button_index = MOUSE_BUTTON_LEFT
 			click.pressed = true
 			Input.parse_input_event(click)
-		if mine.points==610 and mine.kills==1:
+		if mine.points==110 and mine.kills==1:
 			if not checked:
-				print("Guest received kill and 610 points")
+				print("Guest received kill and 110 points")
 			checked = true
 	else:
-		checked = mine.points==500 and mine.kills==0
+		checked = mine.points==0 and mine.kills==0
 	if ready_frames >= (120 if guest else 200):
-		checked = checked and game.wave==1 and game.remaining==12
+		checked = checked and game.station.opened==1 and game.seals[0]==1 and game.wave==1 and game.remaining==12
 		print("RESULT ", checked," Kills ",mine.kills," points ",mine.points)
 		finish.call_deferred()
 	return false

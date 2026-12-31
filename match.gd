@@ -10,6 +10,27 @@ const RELOAD := 4
 const USE := 8
 const SWITCH := 16
 const AIM := 32
+const REPAIR := 64
+const Plasma = preload("res://plasma.gd")
+@onready var station: Station = $Station
+var bolts := Node3D.new()
+var seals := []
+var pressure := []
+var rest := []
+
+func reset_station():
+	station.set_doors(0)
+	seals.resize(Station.VENTS.size())
+	pressure.resize(seals.size())
+	rest.resize(seals.size())
+	seals.fill(3)
+	pressure.fill(0.0)
+	rest.fill(0.0)
+	station.show_vents(seals,pressure,0)
+	for bolt in bolts.get_children():
+		bolt.queue_free()
+
+
 var players := {}
 var infected := {}
 var active := false
@@ -28,6 +49,8 @@ var send_timer := 0.0
 var input_age := {}
 
 func _ready():
+	add_child(bolts)
+	reset_station()
 	view = Display.new()
 	add_child(view)
 	view.setup(self)
@@ -67,6 +90,7 @@ func begin(mode: String, address := ""):
 		next_wave()
 
 func leave(reason := ""):
+	reset_station()
 	active = false
 	online = false
 	var old_peer := multiplayer.multiplayer_peer
@@ -131,8 +155,12 @@ func next_wave():
 	remaining = 4+2*players.size()+(wave-1)*(2+players.size())
 	spawn_delay = 0
 	for p in players.values():
-		if wave>1:
-			p.points += 150
+		p.patches = 0
+		if wave==2:
+			# Count spent points toward the catch-up threshold as well.
+			p.award(maxi(0,750-p.earned))
+		elif wave>2:
+			p.award(150)
 		p.hp = 100
 		p.roll()
 	print("Wave ",wave," / ",remaining)
@@ -151,7 +179,7 @@ func command(seq: int, motion: Vector2, yaw: float, look: float, flags: int):
 	p.move = motion.limit_length()
 	p.rotation.y = wrapf(yaw,-PI,PI)
 	p.pitch = clampf(look,-1.4,1.4)
-	p.buttons = (flags & 63) | (p.buttons & (USE|SWITCH|RELOAD))
+	p.buttons = (flags & 127) | (p.buttons & (USE|SWITCH|RELOAD))
 	input_age[id] = 0.0
 
 func broadcast_state():
@@ -165,10 +193,10 @@ func broadcast_state():
 	for id in infected:
 		var z: Actor = infected[id]
 		horde[id] = [z.position,z.rotation.y]
-	snapshot.rpc(squad,horde,wave,remaining,countdown,finished,waiting)
+	snapshot.rpc(squad,horde,wave,remaining,countdown,finished,waiting,station.opened,seals,pressure)
 
 @rpc("authority","call_remote","unreliable_ordered",2)
-func snapshot(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wait: float, over: bool, lobby: bool):
+func snapshot(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wait: float, over: bool, lobby: bool, doors: int, plates: Array, hits: Array):
 	var local := multiplayer.get_unique_id()
 	if not squad.has(local):
 		return
@@ -180,6 +208,9 @@ func snapshot(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wa
 	countdown = wait
 	finished = over
 	waiting = lobby
+	station.set_doors(doors)
+	seals = plates
+	pressure = hits
 	for id in players.keys():
 		if not squad.has(id):
 			remove_player(id)
@@ -191,7 +222,7 @@ func snapshot(squad: Dictionary, horde: Dictionary, round_id: int, left: int, wa
 		var p: Actor = players[id]
 		p.unpack(data)
 		if id == local:
-			while history.size() and history[0][0] <= data[16]:
+			while history.size() and history[0][0] <= data[18]:
 				history.pop_front()
 			for entry in history:
 				p.target += entry[1]
@@ -221,7 +252,10 @@ func _physics_process(dt: float):
 	var mine: Actor = players.get(multiplayer.get_unique_id())
 	if not mine:
 		return
+	station.advance(dt)
+	station.show_vents(seals,pressure,dt)
 	if not finished:
+		advance_bolts(dt)
 		if waiting and multiplayer.is_server() and not view.overlay.visible:
 			var launch := Input.is_key_pressed(KEY_F)
 			for device in Input.get_connected_joypads():
@@ -256,6 +290,8 @@ func _physics_process(dt: float):
 
 func station_near(p: Actor) -> int:
 	for i in 3:
+		if not station.accessible(Station.STATIONS[i]):
+			continue
 		if p.position.distance_to(Station.STATIONS[i]) < 2.15:
 			return i
 	return -1
@@ -291,30 +327,10 @@ func simulate(dt: float):
 	if countdown>0:
 		countdown -= dt
 		return
-	spawn_delay -= dt
-	if remaining>0 and spawn_delay<=0 and infected.size()<10+players.size()*4:
-		var sites := Station.VENTS.duplicate()
-		sites.shuffle()
-		var pos: Vector3 = sites[0]
-		var best := -1.0
-		for point in sites:
-			var nearest := 100.0
-			for p in live:
-				nearest = minf(nearest,point.distance_to(p.position))
-			if nearest>best:
-				best = nearest
-				pos = point
-			if best>5:
-				break
-		serial += 1
-		var z := spawn_at(pos,true)
-		z.hp = 75+20*(wave-1)
-		infected[serial] = z
-		remaining -= 1
-		spawn_delay = maxf(0.35,1.55-wave*0.08)/sqrt(players.size())
+	breaches(dt,live)
 	for z in infected.values():
 		chase(z,live,dt)
-	if remaining==0 and infected.is_empty():
+	if remaining==0 and incoming()==0 and infected.is_empty():
 		next_wave()
 
 func handle_gun(p: Actor,dt: float):
@@ -323,13 +339,20 @@ func handle_gun(p: Actor,dt: float):
 	if p.hurt < 0:
 		p.hp = mini(100,p.hp+1)
 		p.hurt = 0.045
+	patch(p,dt)
 	if p.buttons & USE:
 		var ally := ally_near(p)
 		if ally:
 			ally.hp = 75
 			ally.hurt = 0.8
 		else:
-			p.buy(station_near(p))
+			var gate := gate_near(p)
+			if gate>=0:
+				if p.points>=Station.PRICE:
+					p.points -= Station.PRICE
+					station.set_doors(station.opened | (1<<gate))
+			else:
+				p.buy(station_near(p))
 	if p.buttons & SWITCH and p.secondary:
 		p.weapon = p.secondary if not p.weapon else 0
 		p.cooldown = 0.24
@@ -351,30 +374,131 @@ func handle_gun(p: Actor,dt: float):
 func shoot(p: Actor,spec: Array):
 	var start := p.position+Vector3.UP*1.57
 	var direction := p.basis * Basis(Vector3.RIGHT,p.pitch)
-	var scored := false
+	var rays := PackedVector3Array()
 	for i in spec[5]:
 		var spread := 0.0 if not i else (0.062 if p.buttons&AIM else 0.115)
-		var ray := direction * Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1)
-		var query := PhysicsRayQueryParameters3D.create(start,start+ray*45,5)
-		var result := get_world_3d().direct_space_state.intersect_ray(query)
-		if result.is_empty() or not result.collider is Actor:
+		rays.append(direction * Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1))
+	var muzzle := direction*Vector3(0 if p.buttons&AIM else 0.16,-0.12,-0.52)
+	var power: float = spec[1]*(1.0+p.tier*0.2 if p.weapon else 1.0)
+	launch_bolts(p,start,rays,muzzle,p.weapon,power)
+	if online and multiplayer.get_peers().size():
+		trace.rpc(players.find_key(p),start,rays,muzzle,p.weapon)
+
+@rpc("authority","call_remote","unreliable",3)
+func trace(id: int,start: Vector3,rays: PackedVector3Array,muzzle: Vector3,gun: int):
+	if active and players.has(id):
+		launch_bolts(players[id],start,rays,muzzle,gun,0)
+
+func launch_bolts(p: Actor,start: Vector3,rays: PackedVector3Array,muzzle: Vector3,gun: int,power: float):
+	for i in rays.size():
+		var bolt := Plasma.new()
+		bolts.add_child(bolt)
+		bolt.launch(p,start,rays[i],muzzle,gun,power,p.shots,i==0)
+
+func advance_bolts(dt: float):
+	for bolt: Plasma in bolts.get_children():
+		if bolt.is_queued_for_deletion():
+			continue
+		var result := bolt.step(dt)
+		if not multiplayer.is_server() or result.is_empty() or not result.collider is Actor:
 			continue
 		var z: Actor = result.collider
-		if z.hp<=0:
+		if not is_instance_valid(bolt.shooter) or z.hp<=0:
 			continue
-		var head: bool = result.position.y-z.position.y>1.54
-		var multiplier := 1.0+p.tier*0.2 if p.weapon else 1.0
-		z.hp -= roundi(spec[1]*multiplier*(2.2 if head else 1.0))
-		if not scored:
-			p.points += 10
+		var p: Actor = bolt.shooter
+		var head: bool = result.position.y-z.position.y>1.54 and not (wave==1 and bolt.pistol)
+		z.hp -= roundi(bolt.damage*(2.2 if head else 1.0))
+		if not p.scored.has(bolt.number):
+			p.award(10)
 			p.hit += 1
-			scored = true
+			p.scored.append(bolt.number)
+			if p.scored.size()>48:
+				p.scored.pop_front()
 		if z.hp<=0:
-			p.points += 100
+			p.award(100)
 			p.kills += 1
 			infected.erase(infected.find_key(z))
 			z.collision_layer = 0
 			z.queue_free()
+
+func gate_near(p: Actor) -> int:
+	for i in Station.GATES.size():
+		if not (station.opened & (1<<i)) and p.position.distance_to(Station.GATES[i])<2.4:
+			return i
+	return -1
+
+func vent_near(p: Actor) -> int:
+	for i in Station.VENTS.size():
+		var root: Node3D = station.vent_roots[i]
+		if station.accessible(Station.VENTS[i]) and p.position.distance_to(root.position)<2.1:
+			return i
+	return -1
+
+func patch(p: Actor,dt: float):
+	var vent := vent_near(p) if p.buttons&REPAIR and p.hp>0 else -1
+	if vent<0 or pressure[vent]>0 or seals[vent]>=3 or ally_near(p) or p.buttons&FIRE:
+		p.patch_time = 0
+		p.patching = -1
+		return
+	if p.patching!=vent:
+		p.patching = vent
+		p.patch_time = 0
+	p.patch_time += dt
+	if p.patch_time>=0.58:
+		seals[vent] += 1
+		p.patch_time = 0
+		if p.patches<6:
+			p.patches += 1
+			p.award(10)
+
+func breaches(dt: float,live: Array):
+	spawn_delay -= dt
+	if remaining>0 and spawn_delay<=0 and infected.size()<10+players.size()*4:
+		var candidates := []
+		for i in Station.VENTS.size():
+			if station.accessible(Station.VENTS[i]) and pressure[i]<=0 and rest[i]<=0:
+				candidates.append(i)
+		candidates.shuffle()
+		var best := -1.0
+		var chosen := -1
+		for i in candidates:
+			var nearest := 100.0
+			for p in live:
+				nearest = minf(nearest,Station.VENTS[i].distance_to(p.position))
+			if nearest>best:
+				best = nearest
+				chosen = i
+			if best>5:
+				break
+		if chosen>=0:
+			pressure[chosen] = 0.9
+			remaining -= 1
+			spawn_delay = maxf(0.35,1.55-wave*0.08)/sqrt(players.size())
+	for i in Station.VENTS.size():
+		rest[i] -= dt
+		if pressure[i]<=0:
+			continue
+		pressure[i] -= dt
+		if pressure[i]>0:
+			continue
+		if seals[i]>0:
+			seals[i] -= 1
+			pressure[i] = 0.62
+		else:
+			pressure[i] = 0.0
+			rest[i] = 1.6
+			serial += 1
+			var z := spawn_at(Station.VENTS[i],true)
+			z.rotation.y = PI if z.position.z<0 else 0
+			z.hp = 120+20*(wave-1)
+			infected[serial] = z
+
+func incoming() -> int:
+	var n := 0
+	for time in pressure:
+		if time>0:
+			n += 1
+	return n
 
 func chase(z: Actor,live: Array,dt: float):
 	var prey: Actor = live[0]

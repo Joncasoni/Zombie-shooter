@@ -17,7 +17,12 @@ const GUNS = [
 const TIERS = ["Common","Uncommon","Rare","Epic","Legendary"]
 const TINTS = [Color("cbc5bb"),Color("61df8f"),Color("54c9ff"),Color("cb8fff"),Color("ffaf35")]
 var hp := 100
-var points := 500
+var points := 0
+var earned := 0
+var scored := []
+var patches := 0
+var patching := -1
+var patch_time := 0.0
 var kills := 0
 var weapon := 0
 var secondary := 0
@@ -40,9 +45,14 @@ var path := PackedVector3Array()
 var path_time := 0.0
 var step := 0.0
 var model := Node3D.new()
-var legs: Array[MeshInstance3D] = []
+var legs: Array[Node3D] = []
 var enemy := false
+var arms := []
 var materials := {}
+
+func award(value: int):
+	earned += value
+	points += value
 
 func roll():
 	var r := randi_range(1,100)
@@ -102,30 +112,58 @@ func setup(undead: bool):
 	collider.position.y = 0.925
 	add_child(collider)
 	add_child(model)
-	var cloth := Color("634338") if enemy else UNIFORM
-	part(model,Vector3(0,1.15,0),Vector3(0.59,0.79,0.38),cloth,true)
+	var cloth := Color("4e4755") if enemy else UNIFORM
+	var shell := Color("292c3e") if enemy else DARK
+	var glow := Color("ff640a") if enemy else Color.CYAN
+	part(model,Vector3(0,1.15,0),Vector3(0.56,0.76,0.39),cloth,true)
 	part(model,Vector3(0,0.87,0),Vector3(0.49,0.17,0.35),DARK)
-	part(model,Vector3(0,1.63,-0.05),Vector3(0.34,0.43,0.35),SKIN if enemy else DARK,true)
+	part(model,Vector3(0,1.62,-0.05),Vector3(0.35,0.44,0.36),shell,true)
+	part(model,Vector3(0,1.41,-0.05),Vector3(0.42,0.12,0.38),DARK,true)
+	part(model,Vector3(0,1.72,0.014),Vector3(0.39,0.29,0.54 if enemy else 0.4),cloth,true)
 	if not enemy:
-		part(model,Vector3(0,1.77,-0.03),Vector3(0.43,0.25,0.44),UNIFORM,true)
-		part(model,Vector3(0,1.63,-0.22),Vector3(0.32,0.08,0.03),Color.CYAN)
+		part(model,Vector3(0,1.63,-0.22),Vector3(0.32,0.08,0.03),glow)
 		part(model,Vector3(0.2,1.32,-0.52),Vector3(0.12,0.14,0.76),DARK)
 	else:
-		part(model,Vector3(0,1.55,-0.212),Vector3(0.13,0.065,0.025),DARK)
+		part(model,Vector3(0,1.18,-0.19),Vector3(0.069,0.37,0.04),glow,true)
+		part(model,Vector3(0,1.55,-0.225),Vector3(0.09,0.1,0.04),glow,true)
 	for side in [-1,1]:
+		var s := float(side)
+		part(model,Vector3(0.153*s,0.89,-0.175),Vector3(0.12,0.151,0.09),shell)
+		part(model,Vector3(0.28*s,1.38,0),Vector3(0.29,0.24,0.38),shell,true)
+		for j in 3:
+			part(model,Vector3(0.13*s,1.12+j*0.102,-0.146),Vector3(0.255,0.082,0.158),shell,true).rotation.z = 0.23*s
 		if enemy:
-			part(model,Vector3(side*0.069,1.66,-0.213),Vector3(0.058,0.034,0.037),Color.ORANGE,true)
-		var arm := part(model,Vector3(0.3*side,1.33,-0.26),Vector3(0.17,0.2,0.78),cloth,true)
-		arm.rotation.x = 0.17 if enemy else -0.2
-		part(model,Vector3(0.3*side,1.34 if enemy else 1.23,-0.64),Vector3(0.14,0.16,0.22),SKIN if enemy else DARK,true)
-		legs.append(part(model,Vector3(side*0.134,0.45,0),Vector3(0.224,0.85,0.268),DARK,true))
-		part(model,Vector3(side*0.134,0.09,-0.044),Vector3(0.22,0.18,0.36),DARK,true)
+			part(model,Vector3(0.083*s,1.665,-0.219),Vector3(0.13,0.043,0.043),glow,true).rotation.z = s*0.26
+			part(model,Vector3(0.111*s,1.55,-0.212),Vector3(0.084,0.256,0.112),cloth,true).rotation.z = -0.37*s
+			for j in 3:
+				var thorn := part(model,Vector3((0.19+0.09*j)*s,1.56-0.046*j,0.084),Vector3(0.085,0.45-0.049*j,0.129),shell,true)
+				thorn.rotation.z = -s*(0.34+0.21*j)
+		var arm := Node3D.new()
+		model.add_child(arm)
+		arms.append(arm)
+		arm.position = Vector3(0.3*s,1.33,0)
+		part(arm,Vector3(0,0,-0.18),Vector3(0.176,0.204,0.45),cloth,true)
+		part(arm,Vector3(0,0,-0.48),Vector3(0.17,0.17,0.358),shell,true)
+		part(arm,Vector3(0,0,-0.58),Vector3(0.144,0.145,0.042),glow,true)
+		part(arm,Vector3(0,0,-0.665),Vector3(0.145,0.15,0.208),cloth,true)
+		if enemy:
+			for j in 3:
+				part(arm,Vector3((j-1)*0.047,0,-0.8),Vector3(0.033,0.057,0.21),shell,true).rotation.x = -0.44
+		var leg := Node3D.new()
+		model.add_child(leg)
+		leg.position = Vector3(side*0.134,0.83,0)
+		legs.append(leg)
+		part(leg,Vector3(0,-0.21,0),Vector3(0.249,0.48,0.29),DARK,true)
+		part(leg,Vector3(0,-0.57,0),Vector3(0.204,0.47,0.246),cloth,true)
+		part(leg,Vector3(0,-0.4,-0.103),Vector3(0.186,0.21,0.144),shell,true)
+		part(leg,Vector3(0,-0.74,-0.046),Vector3(0.22,0.18,0.36),DARK,true)
 
 func animate(dt: float, speed: float):
 	step += dt * speed * 3.4
 	for i in 2:
 		legs[i].rotation.x = sin(step) * minf(speed*0.14,0.53) * (1 if i else -1)
-	model.rotation.x = -1.3 if hp <= 0 else (-0.12 if enemy else 0.0)
+		arms[i].rotation.x = -0.22+0.26*sin(step+i*PI) if enemy else -0.13
+	model.rotation.x = -1.3 if hp <= 0 else (-0.115 if enemy else 0.0)
 	model.position.y = 0.14 if hp <= 0 else absf(sin(step))*0.035
 
 func walk(dt: float):
@@ -137,7 +175,7 @@ func walk(dt: float):
 	move_and_slide()
 
 func pack() -> Array:
-	return [position,rotation.y,hp,points,kills,weapon,secondary,magazines,tier,offer,quality,sold,shots,hit,reload_time,hurt]
+	return [position,rotation.y,hp,points,kills,weapon,secondary,magazines,tier,offer,quality,sold,shots,hit,reload_time,hurt,patches,patch_time]
 
 func unpack(s: Array):
 	target = s[0]
@@ -155,3 +193,5 @@ func unpack(s: Array):
 	hit = s[13]
 	reload_time = s[14]
 	hurt = s[15]
+	patches = s[16]
+	patch_time = s[17]
