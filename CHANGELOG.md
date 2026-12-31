@@ -1,5 +1,9 @@
 # Unreleased
 
+## Blender Bandrunner
+
+- Rebuilt the Bandrunner in Blender with a protected optic, separate magazine and slide, and a textured finish. First person, wall rack and Night Shift use the same model. Weapon stats are unchanged.
+
 ## Relay Nine graphics pass 6
 
 - Wall racks display the actual Bandrunner and Hatchjaw. Powered Night Shift projects each player's own offer in its rarity color. Aegis Foundry now has a segmented induction ring, capacitor stacks and an animated plasma field. Pricing, weapon balance and collisions are unchanged.

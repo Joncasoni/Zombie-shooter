@@ -90,6 +90,9 @@ func shell(pos: Vector3,w: float,h: float,d: float,c: float,paint: Color,mount: 
 
 func build(gun: int,tier: int):
 	add_child(slider)
+	if gun==1:
+		bandrunner()
+		return
 	var d: float = LENGTH[gun]
 	var trim: Color = Plasma.COLORS[gun]
 	var paint: Color = CASING[gun]
@@ -150,7 +153,6 @@ func build(gun: int,tier: int):
 	load_pack(gun,trim)
 	match gun:
 		0: pip_details(trim)
-		1: bandrunner(trim,paint)
 		2: hatchjaw(trim,paint)
 		3: chattercoil(trim,paint)
 		4: fartrace(trim,paint)
@@ -232,41 +234,66 @@ func load_pack(gun: int,trim: Color):
 		shell(Vector3(0,-0.081,mag_rest.z),dims.x+0.026,0.073,dims.z+0.021,0.013,BLACK)
 		shell(Vector3(0,-0.113,mag_rest.z),dims.x+0.03,0.018,dims.z+0.023,0.007,STEEL)
 
-func bandrunner(trim: Color,paint: Color):
-	# Narrow split handguard, green induction coils and a protected aperture sight.
-	shell(Vector3(0,-0.077,-0.372),0.118,0.092,0.165,0.019,BLACK)
-	shell(Vector3(0,-0.005,-0.429),0.114,0.121,0.287,0.021,INK)
-	barrel(Vector3(0,0,-0.575),0.066,0.037,paint)
-	barrel(Vector3(0,0,-0.605),0.054,0.02,STEEL)
-	for j in 5:
-		barrel(Vector3(0,0,-0.189-0.021*j),0.062,0.011,trim,true)
-	for side in [-1.0,1.0]:
-		var s := float(side)
-		shell(Vector3(0.059*s,0.011,-0.259),0.033,0.102,0.166,0.011,paint)
-		barrel(Vector3(0.069*s,0.05,-0.259),0.011,0.162,BLACK)
-		barrel(Vector3(0.069*s,0.05,-0.176),0.006,0.006,COPPER)
-		shell(Vector3(0.053*s,0.019,-0.438),0.033,0.082,0.243,0.012,paint)
-		for i in 7:
-			var z := -0.342-i*0.029
-			box(Vector3(0.07*s,0.023,z),Vector3(0.006,0.041,0.017),INK).rotation.x = -0.32
-			box(Vector3(0.073*s,0.026,z),Vector3(0.003,0.021,0.006),trim,true).rotation.x = -0.32
-			shell(Vector3(0.053*s,0.061,z),0.024,0.008,0.015,0.003,BLACK)
-		shell(Vector3(s*0.061,-0.02,-0.081),0.022,0.034,0.179,0.008,paint,slider)
-		barrel(Vector3(s*0.066,0.023,-0.081),0.01,0.171,BLACK,false,slider)
-		barrel(Vector3(s*0.066,0.023,0.006),0.005,0.005,trim,true,slider)
-		shell(Vector3(s*0.051,0.051,-0.085),0.032,0.025,0.152,0.01,paint,slider)
-	# Frame the reticle at the sight line, leaving the central target clear.
-	for i in 10:
-		var angle := i*TAU/10.0
-		var radial := Vector3(sin(angle),cos(angle),0)
-		var at := Vector3(0,0.104,-0.09)+radial*0.05
-		shell(at,0.036,0.014,0.046,0.004,BLACK).rotation.z = -angle
-		shell(at+Vector3.BACK*0.023,0.031,0.009,0.005,0.002,STEEL).rotation.z = -angle
-		if i in [2,5,8]:
-			box(at+Vector3.BACK*0.027,Vector3(0.015,0.004,0.002),trim,true).rotation.z = -angle
-	shell(Vector3(0,0.061,-0.422),0.045,0.013,0.274,0.005,GRAPHITE)
-	for k in 11:
-		shell(Vector3(0,0.071,-0.31-k*0.023),0.046,0.012,0.013,0.004,STEEL)
+# Keep the finish fixed to each independently moving part. The runtime
+# override leaves the editable Blender materials and source GLB untouched.
+static var band_finishes := {}
+
+func band_finish(source: StandardMaterial3D) -> StandardMaterial3D:
+	if source.resource_name in ["glow","ink","rubber"]:
+		return source
+	if not band_finishes.has(source):
+		var paint := source.duplicate() as StandardMaterial3D
+		paint.uv1_triplanar = true
+		paint.uv1_scale = Vector3.ONE*5.6
+		paint.uv1_triplanar_sharpness = 6
+		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		paint.albedo_texture = preload("res://art/armory/patina.webp")
+		paint.roughness = 0.93
+		paint.roughness_texture = preload("res://art/armory/scuffs.webp")
+		paint.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		paint.normal_enabled = true
+		paint.normal_texture = preload("res://art/armory/metal_normal.webp")
+		paint.normal_scale = 0.52
+		band_finishes[source] = paint
+	return band_finishes[source]
+
+func bandrunner():
+	# Blender exports each finish with its joint prefix and a shared origin.
+	# Offset only the magazine to reuse the hand and reload animation pivots.
+	magazine = Node3D.new()
+	pump_grip = Node3D.new()
+	add_child(magazine)
+	add_child(pump_grip)
+	mag_rest = Vector3(0,-0.155,-0.208)
+	magazine.position = mag_rest
+	var imported := preload("res://art/armory/bandrunner.glb").instantiate()
+	for piece in imported.get_children():
+		if not piece is MeshInstance3D:
+			continue
+		var mount: Node3D = self
+		if piece.name.begins_with("Slide_"):
+			mount = slider
+		elif piece.name.begins_with("Magazine_"):
+			mount = magazine
+			piece.position -= mag_rest
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The rack and vending preview batch pieces by material override.
+		piece.material_override = band_finish(piece.mesh.surface_get_material(0))
+		piece.owner = null
+		piece.reparent(mount,false)
+	imported.free()
+	var mark := Label3D.new()
+	mark.text = "BAND  32"
+	mark.font_size = 64
+	mark.pixel_size = 0.00019
+	mark.outline_size = 0
+	mark.modulate = Color("cfeddf")
+	mark.position = Vector3(0,0.013,0.037)
+	slider.add_child(mark)
+	for i in 6:
+		var x := (i-2.5)*0.011
+		box(Vector3(x,-0.009,0.037),Vector3(0.009,0.017,0.002),GRAPHITE,false,slider)
+		cells.append(box(Vector3(x,-0.009,0.039),Vector3(0.006,0.013,0.002),Plasma.COLORS[1],true,slider))
 
 func hatchjaw(trim: Color,paint: Color):
 	# Two parallel accelerator banks, chunky scalloped pump and twin pressure caps.

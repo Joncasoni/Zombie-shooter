@@ -19,6 +19,11 @@ func run():
 		var gun := Armory.new()
 		root.add_child(gun)
 		gun.build(index,0)
+		if index==1:
+			check(gun.has_node("Frame_jade") and gun.slider.has_node("Slide_steel"),"Blender frame and slide attached")
+			check(gun.magazine.has_node("Magazine_rubber") and gun.cells.size()==6,"Blender magazine and charge display")
+			gun.show_charge(0.5,0)
+			check(gun.cells[2].visible and not gun.cells[3].visible,"half charge")
 		var hands := Hands.new(gun,index)
 		hands.animate(0.1,false,0,false,HIP,0)
 		var rest := gun.transform
