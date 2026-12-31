@@ -198,10 +198,18 @@ func remove_player(id: int):
 		input_age.erase(id)
 
 var elite_budget := 0
+var oracle_pending := false
+
+func needle_round() -> bool:
+	return wave%20==10
+
+func oracle_round() -> bool:
+	return wave>0 and wave%20==0
 
 func next_wave():
 	wave += 1
-	elite_budget = mini(6,players.size()+int(wave/10.0)) if wave%5==0 else 0
+	elite_budget = mini(6,players.size()+int(wave/10.0)) if wave%5==0 and not needle_round() and not oracle_round() else 0
+	oracle_pending = oracle_round()
 	countdown = 7 if wave>1 else 5
 	remaining = 4+2*players.size()+(wave-1)*(2+players.size())
 	spawn_delay = 0
@@ -260,6 +268,8 @@ func broadcast_state():
 	for id in infected:
 		var z: Actor = infected[id]
 		horde[id] = [z.position,z.rotation.y,z.species,maxf(z.cooldown,0.0),z.hp]
+		if z.eclipse:
+			horde[id].append_array([z.eclipse.phase,z.boss_max_hp])
 	var loot := {}
 	for id in drops:
 		var item: Pickup = drops[id]
@@ -341,6 +351,9 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 		infected[id].rotation.y = data[1]
 		infected[id].cooldown = data[3]
 		infected[id].hp = data[4]
+		if infected[id].eclipse:
+			infected[id].eclipse.phase = data[5]
+			infected[id].boss_max_hp = data[6]
 
 func _physics_process(dt: float):
 	if not active or not final_scores.is_empty():
@@ -809,7 +822,15 @@ func breaches(dt: float,live: Array):
 			var z := spawn_at(Station.VENTS[i],true)
 			z.rotation.y = PI if z.position.z<0 else 0
 			z.hp = 120+9*(wave-1)
-			if elite_budget>0:
+			if oracle_pending:
+				oracle_pending = false
+				z.specialize(Actor.Species.ORACLE)
+				z.hp *= 12+6*(players.size()-1)
+				z.boss_max_hp = z.hp
+			elif needle_round():
+				z.specialize(Actor.Species.NEEDLEBACK)
+				z.hp = roundi(z.hp*0.75)
+			elif elite_budget>0:
 				var heavy := elite_budget%2==0
 				z.specialize(Actor.Species.WARDEN if heavy else Actor.Species.SIPHON)
 				z.hp = roundi(z.hp*(2.2 if heavy else 1.45))
@@ -837,10 +858,30 @@ func chase(z: Actor,live: Array,dt: float):
 	if not prey:
 		z.velocity = Vector3.ZERO
 		return
+	if z.eclipse and z.eclipse.tick(dt,prey,live):
+		z.velocity = Vector3.ZERO
+		z.cooldown = maxf(z.cooldown-dt,0)
+		return
 	if z.prey_id!=prey.get_instance_id():
 		z.prey_id = prey.get_instance_id()
 		z.path.clear()
 		z.path_time = 0
+	# During the tell, the facing direction is locked. A missed sting still
+	# consumes recovery time. The existing replicated cooldown drives the rig.
+	if z.species==Actor.Species.NEEDLEBACK and z.cooldown>Actor.STRIKE_INTERVAL:
+		z.cooldown -= dt
+		z.velocity = Vector3.ZERO
+		if z.cooldown<=Actor.STRIKE_INTERVAL:
+			for candidate: Actor in live:
+				var offset := candidate.position-z.position
+				if candidate.hp<=0 or offset.length()>1.65 or not clear_path(z,candidate):
+					continue
+				if -z.basis.z.dot(offset.normalized())>0.8:
+					candidate.take_hit(34)
+					if candidate.hp==0:
+						candidate.down(BLEED_SECONDS if players.size()>1 else 0.0)
+					break
+		return
 	z.cooldown -= dt
 	z.path_time -= dt
 	var delta := prey.position-z.position
@@ -848,7 +889,9 @@ func chase(z: Actor,live: Array,dt: float):
 		z.path_time = 0
 		if delta.slide(Vector3.UP).length_squared()>0.001:
 			z.rotation.y = atan2(-delta.x,-delta.z)
-		if z.cooldown<=0 and prey.hp>0:
+		if z.cooldown<=0 and z.species==Actor.Species.NEEDLEBACK:
+			z.cooldown = Actor.STRIKE_INTERVAL+Actor.STING_WINDUP
+		elif z.cooldown<=0 and prey.hp>0:
 			prey.take_hit(34)
 			if prey.hp==0:
 				prey.down(BLEED_SECONDS if players.size()>1 else 0.0)
@@ -875,7 +918,11 @@ func chase(z: Actor,live: Array,dt: float):
 	if dir.length()>0.1:
 		z.rotation.y = atan2(-dir.x,-dir.z)
 	var speed := minf(4.55,1.37+wave*0.12)
-	if z.species==Actor.Species.SIPHON:
+	if z.species==Actor.Species.NEEDLEBACK:
+		speed = minf(6.3,speed*1.88)
+	elif z.species==Actor.Species.ORACLE:
+		speed = minf(2.7,speed*0.6)
+	elif z.species==Actor.Species.SIPHON:
 		speed = minf(5.45,speed*1.45)
 	elif z.species==Actor.Species.WARDEN:
 		speed *= 0.85

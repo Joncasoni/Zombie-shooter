@@ -38,7 +38,11 @@ Use this version on every computer. The network format has changed.
 
 Sprint lasts four seconds. Crouch during a grounded sprint to spend 0.6 seconds of stamina on a slide. Hold crouch to finish low. Stamina starts recovering after 0.85 seconds off sprint. Three quick hits down a healthy player. After 2.8 seconds without a hit, health recovers at 28 HP per second. Another hit restarts the delay.
 
-Every fifth round mixes in stronger aliens. Cyan Siphons drain stamina on contact. Magenta Wardens accelerate ordinary Hunters within five metres and line of sight by 30%. Solo introduces the Siphon on round 5 and both on round 10. Every round adds 9 base HP and 0.12 m/s to Hunters until speed caps at 4.55 m/s. There is no final round.
+Every fifth round is a special encounter. Cyan Siphons drain stamina on contact. Magenta Wardens accelerate ordinary Hunters within five metres and line of sight by 30%. Solo introduces the Siphon on round 5 and both on round 15. Every round adds 9 base HP and 0.12 m/s to Hunters until speed caps at 4.55 m/s. There is no final round.
+
+On rounds 10, 30, 50 and every 20 rounds thereafter, only Needlebacks emerge. Sidestep during the half-second tail windup. On rounds 20, 40, 60 and every 20 rounds thereafter, one Eclipse Oracle leads regular Hunters. Shoot its central eye and duck or take cover during the sweep. The final kill on either encounter still awards Max Ammo.
+
+For solo encounter testing in Godot, open `tests/round_10.tscn` or `tests/round_20.tscn` and press F6. These previews begin with a Bandrunner, shield, 10,000 points, power and open doors. F5 starts the normal game.
 
 The breaker at the far wall of Power Hall restores lighting there and in Long Range and enables Night Shift and the Aegis Foundry shield dispenser for the squad. Use E or X. Wall buys and doors work even when the grid is offline.
 

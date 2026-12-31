@@ -1,5 +1,10 @@
 # Unreleased
 
+## Relay Nine special encounters
+
+- Added Needleback-only rounds at 10, 30, 50 and onward, plus one Eclipse Oracle with Hunters every twentieth round. The boss has a shootable eye and a sweeping beam.
+- Added solo preview scenes for rounds 10 and 20. Preserved the full Blender concept catalog.
+
 ## Relay Nine graphics pass 9
 
 - Rebuilt Hunters, Siphons and Wardens with articulated Blender models, new shell finishes, moving elbows and planted feet. Attack timing, collision capsules and round composition are unchanged.

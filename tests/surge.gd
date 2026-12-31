@@ -78,7 +78,7 @@ func run():
 	check(g.elite_budget==0,"ordinary round")
 	g.wave = 99
 	g.next_wave()
-	check(g.elite_budget>0 and g.remaining>0,"round 100")
+	check(g.oracle_pending and g.remaining>1,"round 100 includes Oracle and regular aliens")
 	g.leave()
 	await physics_frame
 	g.begin("solo")

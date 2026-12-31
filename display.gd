@@ -39,6 +39,7 @@ var invert := CheckBox.new()
 var bumpers := CheckBox.new()
 var hud := Control.new()
 var wave := Label.new()
+var boss_status := Label.new()
 var vitals := Label.new()
 var field := Label.new()
 var ammo := Label.new()
@@ -134,6 +135,12 @@ func setup(session):
 	text(wave,hud,"",18)
 	plate(wave,Color("ff8958"))
 	wave.position = Vector2(26,20)
+	text(boss_status,hud,"",17)
+	plate(boss_status,Color("ff45aa"))
+	boss_status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	boss_status.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	boss_status.position.y = 66
+	boss_status.hide()
 	text(vitals,hud,"",19)
 	plate(vitals,Color("58d9ff"))
 	vitals.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -606,7 +613,19 @@ func update_display(p: Actor,dt: float):
 		wave.text += controls.label_for("launch",false)+" / "+controls.label_for("launch",true)+" to start" if multiplayer.is_server() else "Waiting for host"
 	if game.countdown>0:
 		wave.text += "    •    %ds"%ceili(game.countdown)
-	if game.wave>0 and game.wave%5==0:
+	boss_status.hide()
+	if game.needle_round():
+		wave.text += "    /    NEEDLEBACKS"
+	elif game.oracle_round():
+		for z in game.infected.values():
+			if z.eclipse and z.boss_max_hp>0:
+				var percent := ceili(100.0*z.hp/z.boss_max_hp)
+				boss_status.text = "ECLIPSE ORACLE   /   %d%%"%percent
+				if z.eclipse.phase>0:
+					boss_status.text += "   /   DUCK"
+				boss_status.show()
+				break
+	elif game.wave>0 and game.wave%5==0:
 		wave.text += "    /    SURGE"
 	vitals.text = "%d HP    /    %d KILLS\n%d PTS"%[p.hp,p.kills,p.points]
 	var stance := "SLIDE" if p.slide_left>0 else ("LOW" if p.crouched else "SPRINT")
@@ -625,6 +644,7 @@ func update_display(p: Actor,dt: float):
 		rounds = "OUT OF AMMO"
 	if p.infinite_time>0:
 		rounds = "UNLIMITED"
+	bonus.position.y = 109 if boss_status.visible else 66
 	bonus.text = ""
 	if p.infinite_time>0:
 		bonus.text = "INFINITE AMMO    %ds"%ceili(p.infinite_time)

@@ -9,13 +9,23 @@ def runner(which):
     elif which == 3:
         # Telson arches from pelvis to a point above the brow.
         arch=[(0,.93,.16),(0,1.02,.59),(0,1.36,.843),(0,1.79,.76),(0,2.041,.48),(0,2.106,.13),(0,2.087,-.19)]
-        tube('Body','skin',arch,[.121,.11,.095,.086,.084,.076,.074],1.,10)
+        # Split at the overlapping armored joints for the playable variant.
+        def segment(index):
+            return ('Tail','Arch','Sting')[index] if articulated else 'Body'
+        def local(index,p):
+            base=arch[(0,2,6)[index]] if articulated else (0,0,0)
+            return tuple(a-b for a,b in zip(p,base))
+        radii=[.121,.11,.095,.086,.084,.076,.074]
+        for index,part in enumerate([slice(0,3),slice(2,7)]):
+            tube(segment(index),'skin',[local(index,p) for p in arch[part]],radii[part],1.,10)
         for i,p in enumerate(arch[1:]):
-            oval('Body','shell',p,(.145-i*.007,.134,.145))
-            oval('Body','vein',(0,p[1]+.029,p[2]),(.151-i*.007,.049,.128))
-        oval('Body','dark',(0,2.058,-.229),(.137,.138,.182))
-        oval('Body','glow',(0,2.072,-.299),(.111,.112,.143))
-        tube('Body','bone',[(0,2.058,-.25),(0,2.041,-.426),(0,1.95,-.543),(0,1.771,-.603)],[.089,.072,.041,.001],.83,10)
+            index=0 if i<1 else (1 if i<5 else 2)
+            oval(segment(index),'shell',local(index,p),(.145-i*.007,.134,.145))
+            oval(segment(index),'vein',local(index,(0,p[1]+.029,p[2])),(.151-i*.007,.049,.128))
+        oval(segment(2),'dark',local(2,(0,2.058,-.229)),(.137,.138,.182))
+        oval(segment(2),'glow',local(2,(0,2.072,-.299)),(.111,.112,.143))
+        hook=[(0,2.058,-.25),(0,2.041,-.426),(0,1.95,-.543),(0,1.771,-.603)]
+        tube(segment(2),'bone',[local(2,p) for p in hook],[.089,.072,.041,.001],.83,10)
 
     for s,suffix in [(-1,'L'),(1,'R')]:
         def sweep(m,p,r,f=1.,j='Body',n=8):

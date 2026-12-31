@@ -1,11 +1,13 @@
 """Round 20 studies. Each silhouette fits the same ten-centimetre grid."""
 from math import pi, sin, cos
 
+joint="Halo" if articulated else "Body"
+
 def sweep(mat,pts,rs,flat=1,n=10):
-    tube('Body',mat,pts,rs,flat,n)
+    tube(joint,mat,pts,rs,flat,n)
 
 def egg(mat,p,r):
-    oval('Body',mat,p,r)
+    oval(joint,mat,p,r)
 
 def eye(x,y,z,r):
     egg('edge',(x,y,z),(1.28*r,1.15*r,.92*r))
@@ -30,6 +32,7 @@ if concept==0:
         sweep('vein',[(x,2.427,.12),(x*.75,2.04,.23),(x*1.26,1.814,.23),(x*.92,1.45,.09)],
               [.039,.031,.014,.003])
 
+joint="Body"
 for s in (-1,1):
     def p(x,y,z): return (x*s,y,z)
     def side(mat,pts,r,flat=1,n=10):

@@ -22,10 +22,10 @@ The textures patina.webp, scuffs.webp and metal_normal.webp in art/armory are ad
 
 ## Relay Nine creatures
 
-Run from the project root with Blender 4.3.2. This rebuilds the three editable models and runtime exports, overwriting hand edits.
+Run from the project root with Blender 4.3.2. This rebuilds the five editable models and runtime exports, overwriting hand edits.
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 -P tools/blender/brood.py -- hunter siphon warden
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/brood.py -- hunter siphon warden needleback oracle
 godot --headless --editor --quit
 godot --headless --script tests/brood.gd
 ```
@@ -39,4 +39,4 @@ blender -b --factory-startup --python-exit-code 1 -P tools/blender/brood.py -- b
 godot --rendering-method gl_compatibility --resolution 832x960 --script tools/blender/preview_brood.gd
 ```
 
-The concept numbers in the presentation start at one. The Blender filenames start at zero. None of these ten studies is in the spawn pool.
+The concept numbers in the presentation start at one. The Blender filenames start at zero. Needleback (runner3) and Eclipse Oracle (boss0) have playable variants with extra rig segments. The other eight are reserved for future maps. All ten preview models can still be regenerated.

@@ -4,7 +4,7 @@ const SKIN := Color("928976")
 const DARK := Color("20252a")
 const UNIFORM := Color("485f68")
 const CROUCH := 512
-enum Species { HUNTER, SIPHON, WARDEN }
+enum Species { HUNTER, SIPHON, WARDEN, NEEDLEBACK, ORACLE }
 var species := Species.HUNTER
 var stamina := 4.0
 var recovery := 0.0
@@ -563,7 +563,7 @@ func animate(dt: float, _speed: float):
 	stride_blend = move_toward(stride_blend,clampf(distance/maxf(dt,0.001)/(1.25 if enemy else 3.7),0,1),dt*8)
 	var cadence := 3.65
 	if enemy:
-		cadence = 4.91 if species==Species.SIPHON else 4.13
+		cadence = 4.91 if species in [Species.SIPHON,Species.NEEDLEBACK] else 4.13
 	step = fmod(step+distance*cadence,TAU)
 	var sway := sin(step)*stride_blend
 	var bounce := absf(cos(step))*stride_blend
@@ -620,10 +620,15 @@ var fall_side := 1.0
 var last_hp := -1
 const HIP := Vector3(0,0.848,0.044)
 const STRIKE_INTERVAL := 1.12
+const STING_WINDUP := 0.48
+var tail: Node3D
+var halo: Node3D
+var eclipse: Node3D
+var boss_max_hp := 0
 
 func animate_alien(dt: float, pulse: float):
-	var heavy := species==Species.WARDEN
-	var swift := species==Species.SIPHON
+	var heavy := species in [Species.WARDEN,Species.ORACLE]
+	var swift := species in [Species.SIPHON,Species.NEEDLEBACK]
 	if last_hp>hp:
 		flinch = 1.0
 	last_hp = hp
@@ -635,8 +640,13 @@ func animate_alien(dt: float, pulse: float):
 	var elapsed := STRIKE_INTERVAL-cooldown
 	# An initial rake, then a visible windup before the next contact.
 	var duration := 0.57 if heavy else (0.29 if swift else 0.42)
-	var strike := 1.0-smoothstep(0.015,duration,elapsed)
+	var strike := 1.0-smoothstep(0.015,duration,elapsed) if elapsed>=0 else 0.0
 	var coil := smoothstep(0.0,0.21,cooldown)*(1.0-smoothstep(0.21,0.42,cooldown))
+	if tail:
+		coil = smoothstep(0.0,0.3,STING_WINDUP+elapsed) if elapsed<0 else 0.0
+		tail.rotation = Vector3(0.22*coil-0.36*strike,arc*0.09,0.04*pulse)
+		tail.get_child(0).rotation.x = 0.28*coil+0.34*strike
+		tail.get_child(0).get_child(0).rotation.x = 0.31*coil-0.36*strike
 	var sweep := sin(PI*clampf(elapsed/duration,0.0,1.0))
 	var bank := arc*(0.092 if heavy else 0.048)
 	var pitch_angle := -0.06 if heavy else (-0.23 if swift else -0.115)
@@ -647,6 +657,10 @@ func animate_alien(dt: float, pulse: float):
 	model.rotation = Vector3(pitch_angle,twist,bank-0.045*flinch)
 	var hips := HIP+Vector3(-bank*0.47,(plant-0.94*stride_blend)*(0.094 if heavy else 0.085)-0.052*strike,0)
 	model.position = hips-model.basis*HIP
+	if halo:
+		# Keep the eye socket aligned with its separate hit shape during lunges.
+		halo.transform = model.transform.affine_inverse()
+		eclipse.sync_visual()
 	skull.rotation = Vector3(-pitch_angle*0.63+0.15*coil-0.22*sweep+kick,-twist*0.66,0.04*pulse-bank)
 	brood_material.set_shader_parameter("flare",0.1*pulse+0.57*coil+0.75*kick)
 	skull.position.z = -0.18-(0.22 if swift else 0.08)*strike
@@ -671,8 +685,13 @@ func animate_alien(dt: float, pulse: float):
 
 func collapse(dt: float) -> bool:
 	fall_time += dt
-	var heavy := species==Species.WARDEN
-	var swift := species==Species.SIPHON
+	if eclipse:
+		eclipse.hide()
+		halo.transform = halo.transform.interpolate_with(Transform3D.IDENTITY,minf(1.0,dt*8.0))
+	if tail:
+		tail.rotation.x += dt*1.4
+	var heavy := species in [Species.WARDEN,Species.ORACLE]
+	var swift := species in [Species.SIPHON,Species.NEEDLEBACK]
 	var t := clampf(fall_time/(0.83 if heavy else (0.49 if swift else 0.64)),0,1)
 	var buckle := smoothstep(0.02,0.73,t)
 	var land := smoothstep(0.17,0.84,t)
@@ -796,10 +815,10 @@ func spur(parent: Node3D, start: Vector3, end: Vector3, base: float, tip: float,
 	mesh.quaternion = Quaternion(Vector3.UP,start.direction_to(end))
 	parent.add_child(mesh)
 
-const BROOD = [preload("res://art/creatures/hunter.glb"),preload("res://art/creatures/siphon.glb"),preload("res://art/creatures/warden.glb")]
-const SHELL_COLORS = [Color("384758"),Color("1d4a51"),Color("4c3a54")]
-const TISSUE_COLORS = [Color("4c2126"),Color("21505c"),Color("461f37")]
-const SIGNAL_COLORS = [Color("ff6818"),Color("24edff"),Color("ff38ab")]
+const BROOD = [preload("res://art/creatures/hunter.glb"),preload("res://art/creatures/siphon.glb"),preload("res://art/creatures/warden.glb"),preload("res://art/creatures/needleback.glb"),preload("res://art/creatures/oracle.glb")]
+const SHELL_COLORS = [Color("384758"),Color("1d4a51"),Color("4c3a54"),Color("615478"),Color("514964")]
+const TISSUE_COLORS = [Color("4c2126"),Color("21505c"),Color("461f37"),Color("341d4f"),Color("422a4f")]
+const SIGNAL_COLORS = [Color("ff6818"),Color("24edff"),Color("ff38ab"),Color("ee68ff"),Color("ff45aa")]
 var brood_material: ShaderMaterial
 var forearms: Array[Node3D] = []
 var feet: Array[Node3D] = []
@@ -809,11 +828,29 @@ func specialize(kind: int):
 		return
 	if brood_material:
 		model.get_child(0).free()
+		tail = null
+		halo = null
+		if eclipse:
+			eclipse.free()
+			eclipse = null
+			get_node("EyeHit").free()
 	species = kind
 	var rig: Node3D = BROOD[kind].instantiate()
 	model.add_child(rig)
 	var body := rig.get_node("Body")
 	skull = body.get_node("Skull")
+	if kind==Species.NEEDLEBACK:
+		tail = body.get_node("Tail")
+	elif kind==Species.ORACLE:
+		halo = body.get_node("Halo")
+		var eye_hit := CollisionShape3D.new()
+		eye_hit.name = "EyeHit"
+		eye_hit.shape = SphereShape3D.new()
+		eye_hit.shape.radius = 0.36
+		eye_hit.position = Vector3(0,2.43,-0.17)
+		add_child(eye_hit)
+		eclipse = preload("res://eclipse.gd").new()
+		add_child(eclipse)
 	mandibles.assign([skull.get_node("JawL"),skull.get_node("JawR")])
 	arms = [body.get_node("ArmL"),body.get_node("ArmR")]
 	legs.assign([body.get_node("LegL"),body.get_node("LegR")])
@@ -835,9 +872,9 @@ func place_foot(i: int, swing: float, lift: float):
 	var thigh := legs[i]
 	var calf := shins[i]
 	var hip := model.transform*thigh.position
-	var stride := 0.32 if species==Species.SIPHON else 0.38
+	var stride := 0.32 if species in [Species.SIPHON,Species.NEEDLEBACK] else 0.38
 	var forward := hip.z+stride*swing
-	var drop := hip.y-0.083-lift*(0.105 if species==Species.WARDEN else 0.155)
+	var drop := hip.y-0.083-lift*(0.105 if species in [Species.WARDEN,Species.ORACLE] else 0.155)
 	var reach := clampf(Vector2(forward,drop).length(),0.36,0.85)
 	const UPPER := 0.37643
 	const LOWER := 0.47675

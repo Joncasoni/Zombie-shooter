@@ -12,7 +12,7 @@ func _initialize():
 	run.call_deferred()
 
 func run():
-	for kind in 3:
+	for kind in 5:
 		var alien := Actor.new()
 		alien.setup(true)
 		root.add_child(alien)
@@ -22,7 +22,7 @@ func run():
 		check(original==alien.skull and alien.model.get_child_count()==1,"one rig per spawn")
 		check(is_equal_approx(alien.collider.shape.height,1.85) and is_equal_approx(alien.collider.shape.radius,0.34),"collision capsule")
 		var parts := alien.model.find_children("*","MeshInstance3D",true,false)
-		check(parts.size()==14,"complete skeleton")
+		check(parts.size()==[14,14,14,17,15][kind],"complete skeleton")
 		for piece in parts:
 			check(piece.mesh.get_surface_count()==1 and piece.material_override==alien.brood_material,"single surface per segment")
 		for frame in 90:

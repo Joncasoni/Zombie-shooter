@@ -67,26 +67,41 @@ def build(name):
     global data
     bpy.ops.wm.read_factory_settings(use_empty=True)
     preview=name.startswith(('boss','runner'))
-    if preview:
+    needle=name=="needleback"
+    joints=rig.copy()
+    oracle=name=="oracle"
+    if oracle:
+        kind,group,concept=2,"boss",0
+        joints["Halo"]=("Body",(0,0,0))
+    elif needle:
+        joints["Tail"]=("Body",(0,.93,.16))
+        joints["Arch"]=("Tail",(0,.43,.683))
+        joints["Sting"]=("Arch",(0,.727,-1.033))
+        kind,group,concept=0,"runner",3
+    elif preview:
         concept=int(name[-1])
         group=name[:-1]
         kind=([2,0,1,0,2] if group=='boss' else [1,0,1,0,1])[concept]
     else:
         kind=species.index(name)
-    data={j:([],[],[]) for j in rig}
+    data={j:([],[],[]) for j in joints}
     for module in ['thorax','limbs','skull']:
         script=(folder/(module+'.py')).read_text()
-        exec(script,dict(kind=kind,tube=tube,oval=oval,skip_mantle=preview and group=="runner"))
-    if preview:
-        exec((folder/(group+'_concepts.py')).read_text(),dict(kind=kind,concept=concept,tube=tube,oval=oval))
+        exec(script,dict(kind=kind,tube=tube,oval=oval,skip_mantle=(preview or needle) and group=="runner"))
+    if preview or needle or oracle:
+        exec((folder/(group+'_concepts.py')).read_text(),dict(kind=kind,concept=concept,tube=tube,oval=oval,articulated=needle or oracle))
     colors=['3c505b','83959b','632d3e','f6e6bd',['ff6d14','24eaff','ff2da8'][kind],'100d19','bf5335']
+    if needle:
+        colors=["615478","9791af","341d4f","f6e6bd","ee68ff","100d19","bf53bb"]
+    if oracle:
+        colors=["514964","9791af","422a4f","f6e6bd","ff45aa","100d19","bf5385"]
     mats=[]
     for label,rgb in zip(paints,colors):
         mat=bpy.data.materials.new(label)
         mat.diffuse_color=tuple((v/255)**2.2 for v in bytes.fromhex(rgb))+(1,)
         mats.append(mat)
     objs={}
-    for j,(parent,offset) in rig.items():
+    for j,(parent,offset) in joints.items():
         verts,faces,ids=data[j]
         assert verts,j
         mesh=bpy.data.meshes.new(j)
