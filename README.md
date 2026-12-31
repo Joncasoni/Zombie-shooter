@@ -6,6 +6,8 @@
 
 Choose **Gun Game** and select Easy, Medium, or Hard for a solo match against three bots. For a human free-for-all, choose **Host LAN**. Friends on the same build use **Join squad or Gun Game** and the host IP. With 2–4 players connected, the host presses F or D-pad up.
 
+Easy bots get a 20% chance to swing once per close encounter. Medium bots can interrupt a long reload or finish a wounded opponent. Hard bots also look for chances to ambush rivals and demote the leader. Their knife rush lasts at most 0.45 seconds. All bots use the same reach and damage as players and wait 4.5 seconds between regular knife attempts. The final sword has its own swing timing.
+
 Everyone starts with a Pip-9. Each gun kill gives you the next weapon. After Null Choir, clear the four stages below. Finish with a sword kill to win. Gun Game uses separate damage values for players and bots. A full-health player can survive any single body shot, including a point-blank shotgun blast. Longwatch and Arcstring can still score one-hit headshots. Regular knives deal 25 damage. A knife kill counts on the scoreboard and knocks the victim back one weapon, down to the Pip-9. The attacker keeps their current gun. Respawns take three seconds and favor the point farthest from the nearest living opponent. Reload as usual with unlimited reserve ammo. All doors start open and everyone has pressure access. There are no aliens, pickups, or purchases.
 
 | Stage | Weapon | How it plays |

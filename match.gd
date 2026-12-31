@@ -44,6 +44,8 @@ const ARENA_STARTS = [
 	Vector3(0,0.1,18), Vector3(-4,4.1,-18)
 ]
 const RESPAWN_DELAY := 3.0
+const KNIFE_REACH := 1.65
+const ARENA_KNIFE_DAMAGE := 25
 # Body damage per projectile, in stage order. Shotguns fire 8 and 9 pellets.
 # At 100 HP the sustained guns take roughly 1.6–2.0 s of uninterrupted hits.
 const ARENA_POWER := [14,5,5,4,17,4,6,6,82,90,64]
@@ -902,7 +904,7 @@ func advance_drops(dt: float):
 func knife_contact(p: Actor):
 	var forward := -p.basis.z
 	var best: Actor
-	var distance := 3.15 if p.sword_active else 1.65
+	var distance := 3.15 if p.sword_active else KNIFE_REACH
 	var targets := players if gun_game else infected
 	for z: Actor in targets.values():
 		if z==p or z.dead:
@@ -925,7 +927,7 @@ func knife_contact(p: Actor):
 	if best:
 		if gun_game:
 			var sword := p.weapon==Actor.SWORD
-			arena_damage(p,best,Actor.WEAPONS[Actor.SWORD][1] if sword else 25,not sword)
+			arena_damage(p,best,Actor.WEAPONS[Actor.SWORD][1] if sword else ARENA_KNIFE_DAMAGE,not sword)
 			return
 		best.hp -= 120
 		p.hit += 1

@@ -14,6 +14,11 @@ var strafe := 0.0
 var change_side := 0.0
 var error := Vector2.ZERO
 var goal := Vector3.ZERO
+var knife_cooldown := 0.0
+var easy_checked := false
+var rush_left := 0.0
+var rush_cooldown := 0.0
+var leader_stage := 0
 
 func _init(level: int):
 	skill = level
@@ -23,6 +28,10 @@ func sees(p: Actor, other: Actor) -> bool:
 	return p.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 func decide(game,p: Actor):
+	leader_stage = 0
+	if skill==2:
+		for rival: Actor in game.players.values():
+			leader_stage = maxi(leader_stage,rival.weapon)
 	var choice: Actor
 	var score := INF
 	for other: Actor in game.players.values():
@@ -34,6 +43,8 @@ func decide(game,p: Actor):
 			priority += randf_range(0,6)
 		elif skill==2:
 			priority += other.hp*0.06
+			if p.weapon!=Actor.SWORD and knife_cooldown<=0 and distance<3.25 and other.weapon==leader_stage and other.weapon>p.weapon and other.hp<=game.ARENA_KNIFE_DAMAGE:
+				priority -= 6
 		if other==target:
 			priority -= 4
 		if priority<score:
@@ -41,6 +52,8 @@ func decide(game,p: Actor):
 			choice = other
 	if target!=choice:
 		reaction = REACTION[skill]
+		easy_checked = false
+		rush_left = 0.0
 	target = choice
 	error = Vector2(randf_range(-1,1),randf_range(-1,1))*ERROR[skill]
 	if target:
@@ -49,9 +62,61 @@ func decide(game,p: Actor):
 		goal = game.ARENA_STARTS.pick_random() if randf()<0.45 else Vector3.ZERO
 	p.path = NavigationServer3D.map_get_path(p.get_world_3d().navigation_map,p.position,goal,true)
 
+# Decide once per close encounter on Easy. A failed roll must not retry every frame.
+func try_knife(game,p: Actor) -> bool:
+	var delta := target.position-p.position
+	var distance := delta.length()
+	if distance>2.4:
+		easy_checked = false
+	if reaction>0 or knife_cooldown>0 or absf(delta.y)>1.05 or distance>3.25:
+		return false
+	var direction := delta.slide(Vector3.UP).normalized()
+	if -p.basis.z.dot(direction)<0.78:
+		return false
+	var in_reach: bool = distance<=game.KNIFE_REACH
+	if skill==0:
+		if not in_reach or easy_checked:
+			return false
+		easy_checked = true
+		if randf()>=0.2:
+			return false
+	else:
+		var finishing: bool = target.hp<=game.ARENA_KNIFE_DAMAGE
+		var reloading: bool = p.reload_time>0.35 or (p.magazines[0]==0 and p.reload_time<=0)
+		var leader := skill==2 and target.weapon==leader_stage and target.weapon>p.weapon
+		var behind := target.basis.z.dot(-direction)>0.5
+		var ambush := skill==2 and behind and (leader or target.hp<=50)
+		# A ready gun can earn a stage. Save knife finishes for valuable setbacks.
+		var gun_ready: bool = p.cooldown<=0 and p.reload_time<=0 and p.magazines[0]>0
+		if gun_ready and not leader and (target.weapon==0 or p.weapon>=Actor.SNIPER or game.ARENA_POWER[p.weapon]>=target.hp):
+			return false
+		if not (reloading or finishing or ambush):
+			return false
+		if not in_reach:
+			if skill!=2 or not (ambush or (finishing and (leader or reloading or behind))):
+				return false
+			# Break off if the opponent pulls away or gets behind cover.
+			if rush_left<=0:
+				if rush_cooldown>0:
+					return false
+				rush_left = 0.45
+				rush_cooldown = 3.0
+			p.move = Vector2.UP
+			p.buttons = game.SPRINT
+			return true
+	p.buttons = Actor.KNIFE
+	p.move = Vector2.ZERO
+	rush_left = 0.0
+	# Allow even the slowest reload to complete before another interruption.
+	knife_cooldown = 4.5
+	return true
+
 func drive(game,p: Actor,dt: float):
 	p.buttons = 0
 	p.move = Vector2.ZERO
+	knife_cooldown -= dt
+	rush_left -= dt
+	rush_cooldown -= dt
 	think -= dt
 	reaction -= dt
 	change_side -= dt
@@ -89,7 +154,13 @@ func drive(game,p: Actor,dt: float):
 		else:
 			p.buttons = game.SPRINT
 		return
+	if p.blade_time>0:
+		p.move = Vector2.ZERO
+		p.buttons = 0
+		return
 	if visible:
+		if try_knife(game,p):
+			return
 		if change_side<=0:
 			change_side = randf_range(0.55,1.35)
 			strafe = [-1.0,1.0].pick_random()*[0,0.45,0.85][skill]
