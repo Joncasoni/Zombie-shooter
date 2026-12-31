@@ -69,5 +69,23 @@ func run():
 		alien.collapse(0.81)
 		check(alien.brood_material.get_shader_parameter("life")==0.0,"glow extinguished")
 		alien.free()
+		for direction in [-1,1]:
+			var sample := Actor.new()
+			sample.setup(true)
+			root.add_child(sample)
+			sample.specialize(kind)
+			sample.fall_side = direction
+			sample.cooldown = sample.STRIKE_INTERVAL
+			sample.animate(0.016,0)
+			var arm: Transform3D = sample.arms[1].global_transform
+			sample.collapse(0.0)
+			check(arm.is_equal_approx(sample.arms[1].global_transform),"no snap at death")
+			for step in 56:
+				check(not sample.collapse(1.0/60),"body persists until cleanup")
+				check(sample.model.transform.is_finite() and sample.position==Vector3.ZERO,"bounded root")
+			for foot in sample.feet:
+				check(foot.global_position.y>0 and foot.global_position.y<0.26,"ankles above deck")
+			check(sample.collapse(0.51),"cleanup after 1.44 s")
+			sample.free()
 	print("Brood failures: ",failures)
 	quit(1 if failures else 0)

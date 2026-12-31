@@ -106,3 +106,17 @@ blender -b tools/blender/impacts.blend --python-exit-code 1 -P tools/blender/imp
 The script uses the shared baker in strikes.py. Omitting --bake-only replaces
 the editable file with the original poses. Use F6 on tests/preview_impacts.tscn
 to inspect single hits and short bursts at 40% speed.
+
+## Relay Nine pass 19
+
+Open `falls.blend` beside the five linked species files to adjust the chest,
+head and arm rotations. Frame 16 marks the landing. From the project root run
+
+```sh
+blender -b tools/blender/falls.blend --python-exit-code 1 -P tools/blender/falls.py -- --bake-only
+```
+
+Omitting --bake-only regenerates the original poses and replaces manual edits.
+Godot blends from the last live pose, mirrors the fall, moves the hips and
+solves the legs. Use F6 on tests/preview_falls.tscn to inspect falls from
+attack poses at 70% speed. Each cycle reverses the fall direction.
