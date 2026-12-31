@@ -117,6 +117,8 @@ func wall(station: Node3D, pos: Vector3, gun: int, hue: Color):
 	fit(sample,gun,Vector3(0,1.53,0.296),1.52,0.746)
 	lamp(rack,Vector3(-0.26,1.84,0.81),Color("dfedff"),0.95)
 
+	return rack
+
 func cabinet(station: Node3D, pos: Vector3):
 	var case := Node3D.new()
 	station.add_child(case)

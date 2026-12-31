@@ -7,6 +7,8 @@ var origin: Vector3
 var direction: Vector3
 var damage: float
 var pistol: bool
+var pvp := false
+var weapon_id: int
 var number: int
 var travelled := 0.0
 var faded := false
@@ -40,6 +42,7 @@ func rod(parent: Node3D, size: Vector3, tint: Color, opacity: float) -> MeshInst
 func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: Vector3, gun: int, power: float, shot: int, main: bool):
 	origin = start
 	shooter = owner_actor
+	weapon_id = gun
 	direction = ray.normalized()
 	damage = power
 	number = shot
@@ -72,7 +75,9 @@ func step(dt: float) -> Dictionary:
 	var start := origin+direction*travelled
 	travelled += dt*SPEED
 	var end := origin+direction*travelled
-	var q := PhysicsRayQueryParameters3D.create(start,end,5)
+	var q := PhysicsRayQueryParameters3D.create(start,end,3 if pvp else 5)
+	if pvp and is_instance_valid(shooter):
+		q.exclude = [shooter.get_rid()]
 	var result := get_world_3d().direct_space_state.intersect_ray(q)
 	position = end+offset*maxf(0.0,1-travelled/4)
 	if not result.is_empty():

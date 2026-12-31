@@ -2,6 +2,12 @@
 
 ## Dead Signal • Relay Nine
 
+### Gun Game
+
+Choose **Gun Game** and select Easy, Medium, or Hard for a solo match against three bots. For a human free-for-all, choose **Host LAN**. Friends on the same build use **Join squad or Gun Game** and the host IP. With 2–4 players connected, the host presses F or D-pad up.
+
+Everyone starts with a Pip-9. Each kill gives you the next weapon. Get a kill with Null Choir to win. Death costs three seconds and keeps your gun. Reload as usual with unlimited reserve ammo. All doors start open and everyone has pressure access. There are no aliens, pickups, purchases, or melee attacks.
+
 ### LAN friends
 
 On the same private Wi-Fi or wired network, open **LAN friends** from the main or pause menu. Choose a callsign and the network adapter used to reach your roommates. Copy your code and share it privately. The other player pastes it into **Add friend**, then you accept their request. Keep both games open. Use **Copy IP** for an online friend who chose **Host squad**, then paste into **Join squad**.

@@ -485,6 +485,23 @@ func show_price(price: int):
 	for label in ammo_signs:
 		label.text = "AMMO   /   %d"%price
 
+var wall_displays: Array[Node3D] = []
+
+func arena_layout(enabled: bool):
+	for item in wall_displays:
+		item.visible = not enabled
+	specimen.visible = not enabled
+	vendor_sign.visible = not enabled
+	outfitter.display.visible = not enabled
+	outfitter.readout.visible = not enabled
+	shield_sign.visible = not enabled
+	if enabled:
+		opened = (1<<gates.size())-1
+		for i in gates.size():
+			gates[i][2] = 1.2
+			pose_gate(i,opened)
+		set_power(true)
+
 func install_shops():
 	for i in 3:
 		var p: Vector3 = STATIONS[i]
@@ -503,11 +520,14 @@ func install_shops():
 			vendor_sign = sign_at("",p+Vector3(0,2.53,0.22),color)
 			vendor_sign.pixel_size = 0.0016
 			continue
-		outfitter.wall(self,p,i+1,color)
-		sign_at(title,p+Vector3(0,2.103,0.15),color).pixel_size = 0.0018
+		wall_displays.append(outfitter.wall(self,p,i+1,color))
+		var price = sign_at(title,p+Vector3(0,2.103,0.15),color)
+		price.pixel_size = 0.0018
+		wall_displays.append(price)
 		var ammo_sign = sign_at("",p+Vector3(0,0.919,0.152),color)
 		ammo_sign.pixel_size = 0.0014
 		ammo_signs.append(ammo_sign)
+		wall_displays.append(ammo_sign)
 
 func fit_gate(i: int):
 	var root := Node3D.new()

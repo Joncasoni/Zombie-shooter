@@ -24,6 +24,9 @@ var results := preload("res://results.gd").new()
 var column := VBoxContainer.new()
 var status := Label.new()
 var address := LineEdit.new()
+var arena_button := Button.new()
+var arena_panel := VBoxContainer.new()
+var easy := Button.new()
 var solo := Button.new()
 var resume := Button.new()
 var host := Button.new()
@@ -210,13 +213,22 @@ func setup(session):
 	text(brand,heading,"DEAD SIGNAL",54)
 	brand.modulate = Color("ecf3f4")
 	var subtitle := Label.new()
-	text(subtitle,heading,"ROUND SURVIVAL     /     1–4 PLAYERS",15)
+	text(subtitle,heading,"RELAY NINE     /     1–4 PLAYERS",15)
 	subtitle.modulate = Color("ffab64")
 	subtitle.custom_minimum_size.y = 46
 	button(resume,"Resume",enter)
-	button(solo,"Deploy solo",func(): game.begin("solo"))
-	button(host,"Host squad",func(): game.begin("host"))
-	button(go_join,"Join squad",func(): subpage(join_panel))
+	button(solo,"Deploy solo   /   Survival",func(): game.begin("solo"))
+	button(host,"Host squad   /   Survival",func(): game.begin("host"))
+	button(arena_button,"Gun Game   /   Bots or LAN",func(): subpage(arena_panel))
+	column.add_child(arena_panel)
+	arena_panel.add_theme_constant_override("separation",9)
+	text(Label.new(),arena_panel,"GUN GAME    /    ONE KILL PER WEAPON",16)
+	text(Label.new(),arena_panel,"Solo against three bots",15)
+	button(easy,"Easy",func(): game.begin("solo","",true,0),arena_panel)
+	button(Button.new(),"Medium",func(): game.begin("solo","",true,1),arena_panel)
+	button(Button.new(),"Hard",func(): game.begin("solo","",true,2),arena_panel)
+	button(Button.new(),"Host LAN   /   2–4 players",func(): game.begin("host","",true),arena_panel)
+	button(go_join,"Join squad or Gun Game",func(): subpage(join_panel))
 	button(friends_button,"LAN friends",func(): subpage(friends_panel))
 	column.add_child(friends_panel)
 	friends_panel.setup(self)
@@ -377,11 +389,13 @@ func capture(event: InputEvent):
 	save_bindings(note)
 
 func subpage(page: Control):
-	for item in [solo,host,go_join,resume,opt_button,cancel,exit_button,status,friends_button]:
+	for item in [solo,host,arena_button,go_join,resume,opt_button,cancel,exit_button,status,friends_button]:
 		item.hide()
 	back.show()
 	page.show()
-	if page==friends_panel:
+	if page==arena_panel:
+		easy.grab_focus()
+	elif page==friends_panel:
 		heading.hide()
 		friends_panel.open()
 	elif page==options:
@@ -390,12 +404,12 @@ func subpage(page: Control):
 		address.grab_focus()
 		address.select_all()
 
-func show_results(round_id: int, rows: Array, squad: bool):
+func show_results(round_id: int, rows: Array, squad: bool, arena := false):
 	listening = ""
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.hide()
 	overlay.hide()
-	results.present(round_id,rows,squad,multiplayer.get_unique_id())
+	results.present(round_id,rows,squad,multiplayer.get_unique_id(),arena)
 
 func menu(note: String):
 	results.hide()
@@ -404,6 +418,7 @@ func menu(note: String):
 	heading.show()
 	options.hide()
 	join_panel.hide()
+	arena_panel.hide()
 	friends_panel.hide()
 	friends_button.visible = game.active or not game.online
 	back.hide()
@@ -413,7 +428,7 @@ func menu(note: String):
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	overlay.show()
 	hud.hide()
-	for control in [solo,host,go_join]:
+	for control in [solo,host,arena_button,go_join]:
 		control.visible = not game.active and not game.online
 	resume.visible = game.active and not game.finished
 	cancel.visible = game.online or game.active
@@ -439,7 +454,7 @@ func perspective(mine: Actor) -> Actor:
 	var swap := controls.down("swap")
 	var cycle := swap and not swap_held and not overlay.visible
 	swap_held = swap
-	if not mine.dead:
+	if game.gun_game or not mine.dead:
 		watching = 0
 		return mine
 	var alive := []
@@ -729,6 +744,29 @@ func update_display(p: Actor,dt: float,spectating:=false):
 	prompt.text = ""
 	prompt.modulate = Color.WHITE
 	var key := "["+controls.label_for("use",driven)+"]  "
+	if game.gun_game:
+		var leader := 0
+		for rival in game.players.values():
+			leader = maxi(leader,rival.kills)
+		wave.text = "GUN GAME    /    %d of %d kills    /    Leader %d    /    %s"%[p.kills,Actor.GUNS.size(),leader,game.Station.ZONES[game.Station.sector(p.position)]]
+		vitals.text = "%d HP    /    %d DEATHS"%[p.hp,p.deaths]
+		ammo.text = "%s    /    %d of %d"%[Actor.GUNS[current][0],p.magazines[0],p.max_magazine()]
+		if p.reload_time>0:
+			ammo.text += "    RELOADING"
+		reserve.text = "Next   /   "+Actor.GUNS[current+1][0] if current+1<Actor.GUNS.size() else "FINAL WEAPON"
+		if game.waiting:
+			prompt.text = "Waiting for another player"
+			if game.players.size()>1:
+				prompt.text = controls.label_for("launch",false)+" / "+controls.label_for("launch",true)+" to start" if multiplayer.is_server() else "Waiting for host"
+			wave.text = "GUN GAME   /   %d of 4 players"%game.players.size()
+		elif game.countdown>0:
+			prompt.text = "One kill per weapon    /    %d"%ceili(game.countdown)
+		elif p.dead:
+			prompt.text = "Respawning in %ds"%ceili(p.bleed_left)
+		elif game.players.size()<2:
+			prompt.text = "Waiting for another player"
+		prompt.visible = not prompt.text.is_empty()
+		return
 	game.station.show_price(p.refill_price())
 	if game.Station.sector(p.position)==6:
 		game.station.show_bench(p.guns[p.slot])

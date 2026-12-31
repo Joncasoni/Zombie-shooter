@@ -1,5 +1,10 @@
 # Unreleased
 
+## Gun Game
+
+- Added a free-for-all on Relay Nine with eight weapon stages, three-second respawns, and a final scoreboard.
+- Play against three bots on Easy, Medium, or Hard, or host a 2–4 player LAN match. All players need the same build.
+
 ## Squad survival and movement
 
 - Crawl while bleeding out, spectate a teammate after death, and cycle views with Switch weapon.
