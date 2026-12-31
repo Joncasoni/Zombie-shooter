@@ -20,10 +20,10 @@ This is direct ENet on UDP 24680. Start on the same LAN. Internet play needs an 
 | Reload | R | B |
 | Buy, unlock or revive | E | X |
 | Patch a vent | Hold E | Hold X |
-| Swap pistol and secondary | Q | Y |
+| Switch weapon slots | Q | Y |
 | Options | Esc | Start |
 
-The options menu saves sound level, controller sensitivity, radial dead zone, invert Y and bumper firing locally. Enter the IP using a keyboard.
+Open Controls & settings → Edit bindings to reassign keyboard, mouse or controller inputs. Choosing an occupied input swaps its two actions. Esc or Start cancels capture. Analog movement and look remain on the sticks. The game saves bindings, master and music volume, controller sensitivity, radial dead zone, invert Y and the trigger/bumper swap locally. Enter the IP using a keyboard.
 
 ### Surge playtest
 
@@ -63,11 +63,28 @@ A remote military watch station tracks ships and relays signals between planets.
 
 Only unlocked sectors spawn attackers. The station has 12 air returns. Red strobes warn that a breach is underway. Once the attacker gets out, hold interact nearby to restore up to three panels. Each panel slows the next breach by 0.62 s. The first six panels per player per round award 10 points each. Further repairs still delay enemies.
 
-The Pip-9 starts with 12 shots and unlimited reloads. Plasma bolts travel at 48 m/s with swept collision checks. First-round enemies have 120 HP and the pistol deals 42 per hit, including headshots in the first round. The pistol gets its headshot multiplier back from round two.
+The Pip-9 starts with 12 shots loaded and 60 in reserve. Plasma bolts travel at 48 m/s with swept collision checks. First-round enemies have 120 HP and the pistol deals 42 per hit, including headshots in the first round. The pistol gets its headshot multiplier back from round two.
 
 Start at zero points. A damaging shot gives 10 points once, even if multiple pellets hit. The shooter receives 100 more on a kill. Six three-hit kills earn 780 solo, enough for a 750-point door or the Bandrunner wall buy in Watch Floor for 650. The first clear brings every player's cumulative earnings to at least 750 to account for shared kills, counting points already spent. Later clears award 150. Revive downed teammates up close or wait until the next round.
 
-Night Shift upstairs offers one random secondary per player per round. Check the gun and rarity before paying 950. It replaces the previous secondary. The starter pistol stays with you.
+Night Shift upstairs offers unlimited purchases at 950 points each while powered. Each purchase reveals a different gun with a new rarity roll. The first purchase fills slot two. After that, the equipped gun is replaced, including the pistol if selected. The other slot keeps its magazine, reserve and rarity. Switch before buying to protect a favorite.
+
+Each reload transfers only the available rounds needed to fill the magazine. Switching or using the knife cancels a reload without spending extra rounds. Clearing a round does not replenish reserves.
+
+A wall slot sells a 250-point reserve refill when you carry its gun in either slot, including a rarer vending version. If you carry two copies, the equipped one gets the ammo. The green Watch Floor terminal to the right of Long Range refills any equipped weapon for the same price. Full reserves cost nothing. Reload after refilling an empty gun.
+
+| Gun | Magazine | Reserve |
+| --- | ---: | ---: |
+| Pip-9 | 12 | 60 |
+| Bandrunner | 32 | 160 |
+| Hatchjaw | 8 | 32 |
+| Chattercoil | 42 | 210 |
+| Fartrace | 14 | 42 |
+| Sunmaul | 12 | 24 |
+| Gridhammer | 72 | 216 |
+| Null Choir | 40 | 120 |
+
+### Night Shift rarity
 
 | Tier | Chance | Damage multiplier |
 | --- | ---: | ---: |
@@ -87,6 +104,9 @@ godot --headless --script tests/mechanics.gd
 godot --headless --script tests/opening.gd
 godot --headless --script tests/actions.gd
 godot --headless --script tests/surge.gd
+godot --headless --script tests/loadout.gd
+godot --headless --script tests/ammo.gd
+godot --headless --script tests/controls.gd
 ```
 
 For the network test start these in four terminals within 18 seconds. Each should print RESULT true.
@@ -99,3 +119,8 @@ godot --headless --script tests/squad.gd -- --join 127.0.0.1
 ```
 
 This is a mechanics prototype. The title art, planetary view, material textures and dispenser illustration are original AI-generated assets. The characters, weapons and knife use procedural 3D models. The six sound effects are original generated clips, spatialized in Godot. No third-party game assets are included.
+
+
+### Audio review
+
+Present five prototypes for each new sound or music cue before putting a selection into gameplay. Preserve the current shooting sounds. This test has the original active audio. The Music slider defaults to 25%. It controls only the score once selected.

@@ -1,5 +1,13 @@
 # Unreleased
 
+## Loadout playtest
+
+- Night Shift now restocks immediately. Both weapon slots can be replaced.
+- Added finite reserves, partial reloads, matching wall refills and a Watch Floor ammo terminal.
+- Added editable keyboard, mouse and gamepad bindings plus a separate music slider.
+- Added optional audio hooks for approved clips. Current shooting audio is unchanged.
+- Changed multiplayer loadout snapshots and reliable input events. All peers need this build.
+
 ## Surge playtest
 
 - Added crouch, sprint stamina, sliding and distinct weapon recoil.

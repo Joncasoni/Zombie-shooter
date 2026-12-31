@@ -67,10 +67,11 @@ func run():
 	check(p.weapon==2 and p.points==1150,"shotgun")
 	var item = p.offer
 	p.buy(2)
-	check(p.weapon==item and p.points==200 and p.sold,"vending machine")
+	check(p.weapon==item and p.points==200 and p.offer!=item,"vending machine")
 	p.points = 950
+	var next_item = p.offer
 	p.buy(2)
-	check(p.points==950,"only one purchase")
+	check(p.points==0 and p.weapon==next_item,"same-round repurchase")
 	p.buttons = 16
 	game.handle_gun(p,0.01)
 	check(p.weapon==0,"swap back to pistol")
@@ -84,7 +85,7 @@ func run():
 	game.countdown = 0
 	game.remaining = 0
 	game.simulate(0.016)
-	check(game.wave==2 and not p.sold and game.remaining==12,"next round and restock")
+	check(game.wave==2 and p.offer>0 and game.remaining==12,"next round and restock")
 	game.remove_player(2)
 	p.position = Station.STARTS[0]
 	p.move = Vector2.ZERO

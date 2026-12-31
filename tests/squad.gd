@@ -11,6 +11,12 @@ var done := false
 var airborne := false
 var slashed := false
 
+func shared_state_ok() -> bool:
+	var host = game.players.get(1)
+	if host==null or game.station.opened!=1 or game.seals[0]!=1 or game.wave!=1 or game.remaining!=12:
+		return false
+	return game.station.powered and host.points==0 and host.slot==0 and host.guns==[3,4] and host.tiers==[1,2] and host.magazines==[42,9] and host.reserves==[210,17]
+
 func _initialize():
 	game = load("res://main.tscn").instantiate()
 	root.add_child.call_deferred(game)
@@ -26,7 +32,7 @@ func _physics_process(_dt):
 		print("FAIL timeout: ",game.players.size())
 		quit(1)
 	if ready_frames>0 and game.players.size()!=4:
-		checked = checked and game.station.opened==1 and game.seals[0]==1 and game.wave==1 and game.remaining==12
+		checked = checked and shared_state_ok()
 		print("RESULT ",checked," after disconnect")
 		finish.call_deferred()
 		return false
@@ -48,6 +54,20 @@ func _physics_process(_dt):
 			mine.buttons = 8
 			game.handle_gun(mine,0.017)
 			game.seals[0] = 1
+		if ready_frames==30:
+			game.station.set_power(true)
+			mine.position = game.Station.STATIONS[2]+Vector3.BACK
+			mine.points = 1900
+			mine.buttons = game.USE
+			mine.offer = 4
+			mine.quality = 2
+			game.handle_gun(mine,0.017)
+			mine.magazines[1] = 9
+			mine.reserves[1] = 17
+			mine.swap_guns()
+			mine.offer = 3
+			mine.quality = 1
+			game.handle_gun(mine,0.017)
 		if ready_frames == 1:
 			var key := InputEventKey.new()
 			key.keycode = KEY_F
@@ -85,7 +105,7 @@ func _physics_process(_dt):
 	else:
 		checked = mine.points==0 and mine.kills==0
 	if ready_frames >= (120 if guest else 200):
-		checked = checked and game.station.opened==1 and game.seals[0]==1 and game.wave==1 and game.remaining==12
+		checked = checked and shared_state_ok()
 		print("RESULT ", checked," Kills ",mine.kills," points ",mine.points)
 		finish.call_deferred()
 	return false
@@ -96,6 +116,8 @@ func finish():
 	if not guest:
 		print("Host observed guest jump and strike: ", airborne," / ",slashed)
 		checked = checked and airborne and slashed
+		# Keep the server available while other guests inspect the last snapshot.
+		await create_timer(0.5).timeout
 	game.leave()
 	await create_timer(0.35).timeout
 	quit(0 if checked else 1)

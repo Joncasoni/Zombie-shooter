@@ -39,12 +39,12 @@ func run():
 	p.points = 950
 	p.buttons = g.USE
 	g.handle_gun(p,0.016)
-	check(not p.sold and p.points==950,"offline")
+	check(p.slot==0 and p.points==950,"offline")
 	p.position = g.Station.BREAKER+Vector3.FORWARD
 	g.handle_gun(p,0.016)
 	p.position = g.Station.STATIONS[2]+Vector3.BACK
 	g.handle_gun(p,0.016)
-	check(g.station.powered and p.sold and p.points==0,"grid purchase")
+	check(g.station.powered and p.slot==1 and p.points==0,"grid purchase")
 	p.position = Vector3.ZERO
 	g.wave = 4
 	g.next_wave()

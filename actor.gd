@@ -22,16 +22,17 @@ const SWING := 0.6
 const IMPACT := SWING*0.68
 var blade_time := 0.0
 var blade_mesh: Node3D
+const REFILL_PRICE := 250
 const GUNS = [
-	# Display name, damage per pellet, magazine, fire interval, reload time, pellets
-	["Pip-9",42,12,0.25,1.2,1],
-	["Bandrunner",34,32,0.095,1.6,1],
-	["Hatchjaw",32,8,0.68,2.0,8],
-	["Chattercoil",28,42,0.068,1.55,1],
-	["Fartrace",138,14,0.32,1.85,1],
-	["Sunmaul",40,12,0.48,1.9,9],
-	["Gridhammer",51,72,0.101,2.45,1],
-	["Null Choir",88,40,0.09,1.7,1]
+	# Display name, damage per pellet, magazine, fire interval, reload time, pellets, reserve capacity
+	["Pip-9",42,12,0.25,1.2,1,60],
+	["Bandrunner",34,32,0.095,1.6,1,160],
+	["Hatchjaw",32,8,0.68,2.0,8,32],
+	["Chattercoil",28,42,0.068,1.55,1,210],
+	["Fartrace",138,14,0.32,1.85,1,42],
+	["Sunmaul",40,12,0.48,1.9,9,24],
+	["Gridhammer",51,72,0.101,2.45,1,216],
+	["Null Choir",88,40,0.09,1.7,1,120]
 ]
 const TIERS = ["Common","Uncommon","Rare","Epic","Legendary"]
 const TINTS = [Color("cbc5bb"),Color("61df8f"),Color("54c9ff"),Color("cb8fff"),Color("ffaf35")]
@@ -43,13 +44,18 @@ var patches := 0
 var patching := -1
 var patch_time := 0.0
 var kills := 0
-var weapon := 0
-var secondary := 0
-var magazines := [12,0]
-var tier := 0
+const EMPTY := -1
+var slot := 0
+var guns := [0,EMPTY]
+var magazines := [GUNS[0][2],0]
+var reserves := [GUNS[0][6],0]
+var tiers := [0,0]
+var weapon: int:
+	get: return guns[slot]
+var tier: int:
+	get: return tiers[slot]
 var offer := 0
 var quality := 0
-var sold := false
 var shots := 0
 var hit := 0
 var cooldown := 0.0
@@ -73,27 +79,61 @@ func award(value: int):
 	earned += value
 	points += value
 
-func roll():
+func roll(exclude := EMPTY):
 	var r := randi_range(1,100)
 	quality = 0 if r<=40 else 1 if r<=70 else 2 if r<=88 else 3 if r<=97 else 4
-	offer = randi_range(1,7)
-	sold = false
+	# A paid roll always reveals a different gun. Round starts draw from the full pool.
+	offer = randi_range(1,GUNS.size()-1-int(exclude!=EMPTY))
+	if exclude!=EMPTY and offer>=exclude:
+		offer += 1
+
+func wall_slot(which: int) -> int:
+	if which<0 or which>1:
+		return EMPTY
+	return slot if weapon==which+1 else guns.find(which+1)
 
 func buy(which: int):
-	if which < 0 or which > 2 or (which == 2 and sold):
+	if which < 0 or which > 2:
+		return
+	var owned := wall_slot(which)
+	if owned!=EMPTY:
+		_refill_slot(owned)
 		return
 	var cost: int = [650,800,950][which]
 	if points < cost:
 		return
 	points -= cost
-	if which == 2:
-		sold = true
-	secondary = offer if which == 2 else which+1
-	tier = quality if which == 2 else 0
-	weapon = secondary
-	magazines[1] = GUNS[weapon][2]
+	if guns[1]==EMPTY:
+		slot = 1
+	guns[slot] = offer if which == 2 else which+1
+	tiers[slot] = quality if which == 2 else 0
+	magazines[slot] = GUNS[weapon][2]
+	reserves[slot] = max_reserve()
 	reload_time = 0
 	cooldown = 0.25
+	if which == 2:
+		roll(weapon)
+
+func max_reserve() -> int:
+	return GUNS[weapon][6]
+
+func refill() -> bool:
+	return _refill_slot(slot)
+
+func _refill_slot(index: int) -> bool:
+	var capacity: int = GUNS[guns[index]][6]
+	if points<REFILL_PRICE or reserves[index]>=capacity:
+		return false
+	points -= REFILL_PRICE
+	reserves[index] = capacity
+	return true
+
+func swap_guns():
+	if guns[1-slot]==EMPTY:
+		return
+	slot = 1-slot
+	cooldown = 0.24
+	reload_time = 0
 
 func part(parent: Node3D, pos: Vector3, size: Vector3, color: Color, rounded := false) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -231,35 +271,35 @@ func walk(dt: float):
 	move_and_slide()
 
 func pack() -> Array:
-	return [position,rotation.y,hp,points,kills,weapon,secondary,magazines,tier,offer,quality,sold,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting]
+	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves]
 
 func unpack(s: Array):
 	target = s[0]
 	hp = s[2]
 	points = s[3]
 	kills = s[4]
-	weapon = s[5]
-	secondary = s[6]
+	slot = s[5]
+	guns = s[6]
 	magazines = s[7]
-	tier = s[8]
+	tiers = s[8]
 	offer = s[9]
 	quality = s[10]
-	sold = s[11]
-	shots = s[12]
-	hit = s[13]
-	reload_time = s[14]
-	hurt = s[15]
-	patches = s[16]
-	patch_time = s[17]
-	blade_time = s[18]
-	stamina = s[19]
-	eye = s[20]
-	slide_left = s[21]
-	slide_dir = s[22]
-	recovery = s[23]
-	exhausted = s[24]
-	crouched = s[25]
-	sprinting = s[26]
+	shots = s[11]
+	hit = s[12]
+	reload_time = s[13]
+	hurt = s[14]
+	patches = s[15]
+	patch_time = s[16]
+	blade_time = s[17]
+	stamina = s[18]
+	eye = s[19]
+	slide_left = s[20]
+	slide_dir = s[21]
+	recovery = s[22]
+	exhausted = s[23]
+	crouched = s[24]
+	sprinting = s[25]
+	reserves = s[26]
 
 var skull: Node3D
 var mandibles: Array[Node3D] = []

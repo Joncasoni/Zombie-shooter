@@ -11,7 +11,7 @@ const USE := 8
 const SWITCH := 16
 const AIM := 32
 const REPAIR := 64
-const INPUT_MASK := 127 | Actor.CROUCH
+const INPUT_MASK := FIRE|SPRINT|AIM|REPAIR|Actor.CROUCH
 const EDGES := USE|SWITCH|RELOAD|Actor.JUMP|Actor.KNIFE
 const Plasma = preload("res://plasma.gd")
 @onready var station: Station = $Station
@@ -182,7 +182,7 @@ func action(flags: int):
 		return
 	var p: Actor = players.get(multiplayer.get_remote_sender_id())
 	if p and p.hp>0:
-		p.buttons |= flags & (Actor.JUMP|Actor.KNIFE)
+		p.buttons |= flags & EDGES
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func command(seq: int, motion: Vector2, yaw: float, look: float, flags: int):
@@ -287,16 +287,13 @@ func _physics_process(dt: float):
 	if not finished:
 		advance_bolts(dt)
 		if waiting and multiplayer.is_server() and not view.overlay.visible:
-			var launch := Input.is_key_pressed(KEY_F)
-			for device in Input.get_connected_joypads():
-				launch = launch or Input.is_joy_button_pressed(device,JOY_BUTTON_DPAD_UP)
-			if launch:
+			if view.controls.down("launch"):
 				waiting = false
 				next_wave()
 		view.read(mine,dt)
 		if not multiplayer.is_server():
 			sequence += 1
-			var actions := mine.buttons & (Actor.JUMP|Actor.KNIFE)
+			var actions := mine.buttons & EDGES
 			if actions:
 				action.rpc_id(1,actions)
 			command.rpc_id(1,sequence,mine.move,mine.rotation.y,mine.pitch,mine.buttons & INPUT_MASK)
@@ -319,7 +316,7 @@ func _physics_process(dt: float):
 				speed = a.position.distance_to(a.target)*15
 				a.position = a.position.lerp(a.target,minf(dt*15,1))
 			a.animate(dt,speed)
-	if not finished:
+	if not finished or feedback.last_vitals_changed(mine):
 		feedback.tick(self,mine,dt)
 	view.update_display(mine,dt)
 
@@ -392,6 +389,8 @@ func handle_gun(p: Actor,dt: float):
 		if ally:
 			ally.hp = 75
 			ally.hurt = 0.8
+		elif station.at_ammo(p.position):
+			p.refill()
 		elif station.at_breaker(p.position):
 			station.set_power(true)
 		else:
@@ -404,19 +403,20 @@ func handle_gun(p: Actor,dt: float):
 				var shop := station_near(p)
 				if shop!=2 or station.powered:
 					p.buy(shop)
-	if p.buttons & SWITCH and p.secondary:
-		p.weapon = p.secondary if not p.weapon else 0
-		p.cooldown = 0.24
-		p.reload_time = 0
+	if p.buttons & SWITCH:
+		p.swap_guns()
 	var spec: Array = Actor.GUNS[p.weapon]
-	var slot := mini(1,p.weapon)
+	var slot := p.slot
 	if p.reload_time>0:
-		p.reload_time -= dt
-		if p.reload_time<=0:
-			p.magazines[slot] = spec[2]
-	elif (p.buttons & RELOAD or p.magazines[slot]==0) and p.magazines[slot]<spec[2]:
+		p.reload_time = maxf(0,p.reload_time-dt)
+		if p.reload_time==0:
+			# Commit the transfer only on completion so interruptions cannot consume ammo.
+			var loaded := mini(spec[2]-p.magazines[slot],p.reserves[slot])
+			p.magazines[slot] += loaded
+			p.reserves[slot] -= loaded
+	elif p.reserves[slot]>0 and p.magazines[slot]<spec[2] and (p.buttons & RELOAD or p.magazines[slot]==0):
 		p.reload_time = spec[4]
-	elif p.buttons & FIRE and p.cooldown<=0:
+	elif p.buttons & FIRE and p.cooldown<=0 and p.magazines[slot]>0:
 		p.magazines[slot] -= 1
 		p.cooldown = spec[3]
 		p.shots += 1
@@ -625,3 +625,6 @@ func chase(z: Actor,live: Array,dt: float):
 				break
 	z.velocity = dir*speed+Vector3.DOWN*2
 	z.move_and_slide()
+
+func set_music_volume(value: float):
+	feedback.set_music_volume(value)

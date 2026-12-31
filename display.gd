@@ -1,6 +1,15 @@
 extends CanvasLayer
 
 const Actor = preload("res://actor.gd")
+const Controls = preload("res://controls.gd")
+var controls := Controls.new()
+var heading := VBoxContainer.new()
+var bindings := VBoxContainer.new()
+var remap := Button.new()
+var binding_note := Label.new()
+var binding_buttons := [{},{}]
+var listening := ""
+var listening_pad := false
 var game
 var options := VBoxContainer.new()
 var join_panel := VBoxContainer.new()
@@ -18,6 +27,8 @@ var host := Button.new()
 var join := Button.new()
 var cancel := Button.new()
 var settings := ConfigFile.new()
+var settings_path := "user://controls.cfg"
+var music := HSlider.new()
 var volume := HSlider.new()
 var sensitivity := HSlider.new()
 var deadzone := HSlider.new()
@@ -27,6 +38,7 @@ var hud := Control.new()
 var wave := Label.new()
 var vitals := Label.new()
 var ammo := Label.new()
+var reserve := Label.new()
 var prompt := Label.new()
 var reticle := Label.new()
 var camera: Camera3D
@@ -90,7 +102,7 @@ func setting(name: String, slider: HSlider, low: float, high: float, initial: fl
 
 func store(key: String,value):
 	settings.set_value("pad",key,value)
-	settings.save("user://controls.cfg")
+	settings.save(settings_path)
 
 func plate(label: Label, edge: Color):
 	var panel := StyleBoxFlat.new()
@@ -106,7 +118,7 @@ func plate(label: Label, edge: Color):
 
 func setup(session):
 	game = session
-	settings.load("user://controls.cfg")
+	settings.load(settings_path)
 	add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	text(wave,hud,"",18)
@@ -122,11 +134,19 @@ func setup(session):
 	ammo.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	ammo.position += Vector2(-289,20)
 	ammo.size.x = 264
+	text(reserve,hud,"",16)
+	plate(reserve,Color("758c99"))
+	reserve.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	reserve.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	reserve.position += Vector2(-289,90)
+	reserve.size.x = 264
 	text(prompt,hud,"",20)
 	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.position += Vector2(-445,80)
-	prompt.size.x = 890
+	plate(prompt,Color("80d6e0"))
+	prompt.position += Vector2(-255,80)
+	prompt.size.x = 510
+	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	text(reticle,hud,"+",26)
 	reticle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	reticle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -152,14 +172,16 @@ func setup(session):
 	column.custom_minimum_size.x = 392
 	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	column.add_theme_constant_override("separation",9)
+	column.add_child(heading)
+	heading.add_theme_constant_override("separation",9)
 	var call_sign := Label.new()
-	text(call_sign,column,"//   RELAY  09    •    ORBITAL WATCH",15)
+	text(call_sign,heading,"//   RELAY  09    •    ORBITAL WATCH",15)
 	call_sign.modulate = Color("77dce6")
 	var brand := Label.new()
-	text(brand,column,"DEAD SIGNAL",54)
+	text(brand,heading,"DEAD SIGNAL",54)
 	brand.modulate = Color("ecf3f4")
 	var subtitle := Label.new()
-	text(subtitle,column,"ROUND SURVIVAL     /     1–4 PLAYERS",15)
+	text(subtitle,heading,"ROUND SURVIVAL     /     1–4 PLAYERS",15)
 	subtitle.modulate = Color("ffab64")
 	subtitle.custom_minimum_size.y = 46
 	button(resume,"Resume",enter)
@@ -182,6 +204,10 @@ func setup(session):
 	setting("Sound level",volume,0,1,0.8)
 	volume.value_changed.connect(set_volume)
 	set_volume(volume.value)
+	setting("Music",music,0,1,0.25)
+	if game.has_method("set_music_volume"):
+		music.value_changed.connect(game.set_music_volume)
+		game.set_music_volume(music.value)
 	setting("Look speed",sensitivity,0.5,5,2.6)
 	setting("Stick dead zone",deadzone,0.05,0.45,0.16)
 	for check in [invert,bumpers]:
@@ -189,11 +215,134 @@ func setup(session):
 		check.text = "Invert vertical look" if check == invert else "Swap triggers and bumpers"
 		check.button_pressed = settings.get_value("pad",check.text,false)
 		check.toggled.connect(func(v): store(check.text,v))
-	text(Label.new(),options,"WASD / LS   Move     Shift / L3   Sprint     C / LB   Crouch or slide\nMouse / RS   Look     LMB / RT   Fire     RMB / LT   Aim\nR / B   Reload     E / X   Buy, revive or patch     Q / Y   Swap\nSpace / A   Jump     V / R3   Cyber knife\nEsc / Start   Options      •      Online play continues",15)
+	controls.restore(settings,bumpers.button_pressed)
+	bumpers.toggled.connect(func(v): controls.swapped = v)
+	button(remap,"Edit bindings",open_bindings,options)
+	text(Label.new(),options,"Mouse / RS   Look      •      LS   Move\nEsc / Start   Options      •      Online play continues",15)
+	build_bindings()
 	button(back,"Back",func(): menu(""))
 	button(cancel,"Leave",func(): game.leave())
 	button(exit_button,"Quit",func(): get_tree().quit())
 	menu("")
+
+func build_bindings():
+	column.add_child(bindings)
+	bindings.add_theme_constant_override("separation",5)
+	var title := Label.new()
+	text(title,bindings,"CONTROL BINDINGS     /     RELAY 09",18)
+	title.modulate = Color("77dce6")
+	text(binding_note,bindings,"",15)
+	binding_note.modulate = Color("ffbc7e")
+	var grid := GridContainer.new()
+	bindings.add_child(grid)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation",7)
+	grid.add_theme_constant_override("v_separation",2)
+	for caption in ["ACTION","KEYS / MOUSE","CONTROLLER"]:
+		var label := Label.new()
+		text(label,grid,caption,13)
+		label.modulate = Color("77dce6")
+	for action in Controls.ACTIONS:
+		var label := Label.new()
+		text(label,grid,Controls.ACTIONS[action],15)
+		label.custom_minimum_size.x = 175
+		for pad in [false,true]:
+			if pad and not Controls.GAMEPAD.has(action):
+				var hint := Label.new()
+				text(hint,grid,"Left stick" if not action.ends_with("_alt") else "—",14)
+				hint.modulate = Color("a4c1cd")
+				hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				continue
+			var cell := Button.new()
+			button(cell,"",listen.bind(action,pad),grid)
+			cell.custom_minimum_size = Vector2(165,25)
+			cell.add_theme_font_size_override("font_size",15)
+			cell.clip_text = true
+			binding_buttons[int(pad)][action] = cell
+	var footer := HBoxContainer.new()
+	bindings.add_child(footer)
+	for item in [["Done",close_bindings],["Restore defaults",reset_bindings]]:
+		var control := Button.new()
+		button(control,item[0],item[1],footer)
+		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		control.custom_minimum_size.y = 36
+	refresh_bindings()
+	bindings.hide()
+
+func refresh_bindings(message := "Choose a binding. Assigning a used input swaps the two actions."):
+	binding_note.text = message
+	for pad in [false,true]:
+		var buttons: Dictionary = binding_buttons[int(pad)]
+		for action in buttons:
+			buttons[action].text = controls.label_for(action,pad)
+			buttons[action].tooltip_text = buttons[action].text
+
+func open_bindings():
+	options.hide()
+	back.hide()
+	heading.hide()
+	bindings.show()
+	refresh_bindings()
+	binding_buttons[int(driven)]["fire"].grab_focus()
+
+func close_bindings():
+	listening = ""
+	bindings.hide()
+	heading.show()
+	subpage(options)
+	remap.grab_focus()
+
+func reset_bindings():
+	controls.restore(ConfigFile.new(),false)
+	bumpers.button_pressed = false
+	save_bindings("Default bindings restored.")
+
+func save_bindings(message: String):
+	controls.save(settings)
+	var result := settings.save(settings_path)
+	refresh_bindings(message if result==OK else "Controls changed for this session only. Save failed.")
+
+func listen(action: String, pad: bool):
+	listening = action
+	listening_pad = pad
+	binding_buttons[int(pad)][action].text = "Listening…"
+	binding_note.text = ("Press a controller button or trigger." if pad else "Press a key or mouse button.")+"   Esc / Start to cancel."
+
+func capture(event: InputEvent):
+	var code: int
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_ESCAPE:
+			listening = ""
+			refresh_bindings()
+			return
+		if listening_pad:
+			return
+		code = event.keycode
+	elif event is InputEventJoypadButton and event.pressed:
+		if event.button_index==JOY_BUTTON_START:
+			listening = ""
+			refresh_bindings()
+			return
+		if not listening_pad:
+			return
+		code = event.button_index
+	elif event is InputEventJoypadMotion and listening_pad and event.axis_value>0.65:
+		if event.axis not in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]:
+			return
+		code = Controls.LT if event.axis==JOY_AXIS_TRIGGER_LEFT else Controls.RT
+	elif event is InputEventMouseButton and event.pressed and not listening_pad:
+		code = -event.button_index
+	else:
+		return
+	if not controls.valid(code,listening_pad):
+		binding_note.text = "Unsupported input. Try another or cancel with Esc / Start."
+		return
+	var other := controls.bind_input(listening,code,listening_pad)
+	var note: String = Controls.ACTIONS[listening]+"  /  "+controls.label_for(listening,listening_pad)
+	if other!="":
+		note += "      •      "+Controls.ACTIONS[other]+"  /  "+controls.label_for(other,listening_pad)
+	listening = ""
+	save_bindings(note)
 
 func subpage(page: Control):
 	for item in [solo,host,go_join,resume,opt_button,cancel,exit_button,status]:
@@ -207,6 +356,9 @@ func subpage(page: Control):
 		address.select_all()
 
 func menu(note: String):
+	listening = ""
+	bindings.hide()
+	heading.show()
 	options.hide()
 	join_panel.hide()
 	back.hide()
@@ -268,12 +420,18 @@ func equip(p: Actor):
 	flash.light_color = Armory.Plasma.COLORS[current]
 
 func _input(event):
-	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	if listening!="":
+		capture(event)
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value)>deadzone.value):
 		driven = true
 	elif event is InputEventMouseButton or event is InputEventKey:
 		driven = false
-	if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_START and event.pressed):
-		if overlay.visible and back.visible:
+	if (event is InputEventKey and event.keycode==KEY_ESCAPE and event.pressed and not event.echo) or (event is InputEventJoypadButton and event.button_index==JOY_BUTTON_START and event.pressed):
+		if overlay.visible and bindings.visible:
+			close_bindings()
+		elif overlay.visible and back.visible:
 			menu("")
 		elif game.active and not overlay.visible:
 			menu("Online match continues" if game.online else "Paused")
@@ -304,36 +462,27 @@ func read(p: Actor,dt: float):
 	var pads := Input.get_connected_joypads()
 	var pad: int = pads.front() if pads.size() else -1
 	var flags := 0
-	var fire := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	var low := Input.is_key_pressed(KEY_C) or Input.is_key_pressed(KEY_CTRL)
-	var sprint := Input.is_key_pressed(KEY_SHIFT)
-	var interact := Input.is_key_pressed(KEY_E)
-	var swap := Input.is_key_pressed(KEY_Q)
-	var reload := Input.is_key_pressed(KEY_R)
-	var jump := Input.is_key_pressed(KEY_SPACE)
-	var slash := Input.is_key_pressed(KEY_V) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
-	p.move = Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+	var fire := controls.down("fire")
+	aiming = controls.down("aim")
+	var low := controls.down("low") or controls.down("low_alt")
+	var sprint := controls.down("sprint")
+	var interact := controls.down("use")
+	var swap := controls.down("swap")
+	var reload := controls.down("reload")
+	var jump := controls.down("jump")
+	var slash := controls.down("knife") or controls.down("knife_alt")
+	p.move = Vector2(int(controls.down("right"))-int(controls.down("left")),int(controls.down("back"))-int(controls.down("forward")))
 	if pad>=0:
 		p.move += stick(pad,JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)
 		var right := stick(pad,JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y)
 		if invert.button_pressed:
 			right.y *= -1
 		look(p,right*dt*sensitivity.value)
-		fire = fire or (Input.is_joy_button_pressed(pad,JOY_BUTTON_RIGHT_SHOULDER) if bumpers.button_pressed else Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)>0.36)
-		aiming = aiming or (Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_SHOULDER) if bumpers.button_pressed else Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT)>0.36)
-		low = low or (Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT)>0.4 if bumpers.button_pressed else Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_SHOULDER))
-		sprint = sprint or Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_STICK)
-		jump = jump or Input.is_joy_button_pressed(pad,JOY_BUTTON_A)
-		slash = slash or Input.is_joy_button_pressed(pad,JOY_BUTTON_RIGHT_STICK)
-		interact = interact or Input.is_joy_button_pressed(pad,JOY_BUTTON_X)
-		swap = swap or Input.is_joy_button_pressed(pad,JOY_BUTTON_Y)
-		reload = reload or Input.is_joy_button_pressed(pad,JOY_BUTTON_B)
 	p.move = p.move.limit_length()
 	flags = int(fire)+2*int(sprint)+4*int(reload)+8*int(interact)+16*int(swap)+32*int(aiming)+64*int(interact)
 	flags |= Actor.CROUCH*int(low)+Actor.JUMP*int(jump)+Actor.KNIFE*int(slash)
 	if input_lock:
-		held = flags & (Actor.JUMP|Actor.KNIFE)
+		held = flags & game.EDGES
 		input_lock = false
 	p.buttons = flags & ~(held & game.EDGES)
 	held = flags
@@ -364,7 +513,7 @@ func update_display(p: Actor,dt: float):
 	camera.rotation.x = p.pitch
 	camera.position.y = p.eye if p.hp else 0.55
 	weapon.visible = p.hp>0 and p.blade_time<0.5
-	weapon.show_charge(float(p.magazines[mini(current,1)])/Actor.GUNS[current][2],kick)
+	weapon.show_charge(float(p.magazines[p.slot])/Actor.GUNS[current][2],kick)
 	var dest := Vector3(0,-0.128 if current in [4,6,7] else -0.104,-0.31) if ads else Vector3(0.21,-0.215,-0.385)
 	dest.y -= 0.48*smoothstep(0.0,0.12,p.blade_time)
 	dest.y += 0.005*sin(p.step)-dip*0.16
@@ -378,7 +527,7 @@ func update_display(p: Actor,dt: float):
 	wave.text += "    /    "+game.Station.ZONES[game.Station.sector(p.position)]
 	if game.waiting:
 		wave.text = "SQUAD   %d/4    •    "%game.players.size()
-		wave.text += "F / D-pad up to start" if multiplayer.is_server() else "Waiting for host"
+		wave.text += controls.label_for("launch",false)+" / "+controls.label_for("launch",true)+" to start" if multiplayer.is_server() else "Waiting for host"
 	if game.countdown>0:
 		wave.text += "    •    %ds"%ceili(game.countdown)
 	if game.wave>0 and game.wave%5==0:
@@ -387,11 +536,20 @@ func update_display(p: Actor,dt: float):
 	var stance := "SLIDE" if p.slide_left>0 else ("LOW" if p.crouched else "SPRINT")
 	vitals.text += "    /    %s %d%%"%[stance,roundi(p.stamina*25)]
 	vitals.modulate = Color.ORANGE_RED if p.hurt>2.8 else Color.WHITE
-	ammo.text = "%s   %s\n%s"%[Actor.GUNS[current][0],Actor.TIERS[p.tier] if current else "", "RELOADING" if p.reload_time>0 else str(p.magazines[mini(current,1)])+"  /  ∞"]
+	var other := 1-p.slot
+	var rounds := "RELOADING" if p.reload_time>0 else "%d  /  %d"%[p.magazines[p.slot],p.reserves[p.slot]]
+	if p.magazines[p.slot]+p.reserves[p.slot]==0:
+		rounds = "EMPTY  /  WATCH FLOOR"
+	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.GUNS[current][0],Actor.TIERS[p.tier] if current else "",rounds]
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
+	reserve.text = "%d    EMPTY"%[other+1]
+	reserve.modulate = Color("b1c1ce")
+	if p.guns[other]>=0:
+		reserve.text = "[%s]    %d    %s    %d/%d"%[controls.label_for("swap",driven),other+1,Actor.GUNS[p.guns[other]][0],p.magazines[other],p.reserves[other]]
+		reserve.modulate = Actor.TINTS[p.tiers[other]] if p.guns[other] else Color.WHITE
 	prompt.text = ""
 	prompt.modulate = Color.WHITE
-	var key := "[X]  " if driven else "[E]  "
+	var key := "["+controls.label_for("use",driven)+"]  "
 	var shop: int = game.station_near(p)
 	var gate: int = game.gate_near(p)
 	var vent: int = game.vent_near(p)
@@ -399,6 +557,8 @@ func update_display(p: Actor,dt: float):
 		prompt.text = "DOWN   /   Wait for a revive or the next round"
 	elif game.ally_near(p):
 		prompt.text = key+"Revive teammate"
+	elif game.station.at_ammo(p.position):
+		refill_prompt(p,p.slot,key)
 	elif game.station.at_breaker(p.position):
 		prompt.text = key+"Power up Long Range and Night Shift"
 	elif shop==2 and not game.station.powered:
@@ -417,14 +577,31 @@ func update_display(p: Actor,dt: float):
 		else:
 			prompt.text = "SEALED   /   3 of 3"
 	elif shop==2:
-		prompt.text = "New stock next round" if p.sold else key+"%s %s   •   950 PTS"%[Actor.TIERS[p.quality],Actor.GUNS[p.offer][0]]
+		prompt.text = key+"%s %s   •   950 PTS"%[Actor.TIERS[p.quality],Actor.GUNS[p.offer][0]]
+	elif shop>=0 and p.wall_slot(shop)>=0:
+		refill_prompt(p,p.wall_slot(shop),key)
 	elif shop>=0:
 		prompt.text = key+"%s   •   %d PTS"%[Actor.GUNS[shop+1][0],[650,800][shop]]
-	if shop>=0 and (shop!=2 or game.station.powered) and not game.ally_near(p) and p.hp>0 and not (shop==2 and p.sold):
+	if shop>=0 and (shop==2 or p.wall_slot(shop)<0) and (shop!=2 or game.station.powered) and not game.ally_near(p) and p.hp>0:
+		if p.guns[other]>=0:
+			prompt.text += "\nReplaces %s in slot %d"%[Actor.GUNS[current][0],p.slot+1]
+		else:
+			prompt.text += "\nFills slot %d"%[other+1]
 		if p.points<[650,800,950][shop]:
 			prompt.modulate = Color.SALMON
 		elif shop==2:
 			prompt.modulate = Actor.TINTS[p.quality]
+
+	prompt.visible = not prompt.text.is_empty()
+
+func refill_prompt(p: Actor,slot: int,key: String):
+	var spec: Array = Actor.GUNS[p.guns[slot]]
+	var missing: int = spec[6]-p.reserves[slot]
+	if missing<=0:
+		prompt.text = "%s   /   RESERVE FULL"%spec[0]
+	else:
+		prompt.text = key+"%s ammo   +%d   •   %d PTS"%[spec[0],missing,Actor.REFILL_PRICE]
+		prompt.modulate = Color.AQUAMARINE if p.points>=Actor.REFILL_PRICE else Color.SALMON
 
 func set_volume(value: float):
 	AudioServer.set_bus_mute(0,value<=0)
