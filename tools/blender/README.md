@@ -64,3 +64,7 @@ Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py
 ## Cyber Grenades
 
 Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- capacitor` and import in Godot. The Frame collection contains the capsule shared by the vending hologram and projectile. Slide contains the discharge shell.
+
+## Ranger armor
+
+Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- ranger` to rebuild the armor. In ranger.blend, isolate Frame for the chest and neck seal, Slide for the helmet, Magazine for a shoulder cup and Pump for the pressure pack. The torso and pack use a one-meter mount height. Helmet and shoulder geometry use local joint origins. Use F6 on `tests/preview_armor.tscn` to inspect both loadouts in solo.

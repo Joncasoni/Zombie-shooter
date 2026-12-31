@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 15
+
+- New multiplayer helmet, armor and pressure tanks. The helmet follows aim and lifts while crawling. The gun and hands pitch together. Open tests/preview_armor.tscn with F6 to preview solo.
+
 ## Cyber Grenades
 
 - Night Shift now offers a two-charge grenade slot for 950 points. Max Ammo replenishes it for the squad. Added configurable throw controls, a vending hologram and a charge counter.

@@ -96,6 +96,9 @@ func run():
 	game.view.update_display(p,0.01)
 	check("FULLY MODIFIED" in game.view.prompt.text and p.points==0,"bench shows cap")
 	game.leave()
+	game.feedback.menu_music.stop()
+	game.feedback.map_music.stop()
+	await process_frame
 	game.queue_free()
 	await create_timer(0.25).timeout
 	print("Mod failures: ",failures)
