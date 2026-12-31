@@ -101,4 +101,9 @@ func run():
 		z.free()
 	print("Mechanics failures: ",errors)
 	game.leave()
+	game.feedback.menu_music.stop()
+	game.feedback.map_music.stop()
+	await create_timer(0.25).timeout
+	game.queue_free()
+	await create_timer(0.25).timeout
 	quit(1 if errors else 0)

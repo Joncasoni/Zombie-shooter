@@ -165,40 +165,126 @@ func setup(undead: bool):
 	if enemy:
 		make_hunter()
 		return
-	var cloth := UNIFORM
-	var shell := DARK
-	var glow := Color.CYAN
-	part(model,Vector3(0,1.15,0),Vector3(0.56,0.76,0.39),cloth,true)
-	part(model,Vector3(0,0.87,0),Vector3(0.49,0.17,0.35),DARK)
-	part(model,Vector3(0,1.62,-0.05),Vector3(0.35,0.44,0.36),shell,true)
-	part(model,Vector3(0,1.41,-0.05),Vector3(0.42,0.12,0.38),DARK,true)
-	part(model,Vector3(0,1.72,0.014),Vector3(0.39,0.29,0.4),cloth,true)
-	part(model,Vector3(0,1.63,-0.22),Vector3(0.32,0.08,0.03),glow)
-	blade_mesh = part(model,Vector3(0.25,1.31,-0.83),Vector3(0.045,0.047,0.39),Color.CYAN,true)
+	make_operator()
+	batch_parts(model)
+	for limb in arms+legs:
+		batch_parts(limb)
+
+# Bake same-material rigid pieces together while leaving the joints articulated.
+func batch_parts(root: Node3D):
+	var groups := {}
+	for node in root.get_children():
+		if not node is MeshInstance3D or node==blade_mesh:
+			continue
+		var paint: Material = node.material_override
+		if not groups.has(paint):
+			var surface := SurfaceTool.new()
+			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+			groups[paint] = surface
+		groups[paint].append_from(node.mesh,0,node.transform)
+		node.free()
+	for paint in groups:
+		var baked := MeshInstance3D.new()
+		baked.mesh = groups[paint].commit()
+		baked.material_override = paint
+		root.add_child(baked)
+
+# A plate follows a stack of elliptical sections (height, half-width, depth,
+# fore-aft offset). The front edge can be drawn down into a tapered keel.
+func plate(parent: Node3D, pos: Vector3, sections: Array, tint: Color, keel:=0.0) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev := PackedVector3Array()
+	const N := 16
+	for section in sections:
+		var ring := PackedVector3Array()
+		for i in N+1:
+			var a := TAU*i/N
+			var nose := maxf(cos(a),0)
+			ring.append(Vector3(sin(a)*section[1], section[0]-keel*nose*nose, section[3]-cos(a)*section[2]))
+		if not prev.is_empty():
+			for i in N:
+				for v in [prev[i],prev[i+1],ring[i],ring[i],prev[i+1],ring[i+1]]:
+					st.set_uv(Vector2(v.x+0.4*v.z,v.y)*1.9)
+					st.add_vertex(v)
+		prev = ring
+	st.generate_normals()
+	st.index()
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = materials[tint]
+	m.position = pos
+	parent.add_child(m)
+	return m
+
+const ALLOY := Color("87928f")
+const ENAMEL := Color("bd6734")
+const VISOR := Color("081d24")
+const STRIP := Color("73f9ff")
+
+func make_operator():
+	for c in [UNIFORM,DARK,ALLOY,ENAMEL,VISOR,STRIP]:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = c
+		mat.metallic = 0.54 if c in [VISOR,ALLOY] else 0.19
+		mat.roughness = 0.15 if c==VISOR else 0.44
+		if c==STRIP:
+			mat.emission_enabled = true
+			mat.emission = c
+			mat.emission_energy_multiplier = 2
+		materials[c] = mat
+	plate(model,Vector3.ZERO,[[0.75,0,0,0],[0.81,0.22,0.14,0],[1.07,0.19,0.145,0],[1.34,0.284,0.17,0],[1.45,0.182,0.124,0],[1.49,0,0,0]],DARK)
+	for i in 3:
+		plate(model,Vector3(0,0.99+i*0.076,0),[[-0.05,0.18,0.14,0],[0.018,0.21,0.17,-0.006],[0.039,0.20,0.16,0]],UNIFORM,0.025)
+	plate(model,Vector3(0,1.33,0),[[-0.116,0.19,0.17,-0.024],[-0.085,0.237,0.202,-0.02],[0.069,0.265,0.196,0],[0.117,0.16,0.145,0]],ALLOY,0.042)
+	plate(model,Vector3(0,1.452,0),[[-0.033,0.16,0.154,0],[0.018,0.181,0.18,0],[0.038,0.172,0.178,0]],UNIFORM)
+	part(model,Vector3(0,1.24,0.186),Vector3(0.312,0.48,0.12),UNIFORM)
+	for i in 5:
+		part(model,Vector3(0,1.112+i*0.054,0.25),Vector3(0.089,0.022,0.02),STRIP)
+	part(model,Vector3(0,1.31,-0.211),Vector3(0.13,0.075,0.032),DARK)
+	part(model,Vector3(0,1.32,-0.231),Vector3(0.085,0.012,0.01),STRIP)
+	# Sealed pressure helmet, curved face shield and inset light guides.
+	var head := Vector3(0,1.639,-0.033)
+	plate(model,head,[[-0.175,0.082,0.104,0],[-0.119,0.132,0.148,-0.021],[0.079,0.155,0.172,0],[0.166,0.11,0.122,0],[0.19,0,0,0]],DARK)
+	plate(model,head,[[0.052,0.167,0.199,0],[0.124,0.149,0.174,0],[0.183,0.096,0.11,0],[0.195,0,0,0]],ALLOY,-0.01)
+	plate(model,head,[[-0.043,0.154,0.183,-0.015],[0.05,0.16,0.19,-0.012],[0.066,0.157,0.182,-0.01]],VISOR,0.012)
+	plate(model,head,[[0.006,0.157,0.189,-0.015],[0.022,0.159,0.19,-0.015]],STRIP,0.014)
+	part(model,head+Vector3(0,-0.099,-0.167),Vector3(0.113,0.082,0.061),UNIFORM)
+	for j in 3:
+		part(model,head+Vector3(0,-0.122+j*0.023,-0.2),Vector3(0.077,0.011,0.012),DARK)
+	blade_mesh = part(model,Vector3(0.25,1.31,-0.83),Vector3(0.045,0.047,0.39),STRIP,true)
 	blade_mesh.hide()
-	part(model,Vector3(0.2,1.32,-0.52),Vector3(0.12,0.14,0.76),DARK)
-	for side in [-1,1]:
-		var s := float(side)
-		part(model,Vector3(0.153*s,0.89,-0.175),Vector3(0.12,0.151,0.09),shell)
-		part(model,Vector3(0.28*s,1.38,0),Vector3(0.29,0.24,0.38),shell,true)
-		for j in 3:
-			part(model,Vector3(0.13*s,1.12+j*0.102,-0.146),Vector3(0.255,0.082,0.158),shell,true).rotation.z = 0.23*s
+	part(model,Vector3(0.096,1.29,-0.557),Vector3(0.091,0.108,0.365),DARK)
+	part(model,Vector3(0.096,1.33,-0.584),Vector3(0.104,0.055,0.238),ALLOY)
+	spur(model,Vector3(0.096,1.289,-0.72),Vector3(0.096,1.289,-0.805),0.048,0.038,DARK)
+	for s in [-1.0,1.0]:
+		spur(model,head+Vector3(0.143*s,0,0),head+Vector3(0.181*s,0,0),0.086,0.073,UNIFORM)
+		spur(model,head+Vector3(0.062*s,-0.118,-0.155),head+Vector3(0.132*s,-0.064,-0.094),0.039,0.041,ALLOY)
+		part(model,Vector3(0.16*s,1.355,-0.151),Vector3(0.071,0.185,0.038),UNIFORM).rotation.z = -0.25*s
+		part(model,Vector3(0.137*s,0.887,-0.133),Vector3(0.114,0.149,0.107),UNIFORM)
+		part(model,Vector3(0.137*s,0.924,-0.191),Vector3(0.111,0.043,0.023),DARK)
 		var arm := Node3D.new()
 		model.add_child(arm)
 		arms.append(arm)
-		arm.position = Vector3(0.3*s,1.33,0)
-		part(arm,Vector3(0,0,-0.18),Vector3(0.176,0.204,0.45),cloth,true)
-		part(arm,Vector3(0,0,-0.48),Vector3(0.17,0.17,0.358),shell,true)
-		part(arm,Vector3(0,0,-0.58),Vector3(0.144,0.145,0.042),glow,true)
-		part(arm,Vector3(0,0,-0.665),Vector3(0.145,0.15,0.208),cloth,true)
+		arm.position = Vector3(0.27*s,1.346,0)
+		var elbow := Vector3(s*0.067,-0.223,-0.189)
+		var fist := Vector3(0.096-0.27*s,-0.061,-0.415 if s>0 else -0.53)
+		spur(arm,Vector3.ZERO,elbow,0.106,0.077,DARK)
+		plate(arm,Vector3(0.031*s,0,-0.02),[[-0.105,0.118,0.144,0],[-0.018,0.131,0.146,0],[0.093,0.094,0.127,0],[0.125,0,0,0]],ENAMEL if s<0 else ALLOY,0.029)
+		spur(arm,elbow,fist,0.087,0.056,UNIFORM)
+		spur(arm,elbow.lerp(fist,0.64),elbow.lerp(fist,0.83),0.074,0.066,ALLOY)
+		part(arm,fist,Vector3(0.15,0.143,0.16),DARK,true)
 		var leg := Node3D.new()
 		model.add_child(leg)
-		leg.position = Vector3(side*0.134,0.83,0)
+		leg.position = Vector3(0.126*s,0.83,0)
 		legs.append(leg)
-		part(leg,Vector3(0,-0.21,0),Vector3(0.249,0.48,0.29),DARK,true)
-		part(leg,Vector3(0,-0.57,0),Vector3(0.204,0.47,0.246),cloth,true)
-		part(leg,Vector3(0,-0.4,-0.103),Vector3(0.186,0.21,0.144),shell,true)
-		part(leg,Vector3(0,-0.74,-0.046),Vector3(0.22,0.18,0.36),DARK,true)
+		var knee := Vector3(0.036*s,-0.391,-0.046)
+		spur(leg,Vector3.ZERO,knee,0.121,0.092,UNIFORM)
+		spur(leg,knee,Vector3(0.05*s,-0.73,0),0.104,0.082,DARK)
+		part(leg,Vector3(0.11*s,-0.18,-0.02),Vector3(0.085,0.207,0.155),DARK)
+		part(leg,knee+Vector3(0,0,-0.086),Vector3(0.18,0.19,0.105),ALLOY,true)
+		plate(leg,knee,[[ -0.266,0.078,0.089,0.022],[-0.135,0.096,0.109,0.021],[-0.065,0.104,0.112,0.009]],UNIFORM,0.025)
+		plate(leg,Vector3(0.05*s,-0.816,-0.044),[[0,0.093,0.177,0],[0.081,0.094,0.178,0],[0.17,0.071,0.101,0.043],[0.179,0,0,0.05]],DARK)
 
 func animate(dt: float, speed: float):
 	step += dt * speed * 3.4
@@ -314,6 +400,38 @@ func spur(parent: Node3D, start: Vector3, end: Vector3, base: float, tip: float,
 	mesh.quaternion = Quaternion(Vector3.UP,start.direction_to(end))
 	parent.add_child(mesh)
 
+# Store the neutral bind pose once. The surfaces are shared across the horde,
+# but material overrides stay per actor so specialists can change their tint.
+static var hunter_pose := []
+
+func save_pose():
+	var joints := [model,skull]+mandibles+arms+legs
+	for joint in joints:
+		var meshes := []
+		for piece in joint.get_children():
+			if piece is MeshInstance3D:
+				meshes.append([piece.mesh,materials.find_key(piece.material_override)])
+		hunter_pose.append([joints.find(joint.get_parent()),joint.transform,meshes])
+
+func restore_pose():
+	var joints := [model]
+	for i in hunter_pose.size():
+		var bind: Array = hunter_pose[i]
+		if i:
+			var joint := Node3D.new()
+			joints[bind[0]].add_child(joint)
+			joint.transform = bind[1]
+			joints.append(joint)
+		for surface in bind[2]:
+			var piece := MeshInstance3D.new()
+			piece.mesh = surface[0]
+			piece.material_override = materials[surface[1]]
+			joints[i].add_child(piece)
+	skull = joints[1]
+	mandibles.assign(joints.slice(2,4))
+	arms.assign(joints.slice(4,6))
+	legs.assign(joints.slice(6,8))
+
 func make_hunter():
 	var hide := StandardMaterial3D.new()
 	hide.roughness = 0.33
@@ -321,10 +439,15 @@ func make_hunter():
 	hide.albedo_color = CARAPACE
 	if ResourceLoader.exists("res://art/chitin.webp"):
 		hide.albedo_texture = load("res://art/chitin.webp")
-		hide.albedo_color = Color("dfd8cc")
+		hide.albedo_color = Color("f9ede6")
+		hide.uv1_triplanar = true
+		hide.uv1_scale = Vector3.ONE*1.25
+		hide.emission_enabled = true
+		hide.emission = Color("212932")
 	materials[CARAPACE] = hide
 	var tendon := hide.duplicate() as StandardMaterial3D
-	tendon.albedo_color = Color("725e65")
+	tendon.albedo_color = Color("8e514a")
+	tendon.emission = Color("251317")
 	tendon.roughness = 0.63
 	tendon.metallic = 0.05
 	materials[JOINT] = tendon
@@ -332,6 +455,16 @@ func make_hunter():
 	fang.albedo_color = IVORY
 	fang.roughness = 0.45
 	materials[IVORY] = fang
+	for tint in [CORONA,Color("240b0f")]:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = tint
+		mat.roughness = 0.58
+		mat.emission_enabled = tint==CORONA
+		mat.emission = tint
+		materials[tint] = mat
+	if not hunter_pose.is_empty():
+		restore_pose()
+		return
 	# Tapered abdomen, rib plates and recessed bioluminescent sternum.
 	part(model,Vector3(0,1.05,0.05),Vector3(0.39,0.65,0.32),JOINT,true)
 	part(model,Vector3(0,1.34,0.075),Vector3(0.62,0.49,0.44),CARAPACE,true)
@@ -409,6 +542,28 @@ func make_hunter():
 		part(leg,knee,Vector3(0.2,0.225,0.201),CARAPACE,true)
 		for j in [-1,0,1]:
 			spur(leg,heel,heel+Vector3(j*0.084,-0.045,-0.229),0.058,0.008,CARAPACE)
+	# A split, swept-back shield around the sensory organs.
+	plate(skull,Vector3(0,0.115,0),[[-0.01,0.075,0.14,0],[0.045,0.193,0.27,0.014],[0.126,0.17,0.274,0.066],[0.205,0.094,0.16,0.173],[0.23,0,0,0.241]],CARAPACE,0.075)
+	spur(skull,Vector3(0,0.08,-0.243),Vector3(0,0.24,-0.164),0.008,0.019,CORONA)
+	plate(model,Vector3(0,1.31,0),[[-0.255,0.108,0.115,-0.02],[-0.075,0.224,0.178,0],[0.03,0.268,0.177,0.024],[0.115,0.22,0.115,0.04]],JOINT,0.045)
+	for s in [-1.0,1.0]:
+		for k in 3:
+			var socket := Vector3((0.126+0.031*k)*s,0.063+0.015*k,-0.201+0.022*k)
+			part(skull,socket,Vector3(0.024,0.021,0.021),CORONA,true)
+			var origin := Vector3(0.06*s,1.12+0.096*k,-0.148)
+			spur(model,origin,origin+Vector3((0.097+0.031*k)*s,0.064,0.011),0.011,0.002,CORONA)
+			spur(model,origin-Vector3.UP*0.013,origin+Vector3((0.174+0.047*k)*s,0.156,0.036),0.033,0.002,IVORY)
+		var root := Vector3(0.28*s,1.4,0.08)
+		var crown := root+Vector3(0.17*s,0.32,0.09)
+		spur(model,root,crown,0.099,0.044,CARAPACE)
+		spur(model,crown,crown+Vector3(-0.096*s,0.235,0.166),0.045,0.001,IVORY)
+		spur(model,root+Vector3(0,0,-0.082),crown+Vector3(0,0,-0.047),0.021,0.004,CORONA)
+		spur(skull,Vector3(0.167*s,0.09,-0.098),Vector3(0.26*s,0.394,0.2),0.092,0.012,CARAPACE)
+		spur(skull,Vector3(0.18*s,0.104,-0.14),Vector3(0.26*s,0.394,0.2),0.02,0.003,IVORY)
+	batch_parts(model)
+	for limb in arms+legs+mandibles+[skull]:
+		batch_parts(limb)
+	save_pose()
 
 func specialize(kind: int):
 	species = kind

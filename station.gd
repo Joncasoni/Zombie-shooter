@@ -34,9 +34,9 @@ func accessible(pos: Vector3) -> bool:
 	var zone := sector(pos)
 	return zone==0 or bool(opened & (1<<(zone-1)))
 
-const CONCRETE = Color("8a9da9")
-const DECK = Color("9baab7")
-const STEEL = Color("526171")
+const CONCRETE = Color("435461")
+const DECK = Color("acb8be")
+const STEEL = Color("89949c")
 const BLACK = Color("171f22")
 const AMBER = Color("eb7830")
 const ICE = Color("83d7e5")
@@ -60,7 +60,14 @@ func block(pos: Vector3, size: Vector3, color: Color, solid := true, slope := 0.
 		elif color == CONCRETE or color == STEEL or color == DECK:
 			mat.albedo_texture = preload("res://art/hull.webp") if color==CONCRETE else preload("res://art/deck.webp")
 			mat.metallic = 0.18
-			mat.roughness = 0.39 if color==DECK else 0.63
+			mat.roughness = 0.27 if color==DECK else 0.55
+			var bump := mat.albedo_texture.get_image()
+			if bump.is_compressed():
+				bump.decompress()
+			bump.bump_map_to_normal_map(1.9 if color==DECK else 1.2)
+			bump.generate_mipmaps()
+			mat.normal_enabled = true
+			mat.normal_texture = ImageTexture.create_from_image(bump)
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			mat.uv1_triplanar = true
 			mat.uv1_world_triplanar = true
@@ -98,7 +105,7 @@ func lamp(pos: Vector3, color: Color):
 	var light := OmniLight3D.new()
 	light.position = pos - Vector3.UP * 0.55
 	light.light_color = color
-	light.light_energy = 3.85
+	light.light_energy = 2.85 if sector(pos)==0 else 3.85
 	light.omni_range = 9
 	light.shadow_enabled = absf(pos.x)<8 and absf(pos.z)<5
 	add_child(light)
@@ -112,9 +119,9 @@ func _ready():
 	env.background_color = Color("1e272e")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("abb9cb")
-	env.ambient_light_energy = 0.34
+	env.ambient_light_energy = 0.52
 	env.fog_enabled = true
-	env.fog_density = 0.006
+	env.fog_density = 0.009
 	env.fog_light_color = Color("446684")
 	env.fog_light_energy = 0.54
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
@@ -216,6 +223,7 @@ func _ready():
 	for x in [-4.3,4.3]:
 		scope(Vector3(x,0,5.44),PI,3.6)
 	cargo(Vector3(22,0,0),ICE)
+	preload("res://watch.gd").new().build(self)
 	install_shops()
 	block(BREAKER+Vector3.UP*1.22,Vector3(1.55,1.64,0.21),STEEL,false)
 	for x in [-0.57,0.57]:
@@ -262,7 +270,7 @@ func trim_portal(portal: Node3D, index: int):
 			spill.omni_range = 2.9
 			box_in(portal,Vector3(9.87*side,2.02,0.359),Vector3(0.63,3.98,0.085),STEEL)
 			box_in(portal,Vector3(8.01*side,3.59,0.42),Vector3(3.19,0.17,0.29),BLACK)
-			var stencil = sign_at("R / 09",Vector3(8.02*side,2.99,0.359),Color("192934"))
+			var stencil = sign_at("R / 09",Vector3(8.02*side,2.99,0.359),Color("9db1b1"))
 			stencil.pixel_size = 0.0049
 			stencil.outline_size = 0
 			stencil.reparent(portal,false)

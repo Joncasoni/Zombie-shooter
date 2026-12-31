@@ -78,4 +78,6 @@ func run():
 	g.leave()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(view.settings_path))
 	print("Control failures: ",failures)
+	g.queue_free()
+	await create_timer(0.25).timeout
 	quit(1 if failures else 0)

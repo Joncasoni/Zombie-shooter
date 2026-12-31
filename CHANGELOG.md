@@ -1,5 +1,12 @@
 # Unreleased
 
+## Relay Nine graphics pass 1
+
+- Added support frames, cable runs, service channels, warm window light and cargo hardware on the Watch Floor.
+- Added surface normals, updated shared gun finishes and rebuilt the Pip-9 sights and casing.
+- Revised Hunter anatomy, squad armor and helmet shapes. Reuse Hunter geometry while keeping species colors independent.
+- Release audio players during headless test teardown.
+
 ## Footsteps and ammo playtest
 
 - Lowered local footsteps and landings by 12 dB, keeping the same samples and teammate volume.

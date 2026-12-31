@@ -71,4 +71,9 @@ func run():
 	check(game.station.opened==0 and game.seals.count(3)==12 and game.incoming()==0,"fresh match")
 	print("Opening failures: ",failures)
 	game.leave()
+	game.feedback.menu_music.stop()
+	game.feedback.map_music.stop()
+	await create_timer(0.25).timeout
+	game.queue_free()
+	await create_timer(0.25).timeout
 	quit(1 if failures else 0)

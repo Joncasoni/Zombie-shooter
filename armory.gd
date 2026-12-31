@@ -1,10 +1,13 @@
 extends Node3D
 
 const Plasma = preload("res://plasma.gd")
-const GRAPHITE := Color("222b34")
-const EDGE := Color("8999a5")
-const CERAMIC := Color("d0d3cb")
-const BLACK := Color("0c141b")
+const GRAPHITE := Color("596571")
+const EDGE := Color("bac4cd")
+const CERAMIC := Color("adb3ae")
+const BLACK := Color("242d36")
+const COPPER := Color("de8041")
+const STEEL := Color("798692")
+const INK := Color("0d171f")
 const LENGTH := [0.35,0.61,0.75,0.45,0.81,0.65,0.71,0.64]
 const CASING := [CERAMIC,Color("597974"),Color("ad5437"),Color("946374"),Color("929bb6"),Color("cd7743"),Color("7b805d"),Color("aca1c9")]
 var cells := []
@@ -22,7 +25,20 @@ func finish(m: MeshInstance3D, pos: Vector3, color: Color, lit:=false, mount: No
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.emission_enabled = true
 			mat.emission = color
-			mat.emission_energy_multiplier = 1.45
+			mat.emission_energy_multiplier = 1.18
+		elif color!=INK and color!=BLACK:
+			# Local-space projection keeps the finish locked to the slide as it recoils.
+			mat.albedo_texture = preload("res://art/hull.webp")
+			mat.uv1_triplanar = true
+			mat.uv1_triplanar_sharpness = 5.0
+			mat.uv1_scale = Vector3.ONE * (5.5 if color==CERAMIC else 9.0)
+			mat.uv1_offset = Vector3(0.41,0.45,0.24)
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			mat.metallic = 0.22 if color==CERAMIC else 0.58
+			mat.roughness = 0.47 if color==CERAMIC else 0.36
+			mat.emission_enabled = true
+			mat.emission = color
+			mat.emission_energy_multiplier = 0.38
 		metal[key] = mat
 	m.material_override = metal[key]
 	m.position = pos
@@ -87,27 +103,46 @@ func build(gun: int,tier: int):
 	shell(Vector3(0,0.01,0.026),0.081,0.061,0.008,0.01,BLACK,slider)
 	barrel(Vector3(0,0,-d),0.047,0.143,GRAPHITE)
 	barrel(Vector3(0,0,-d-0.04),0.048,0.014,trim,true)
+	# Protected glass charge gauge with individual recessed segments.
+	shell(Vector3(0,0.01,0.031),0.074,0.051,0.004,0.007,INK,slider)
 	for i in 6:
-		var r := box(Vector3(-0.023+i*0.0092,0.012,0.031),Vector3(0.0056,0.019,0.002),trim,true,slider)
-		r.rotation.z = -0.19
+		var cell_pos := Vector3(-0.023+i*0.0092,0.005,0.034)
+		box(cell_pos,Vector3(0.0074,0.013,0.001),GRAPHITE,false,slider)
+		var r := box(cell_pos+Vector3.BACK*0.001,Vector3(0.005,0.01,0.001),trim,true,slider)
 		cells.append(r)
+	var mark := Label3D.new()
+	mark.text = "PIP   /   09" if gun==0 else "RLY   /   0%d"%gun
+	mark.font_size = 64
+	mark.pixel_size = 0.00019
+	mark.outline_size = 0
+	mark.modulate = Color("c0cbd0")
+	mark.position = Vector3(0,0.022,0.034)
+	slider.add_child(mark)
 	for side in [-1,1]:
 		var s := float(side)
-		barrel(Vector3(0.032*s,-0.007,0.031),0.003,0.002,EDGE,false,slider)
-		box(Vector3(0.037*s,0.068,0),Vector3(0.023,0.028,0.023),BLACK,false,slider)
-		barrel(Vector3(0.037*s,0.073,0.013),0.0045,0.003,trim,true,slider)
-		box(Vector3(0.061*s,0.005,-0.082),Vector3(0.004,0.052,0.105),GRAPHITE,false,slider)
+		# Offset dovetail sights. Thin luminous indices leave the centre clear.
+		shell(Vector3(0.036*s,0.066,0.0),0.027,0.032,0.034,0.006,STEEL,slider)
+		shell(Vector3(0.036*s,0.066,0.017),0.023,0.027,0.004,0.005,BLACK,slider)
+		box(Vector3(0.031*s,0.073,0.02),Vector3(0.004,0.009,0.002),trim,true,slider)
+		barrel(Vector3(0.039*s,0.063,0.02),0.0032,0.002,EDGE,false,slider)
+		for y in [-0.014,0.035]:
+			var at := Vector3(0.045*s,y,0.023)
+			barrel(at,0.0058,0.004,STEEL,false,slider)
+			barrel(at+Vector3.BACK*0.002,0.0033,0.001,INK,false,slider)
+		box(Vector3(0.061*s,0.005,-0.082),Vector3(0.004,0.052,0.105),INK,false,slider)
 		for i in 6:
-			box(Vector3(0.064*s,0.009,-0.042-0.015*i),Vector3(0.004,0.034,0.006),EDGE,false,slider).rotation.x=0.32
+			box(Vector3(0.064*s,0.006,-0.042-0.015*i),Vector3(0.005,0.037,0.006),STEEL,false,slider).rotation.x=0.32
 		box(Vector3(0.066*s,-0.011,-d*0.74),Vector3(0.004,0.037,d*0.29),BLACK)
-		box(Vector3(0.069*s,-0.01,-d*0.74),Vector3(0.003,0.009,d*0.21),trim,true)
-		box(Vector3(0.058*s,-0.043,-0.082),Vector3(0.006,0.006,0.142),trim,true,slider)
+		box(Vector3(0.069*s,-0.01,-d*0.74),Vector3(0.003,0.005,d*0.21),trim,true)
 		for j in tier:
 			box(Vector3(0.061*s,0.025,-0.145+j*0.009),Vector3(0.004,0.016,0.004),trim,true,slider)
-	box(Vector3(0,0.065,-d+0.05),Vector3(0.016,0.048,0.025),BLACK)
-	box(Vector3(0,0.079,-d+0.036),Vector3(0.006,0.017,0.004),trim,true)
+	shell(Vector3(0,0.065,-d+0.05),0.019,0.048,0.025,0.005,BLACK)
+	box(Vector3(0,0.079,-d+0.065),Vector3(0.005,0.015,0.004),trim,true)
+	shell(Vector3(0,0.061,-0.083),0.065,0.009,0.135,0.004,BLACK,slider)
 	for k in 6:
-		box(Vector3(0,0.061,-0.047-k*0.017),Vector3(0.065,0.009,0.01),GRAPHITE,false,slider)
+		shell(Vector3(0,0.066,-0.043-k*0.017),0.066,0.009,0.011,0.004,GRAPHITE,slider)
+	if gun==0:
+		pip_details(trim)
 	if gun:
 		shell(Vector3(0,-0.114,-0.198),0.087,0.204,0.118,0.013,BLACK).rotation.x=0.16
 		for i in 7:
@@ -136,3 +171,26 @@ func show_charge(fraction: float,kick: float):
 	slider.position.z = 0.036*kick
 	for i in cells.size():
 		cells[i].visible = i < ceilf(6*fraction)
+
+func pip_details(trim: Color):
+	# Heat jacket and ceramic muzzle guard, linked by a pair of exposed conduits.
+	shell(Vector3(0,0.003,-0.169),0.136,0.127,0.027,0.026,BLACK,slider)
+	shell(Vector3(0,0.003,-0.167),0.138,0.129,0.012,0.027,COPPER,slider)
+	shell(Vector3(0,-0.009,-0.329),0.134,0.124,0.019,0.022,STEEL)
+	shell(Vector3(0,-0.006,-0.355),0.128,0.116,0.034,0.021,BLACK)
+	barrel(Vector3(0,0,-0.376),0.054,0.012,COPPER)
+	shell(Vector3(0,0.052,-0.242),0.061,0.019,0.092,0.008,BLACK)
+	for i in 5:
+		box(Vector3(0,0.062,-0.207-i*0.015),Vector3(0.042,0.003,0.006),STEEL)
+	for sign_x in [-1.0,1.0]:
+		var s := float(sign_x)
+		shell(Vector3(s*0.056,-0.041,-0.079),0.022,0.026,0.145,0.007,BLACK,slider)
+		barrel(Vector3(s*0.064,-0.036,-0.078),0.004,0.129,COPPER,false,slider)
+		shell(Vector3(s*0.057,0.004,-0.007),0.025,0.073,0.025,0.008,STEEL,slider)
+		barrel(Vector3(s*0.058,0.01,0.007),0.006,0.004,INK,false,slider)
+		barrel(Vector3(s*0.058,0.01,0.009),0.003,0.003,COPPER,false,slider)
+		box(Vector3(s*0.068,0.022,-0.25),Vector3(0.004,0.012,0.082),GRAPHITE)
+		for k in 3:
+			box(Vector3(s*0.071,0.023,-0.234-k*0.016),Vector3(0.003,0.009,0.008),COPPER).rotation.x=0.37
+		shell(Vector3(s*0.04,0.05,-0.083),0.014,0.022,0.113,0.006,STEEL,slider)
+		barrel(Vector3(s*0.04,0.06,-0.088),0.002,0.091,trim,true,slider)
