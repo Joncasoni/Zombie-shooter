@@ -106,6 +106,7 @@ godot --headless --script tests/actions.gd
 godot --headless --script tests/surge.gd
 godot --headless --script tests/loadout.gd
 godot --headless --script tests/ammo.gd
+godot --headless --script tests/music.gd
 godot --headless --script tests/controls.gd
 ```
 
@@ -123,4 +124,8 @@ This is a mechanics prototype. The title art, planetary view, material textures 
 
 ### Audio review
 
-Present five prototypes for each new sound or music cue before putting a selection into gameplay. Preserve the current shooting sounds. Walking uses the four individual steps from prototype 3 at −3 dB. The Music slider defaults to 25%. It controls only the score once selected.
+Present five prototypes for each new sound or music cue before putting a selection into gameplay. Preserve the current shooting sounds. Walking uses the four individual steps from prototype 3 at −3 dB. The Music slider defaults to 25%. It adjusts the score independently of effects.
+
+- Track 1, Relay Pulse, loops on the main screen and while connecting.
+- Track 3, Night Drive, plays inside Relay Nine, including squad staging and pause. Entering or leaving the map crossfades the tracks over 1.25 seconds.
+- Track 4, Alien Garden, is reserved for a future map. The copy in `audio/future/alien_garden.ogg` is excluded from Godot import by `.gdignore`. The original WAV remains in the audition archive.

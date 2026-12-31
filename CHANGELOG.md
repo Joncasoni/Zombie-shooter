@@ -2,6 +2,8 @@
 
 ## Loadout playtest
 
+- Crossfade from Relay Pulse on the title screen to Night Drive in the map. Reserve Alien Garden for a future map.
+
 - Added alien hit option 2 at −3 dB for confirmed hits by the local player.
 - Switched to padded footstep 3, played one contact per stride at −3 dB.
 

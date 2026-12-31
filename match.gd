@@ -61,6 +61,7 @@ func _ready():
 	view = Display.new()
 	add_child(view)
 	view.setup(self)
+	feedback.set_in_map(false)
 	multiplayer.peer_disconnected.connect(remove_player)
 	multiplayer.connection_failed.connect(leave.bind("Connection failed. Check the address and UDP port."))
 	multiplayer.server_disconnected.connect(leave.bind("Host disconnected."))
@@ -91,6 +92,7 @@ func begin(mode: String, address := ""):
 			return
 	add_player(1)
 	active = true
+	feedback.set_in_map(true)
 	view.enter()
 	waiting = online
 	if not waiting:
@@ -99,6 +101,7 @@ func begin(mode: String, address := ""):
 func leave(reason := ""):
 	reset_station()
 	active = false
+	feedback.set_in_map(false)
 	online = false
 	var old_peer := multiplayer.multiplayer_peer
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -230,6 +233,7 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 		return
 	if not active:
 		active = true
+		feedback.set_in_map(true)
 		view.enter()
 	wave = round_id
 	remaining = left

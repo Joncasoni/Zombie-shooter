@@ -136,7 +136,12 @@ func tick(game,mine,dt: float):
 			roar_time = randf_range(1.65,3.1) if nearest<5 else 3.8
 
 # New cue assets stay outside the build until a prototype has been selected.
-var music := AudioStreamPlayer.new()
+const FADE_SECONDS := 1.25
+var menu_music := AudioStreamPlayer.new()
+var map_music := AudioStreamPlayer.new()
+var music_level := 0.25
+var map_mix := 0.0
+var in_map := false
 var player_hit: AudioStream
 const ALIEN_HIT := preload("res://audio/alien_hit.ogg")
 
@@ -145,18 +150,38 @@ func approved_clip(stem: String) -> AudioStream:
 	return load(path) if ResourceLoader.exists(path) else null
 
 func _ready():
-	add_child(music)
-	set_music_volume(0.25)
-	var score := approved_clip("score")
-	if score:
-		music.stream = score
-		music.finished.connect(music.play)
-		music.play()
+	add_child(menu_music)
+	add_child(map_music)
+	menu_music.stream = preload("res://audio/relay_pulse.ogg")
+	map_music.stream = preload("res://audio/night_drive.ogg")
+	set_process(false)
 	player_hit = approved_clip("player_hit")
 
 func set_music_volume(value: float):
-	music.volume_db = -6.0+linear_to_db(clampf(value,0.0001,1.0))
-	music.stream_paused = value<=0
+	music_level = clampf(value,0.0,1.0)
+	apply_mix()
+
+func apply_mix():
+	# Keep the original headroom and make the slider independent of the fade.
+	menu_music.volume_linear = 0.5*music_level*(1.0-map_mix)
+	map_music.volume_linear = 0.5*music_level*map_mix
+
+func set_in_map(active: bool):
+	in_map = active
+	var next := map_music if active else menu_music
+	apply_mix()
+	if not next.playing:
+		next.play()
+	set_process(true)
+
+func _process(dt: float):
+	var target := 1.0 if in_map else 0.0
+	map_mix = move_toward(map_mix,target,dt/FADE_SECONDS)
+	apply_mix()
+	if map_mix==target:
+		var previous_track := menu_music if in_map else map_music
+		previous_track.stop()
+		set_process(false)
 
 func last_vitals_changed(mine) -> bool:
 	var old: Array = previous.get(multiplayer.get_unique_id(),[])

@@ -119,5 +119,6 @@ func finish():
 		# Keep the server available while other guests inspect the last snapshot.
 		await create_timer(0.5).timeout
 	game.leave()
+	game.queue_free()
 	await create_timer(0.35).timeout
 	quit(0 if checked else 1)
