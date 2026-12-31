@@ -37,6 +37,7 @@ var bumpers := CheckBox.new()
 var hud := Control.new()
 var wave := Label.new()
 var vitals := Label.new()
+var field := Label.new()
 var ammo := Label.new()
 var reserve := Label.new()
 var bonus := Label.new()
@@ -131,6 +132,11 @@ func setup(session):
 	plate(vitals,Color("58d9ff"))
 	vitals.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	vitals.position += Vector2(28,-86)
+	text(field,hud,"",16)
+	plate(field,Color("44ebff"))
+	field.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	field.position += Vector2(28,-132)
+	field.hide()
 	text(ammo,hud,"",19)
 	plate(ammo,Color("58d9ff"))
 	ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -424,7 +430,7 @@ func equip(p: Actor):
 	current = p.weapon
 	current_tier = p.tier
 	weapon.build(current,current_tier if current else 0)
-	hands = Hands.new(weapon,current) if current<3 else null
+	hands = Hands.new(weapon,current)
 	flash.light_color = Armory.Plasma.COLORS[current]
 
 func _input(event):
@@ -517,24 +523,16 @@ func update_display(p: Actor,dt: float):
 	if knife.visible:
 		knife.pose(1.0-p.blade_time/Actor.SWING,p.sword_time>0)
 	var ads := aiming and p.reload_time<=0 and not knife.visible
-	var dip := sin(PI*p.reload_time/float(Actor.GUNS[current][4])) if p.reload_time>0 else 0.0
 	camera.fov = lerpf(camera.fov,54 if ads else 78,minf(dt*14,1))
 	camera.rotation.x = p.pitch
 	camera.position.y = p.eye if p.hp else 0.55
 	weapon.visible = p.hp>0 and p.blade_time<0.5 and p.sword_time<=0
 	weapon.show_charge(1.0 if p.infinite_time>0 else float(p.magazines[p.slot])/Actor.GUNS[current][2],kick)
-	var dest := Vector3(0,-0.128 if current in [4,6,7] else -0.104,-0.31) if ads else Vector3(0.21,-0.215,-0.385)
+	var dest := Vector3(0,-Hands.SIGHT[current],-0.31) if ads else Vector3(0.21,-0.215,-0.385)
 	dest.y -= 0.48*smoothstep(0.0,0.12,p.blade_time)
 	dest.y += 0.005*sin(p.step)
-	if hands:
-		var progress := 1.0-p.reload_time/float(Actor.GUNS[current][4]) if p.reload_time>0 else 0.0
-		hands.animate(dt,fired,progress,ads,dest,p.slide_left)
-	else:
-		dest.y -= dip*0.16
-		var recoil: float = kick*Actor.KICK[current]*(0.72 if ads else 1.0)
-		dest.z += recoil*0.055
-		weapon.position = weapon.position.lerp(dest,minf(dt*20,1))
-		weapon.rotation = Vector3(recoil*0.084,0 if ads else 0.065,dip*0.83-p.slide_left*0.38)
+	var progress := 1.0-p.reload_time/float(Actor.GUNS[current][4]) if p.reload_time>0 else 0.0
+	hands.animate(dt,fired,progress,ads,dest,p.slide_left)
 	reticle.text = "×" if marker>0 else "+"
 	reticle.modulate = Color.ORANGE_RED if marker>0 or p.hurt>2.85 else Color.WHITE
 	wave.text = "ROUND %02d    /    %d LEFT    •    %d/4"%[game.wave,game.remaining+game.incoming()+game.infected.size(),game.players.size()]
@@ -550,6 +548,11 @@ func update_display(p: Actor,dt: float):
 	var stance := "SLIDE" if p.slide_left>0 else ("LOW" if p.crouched else "SPRINT")
 	vitals.text += "    /    %s %d%%"%[stance,roundi(p.stamina*25)]
 	vitals.modulate = Color.ORANGE_RED if p.hurt>2.8 else Color.WHITE
+	field.visible = p.shield>=0
+	if field.visible:
+		var state := "SHIELD" if p.shield==Actor.SHIELD_CAPACITY else ("RECHARGE IN %ds"%ceili(p.shield_delay) if p.shield_delay>0 else "CHARGING")
+		field.text = "%s    %d / %d"%[state,p.shield,Actor.SHIELD_CAPACITY]
+		field.modulate = Color("6cf3ff") if p.shield>0 else Color("ffb763")
 	var other := 1-p.slot
 	var rounds := "RELOADING" if p.reload_time>0 else "%d  /  %d"%[p.magazines[p.slot],p.reserves[p.slot]]
 	if p.magazines[p.slot]+p.reserves[p.slot]==0:
@@ -563,6 +566,10 @@ func update_display(p: Actor,dt: float):
 		if p.infinite_time>0:
 			bonus.text += "     /     "
 		bonus.text += "PLASMA SWORD    %ds    [%s] Swing"%[ceili(p.sword_time),controls.label_for("fire",driven)]
+	if p.max_ammo_notice>0:
+		if not bonus.text.is_empty():
+			bonus.text += "\n"
+		bonus.text += "MAX AMMO   /   SQUAD REFILLED"
 	bonus.visible = p.hp>0 and not bonus.text.is_empty()
 	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.GUNS[current][0],Actor.TIERS[p.tier] if current else "",rounds]
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
@@ -587,12 +594,20 @@ func update_display(p: Actor,dt: float):
 	elif game.ally_near(p):
 		prompt.text = key+"Revive teammate"
 	elif game.station.at_breaker(p.position):
-		prompt.text = key+"Power up Long Range and Night Shift"
+		prompt.text = key+"Power up Night Shift and Aegis Foundry"
+	elif game.station.at_shields(p.position):
+		if p.shield>=0:
+			prompt.text = "PLASMA SHIELD   /   EQUIPPED"
+		elif not game.station.powered:
+			prompt.text = "OFFLINE   /   Restore the grid in Power Hall"
+		else:
+			prompt.text = key+"Plasma shield   •   +%d   /   %d PTS"%[Actor.SHIELD_CAPACITY,game.Station.SHIELD_PRICE]
+			prompt.modulate = Color.SALMON if p.points<game.Station.SHIELD_PRICE else Color.AQUAMARINE
 	elif shop==2 and not game.station.powered:
 		prompt.text = "OFFLINE   /   Restore the grid in Power Hall"
 	elif gate>=0:
-		prompt.text = key+"Unlock "+game.Station.ZONES[gate+1]+"   /   750 PTS"
-		prompt.modulate = Color.SALMON if p.points<750 else Color.AQUAMARINE
+		prompt.text = key+"Unlock "+game.Station.ZONES[gate+1]+"   /   %d PTS"%game.station.door_price()
+		prompt.modulate = Color.SALMON if p.points<game.station.door_price() else Color.AQUAMARINE
 	elif vent>=0:
 		if game.pressure[vent]>0:
 			prompt.text = "BREACH   /   Stand clear"

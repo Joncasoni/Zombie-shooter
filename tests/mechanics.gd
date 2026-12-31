@@ -40,7 +40,7 @@ func run():
 	for i in 60:
 		p.walk(1.0/60)
 	check(p.position.z< -6,"open passage")
-	game.station.set_doors(15)
+	game.station.set_doors(31)
 	game.station.advance(1.3)
 	check(game.station.accessible(Station.STATIONS[2]),"machine accessible")
 	for from in Station.VENTS:

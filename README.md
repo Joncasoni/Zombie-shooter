@@ -33,7 +33,7 @@ Sprint lasts four seconds. Crouch during a grounded sprint to spend 0.6 seconds 
 
 Every fifth round mixes in stronger aliens. Cyan Siphons drain stamina on contact. Magenta Wardens accelerate ordinary Hunters within five metres and line of sight by 30%. Solo introduces the Siphon on round 5 and both on round 10. Every round adds 9 base HP and 0.12 m/s to Hunters until speed caps at 4.55 m/s. There is no final round.
 
-The breaker at the far wall of Power Hall restores lighting there and in Long Range and enables Night Shift for the squad. Use E or X. Wall buys and doors work even when the grid is offline.
+The breaker at the far wall of Power Hall restores lighting there and in Long Range and enables Night Shift and the Aegis Foundry shield dispenser for the squad. Use E or X. Wall buys and doors work even when the grid is offline.
 
 ### Combat
 
@@ -52,7 +52,7 @@ Jump from solid ground. Tap melee to interrupt a reload and slash once. The host
 
 ### Relay Nine playtest
 
-A remote military watch station tracks ships and relays signals between planets. Everyone starts in the Watch Floor, a 24 × 12 m hall. Approach any split bulkhead and spend 750 points to open it for the whole squad. The four wings are independent. All purchases and damage are resolved by the host.
+A remote military watch station tracks ships and relays signals between planets. Everyone starts in the Watch Floor, a 24 × 12 m hall. Each unlocked bulkhead raises the next price for the whole squad. In any order, the five doors cost 750, 1,000, 1,250, 1,500 and 1,750 points. The four initial wings open from Watch Floor. Aegis Foundry only opens from Garrison. All purchases and damage are resolved by the host.
 
 | Wing | Footprint | Landmark |
 | --- | --- | --- |
@@ -60,8 +60,11 @@ A remote military watch station tracks ships and relays signals between planets.
 | Radar Ops | 20 × 16 m | Tracking scope, observation window and Hatchjaw shotgun for 800 |
 | Garrison | 20 × 16 m | Bunk stacks and a central supply aisle |
 | Power Hall | 24 × 16 m | Four illuminated power columns |
+| Aegis Foundry | 20 × 16 m | Shield emitter, paired induction columns and two air returns |
 
-Only unlocked sectors spawn attackers. The station has 12 air returns. Red strobes warn that a breach is underway. Once the attacker gets out, hold interact nearby to restore up to three panels. Each panel slows the next breach by 0.62 s. The first six panels per player per round award 10 points each. Further repairs still delay enemies.
+Restore the grid in Power Hall, enter Garrison and head through its north door to Aegis Foundry. The shield station beneath the suspended ring charges 1,000 points once per player per match. It supplies 50 points of protection before health takes damage. After four seconds without a hit it restores 10 shield points per second. The emitter stays equipped through revives and round changes.
+
+Only unlocked sectors spawn attackers. The station has 14 air returns. Red strobes warn that a breach is underway. Once the attacker gets out, hold interact nearby to restore up to three panels. Each panel slows the next breach by 0.62 s. The first six panels per player per round award 10 points each. Further repairs still delay enemies.
 
 The Pip-9 starts with 12 shots loaded and 60 in reserve. Plasma bolts travel at 48 m/s with swept collision checks. First-round enemies have 120 HP and the pistol deals 42 per hit, including headshots in the first round. The pistol gets its headshot multiplier back from round two.
 
@@ -77,7 +80,8 @@ A wall slot sells reserve ammo when you carry its gun in either slot, including 
 
 Walk within 1.3 metres of a pickup to collect it. Unclaimed drops disappear after 25 seconds.
 
-- **Infinite ammo** drops on the first kill of rounds 5, 10, 15 and every fifth round thereafter. Anyone can collect it for the whole squad. For 30 seconds all guns fire without reloading or consuming ammunition, even if completely empty. Normal ammo counts return unchanged.
+- **Max Ammo** drops from the final alien of rounds 5, 10, 15 and every fifth round thereafter. Collect the amber case to fill every equipped and holstered magazine and reserve for the squad. This includes the starter and vending guns. Wall prices stay unchanged.
+- **Infinite ammo** has a 2% chance on each other kill. Anyone can collect it for the whole squad. For 30 seconds all guns fire without reloading or consuming ammunition, even if completely empty. An independent Max Ammo refill during this effect is kept.
 - **Plasma sword** has a 2% chance on each other kill. It temporarily replaces the collector’s gun for 10 seconds. Hold fire or tap melee to swing. Each sweep deals 900 damage to each exposed alien in a forward arc within 3.15 metres. Your gun returns automatically when the timer runs out. Going down ends the sword early.
 
 
@@ -115,6 +119,7 @@ godot --headless --script tests/surge.gd
 godot --headless --script tests/loadout.gd
 godot --headless --script tests/ammo.gd
 godot --headless --script tests/drops.gd
+godot --headless --script tests/foundry.gd
 godot --headless --script tests/hands.gd
 godot --headless --script tests/music.gd
 godot --headless --script tests/controls.gd

@@ -23,9 +23,10 @@ var voices := Node3D.new()
 
 func setup(station):
 	add_child(voices)
-	for pos in station.GATES:
+	for i in station.GATES.size():
+		var pos: Vector3 = station.GATES[i]
 		var light := OmniLight3D.new()
-		light.position = pos+Vector3.UP*2.8-pos.normalized()*1.55
+		light.position = pos+Vector3.UP*2.8+Vector3.BACK.rotated(Vector3.UP,station.ANGLES[i])*1.55
 		light.omni_range = 5.3
 		add_child(light)
 		lamps.append(light)

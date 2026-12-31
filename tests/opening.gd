@@ -68,7 +68,7 @@ func run():
 	game.leave()
 	await physics_frame
 	game.begin("solo")
-	check(game.station.opened==0 and game.seals.count(3)==12 and game.incoming()==0,"fresh match")
+	check(game.station.opened==0 and game.seals.count(3)==game.Station.VENTS.size() and game.incoming()==0,"fresh match")
 	print("Opening failures: ",failures)
 	game.leave()
 	game.feedback.menu_music.stop()

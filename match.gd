@@ -22,14 +22,14 @@ var pressure := []
 var rest := []
 
 const Pickup = preload("res://pickup.gd")
-const AMMO_INTERVAL := 5
+const MAX_AMMO_INTERVAL := 5
+const INFINITE_CHANCE := 0.02
 const AMMO_SECONDS := 30.0
 const SWORD_CHANCE := 0.02
 const SWORD_SECONDS := 10.0
 const SWORD_DAMAGE := 900
 var drops := {}
 var drop_serial := 0
-var last_ammo_wave := 0
 var loot_rng := RandomNumberGenerator.new()
 
 func reset_station():
@@ -37,7 +37,6 @@ func reset_station():
 	for item in drops.values():
 		item.queue_free()
 	drops.clear()
-	last_ammo_wave = 0
 	station.set_doors(0)
 	station.set_power(false)
 	seals.resize(Station.VENTS.size())
@@ -384,6 +383,7 @@ func simulate(dt: float):
 			p.move = Vector2.ZERO
 			p.buttons = 0
 		p.walk(dt)
+		p.max_ammo_notice = maxf(0.0,p.max_ammo_notice-dt)
 		if p.hp>0:
 			live.append(p)
 			handle_gun(p,dt)
@@ -404,10 +404,11 @@ func simulate(dt: float):
 	breaches(dt,live)
 	for z in infected.values():
 		chase(z,live,dt)
-	if remaining==0 and incoming()==0 and infected.is_empty():
+	if round_cleared():
 		next_wave()
 
 func handle_gun(p: Actor,dt: float):
+	p.recharge(dt)
 	p.infinite_time = maxf(0.0,p.infinite_time-dt)
 	if p.sword_time>0:
 		p.sword_time = maxf(0.0,p.sword_time-dt)
@@ -436,11 +437,16 @@ func handle_gun(p: Actor,dt: float):
 			ally.hurt = 0.8
 		elif station.at_breaker(p.position):
 			station.set_power(true)
+		elif station.at_shields(p.position):
+			if station.powered and p.shield<0 and p.points>=Station.SHIELD_PRICE:
+				p.points -= Station.SHIELD_PRICE
+				p.shield = Actor.SHIELD_CAPACITY
 		else:
 			var gate := gate_near(p)
 			if gate>=0:
-				if p.points>=Station.PRICE:
-					p.points -= Station.PRICE
+				var price := station.door_price()
+				if p.points>=price:
+					p.points -= price
 					station.set_doors(station.opened | (1<<gate))
 			else:
 				var shop := station_near(p)
@@ -513,18 +519,26 @@ func advance_bolts(dt: float):
 				p.scored.pop_front()
 		resolve_kill(p,z)
 
+func round_cleared() -> bool:
+	return remaining==0 and infected.is_empty() and incoming()==0
+
 func resolve_kill(p: Actor,z: Actor):
-	if z.hp<=0:
-		p.award(100)
-		p.kills += 1
-		if wave>0 and wave%AMMO_INTERVAL==0 and wave!=last_ammo_wave:
-			last_ammo_wave = wave
-			spawn_drop(Pickup.AMMO,z.position)
-		elif loot_rng.randf()<SWORD_CHANCE:
-			spawn_drop(Pickup.SWORD,z.position)
-		infected.erase(infected.find_key(z))
-		z.collision_layer = 0
-		z.queue_free()
+	if z.hp>0 or z.is_queued_for_deletion():
+		return
+	p.award(100)
+	p.kills += 1
+	infected.erase(infected.find_key(z))
+	z.collision_layer = 0
+	z.queue_free()
+	# Check after removing this victim. Pending vent breaches count as enemies.
+	if wave>0 and wave%MAX_AMMO_INTERVAL==0 and round_cleared():
+		spawn_drop(Pickup.MAX_AMMO,z.position)
+		return
+	var roll := loot_rng.randf()
+	if roll<SWORD_CHANCE:
+		spawn_drop(Pickup.SWORD,z.position)
+	elif roll<SWORD_CHANCE+INFINITE_CHANCE:
+		spawn_drop(Pickup.INFINITE,z.position)
 
 func spawn_drop(kind: int,pos: Vector3):
 	drop_serial += 1
@@ -556,7 +570,10 @@ func advance_drops(dt: float):
 					nearest = dist
 			if not collector:
 				continue
-			if item.kind==Pickup.AMMO:
+			if item.kind==Pickup.MAX_AMMO:
+				for p: Actor in players.values():
+					p.refill_loadout()
+			elif item.kind==Pickup.INFINITE:
 				for p: Actor in players.values():
 					p.infinite_time = AMMO_SECONDS
 					p.reload_time = 0.0
@@ -595,7 +612,7 @@ func knife_contact(p: Actor):
 
 func gate_near(p: Actor) -> int:
 	for i in Station.GATES.size():
-		if not (station.opened & (1<<i)) and p.position.distance_to(Station.GATES[i])<2.4:
+		if station.can_unlock(i) and p.position.distance_to(Station.GATES[i])<2.4:
 			return i
 	return -1
 
@@ -687,7 +704,7 @@ func chase(z: Actor,live: Array,dt: float):
 	var delta := prey.position-z.position
 	if delta.length()<1.35 and clear_path(z,prey):
 		if z.cooldown<=0 and prey.hp>0:
-			prey.hp = maxi(0,prey.hp-34)
+			prey.take_hit(34)
 			if prey.hp==0:
 				prey.sword_time = 0.0
 				prey.blade_time = 0.0
@@ -695,7 +712,6 @@ func chase(z: Actor,live: Array,dt: float):
 				prey.stamina = 0
 				prey.recovery = 1.4
 				prey.exhausted = true
-			prey.hurt = 3.4
 			z.cooldown = 1.12
 		z.velocity = Vector3.ZERO
 		return

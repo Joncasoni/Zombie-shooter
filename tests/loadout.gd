@@ -111,6 +111,9 @@ func run():
 	game.handle_gun(p,0.016)
 	check(p.points==0 and p.tiers==[4,2] and p.reserves==[0,160],"refill only selected copy")
 	game.leave()
+	game.feedback.menu_music.stop()
+	game.feedback.map_music.stop()
+	await create_timer(0.15).timeout
 	print("Loadout failures: ",failures)
 	game.queue_free()
 	await create_timer(0.25).timeout

@@ -15,14 +15,14 @@ func shared_state_ok() -> bool:
 	var host = game.players.get(1)
 	if host==null or game.station.opened!=1 or game.seals[0]!=1 or game.wave!=1 or game.remaining!=12:
 		return false
-	if host.refill_price()!=450 or host.sword_time<=0:
+	if host.refill_price()!=450 or host.sword_time<=0 or host.shield!=16 or game.station.door_price()!=1000:
 		return false
 	for player in game.players.values():
-		if player.infinite_time<=0:
+		if player.infinite_time<=0 or player.max_ammo_notice<=0:
 			return false
 	for item in game.drops.values():
 		if item.kind==game.Pickup.SWORD and item.position.x==4.0:
-			return game.station.powered and host.points==0 and host.slot==0 and host.guns==[3,4] and host.tiers==[1,2] and host.magazines==[42,9] and host.reserves==[210,17]
+			return game.station.powered and host.points==0 and host.slot==0 and host.guns==[3,4] and host.tiers==[1,2] and host.magazines==[42,14] and host.reserves==[210,42]
 	return false
 
 func _initialize():
@@ -79,7 +79,10 @@ func _physics_process(_dt):
 			game.handle_gun(mine,0.017)
 		if ready_frames==65:
 			mine.refills = 2
-			game.spawn_drop(game.Pickup.AMMO,mine.position)
+			mine.shield = 50
+			mine.take_hit(34)
+			game.spawn_drop(game.Pickup.MAX_AMMO,mine.position)
+			game.spawn_drop(game.Pickup.INFINITE,mine.position)
 			game.spawn_drop(game.Pickup.SWORD,mine.position)
 			game.spawn_drop(game.Pickup.SWORD,Vector3(4,0,-3))
 		if ready_frames == 1:

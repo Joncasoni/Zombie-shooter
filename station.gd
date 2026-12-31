@@ -7,12 +7,17 @@ const VENTS = [
 	Vector3(-6,4.1,-21),Vector3(6,4.1,-21),
 	Vector3(17,0.1,-7),Vector3(27,0.1,7),
 	Vector3(-17,0.1,7),Vector3(-27,0.1,-7),
-	Vector3(-7,0.1,21),Vector3(7,0.1,21)]
-const ZONES = ["WATCH FLOOR","LONG RANGE","RADAR OPS","GARRISON","POWER HALL"]
-const GATES = [Vector3(0,0,-6),Vector3(12,0,0),Vector3(-12,0,0),Vector3(0,0,6)]
-const ANGLES = [0.0,-PI/2,PI/2,PI]
+	Vector3(-7,0.1,21),Vector3(7,0.1,21),
+	Vector3(-29,0.1,-23),Vector3(-15,0.1,-23)]
+const ZONES = ["WATCH FLOOR","LONG RANGE","RADAR OPS","GARRISON","POWER HALL","AEGIS FOUNDRY"]
+const GATES = [Vector3(0,0,-6),Vector3(12,0,0),Vector3(-12,0,0),Vector3(0,0,6),Vector3(-22,0,-8)]
+const ANGLES = [0.0,-PI/2,PI/2,PI,0.0]
 const STATIONS = [Vector3(-4.15,0,-5.51),Vector3(22,0,-7.64),Vector3(0,4,-21.42)]
-const PRICE = 750
+const SHIELD_STATION := Vector3(-22,0,-21.4)
+const SHIELD_PRICE := 1000
+var shield_sign: Label3D
+var emitter: Node3D
+var emitter_light: OmniLight3D
 const LIME = Color("7cfcaa")
 var opened := 0
 var gates := []
@@ -24,11 +29,25 @@ var vent_roots := []
 var scopes := []
 
 static func sector(pos: Vector3) -> int:
+	if pos.x< -12 and pos.z< -8: return 5
 	if pos.z < -6 and absf(pos.x)<12: return 1
 	if pos.x>12: return 2
 	if pos.x< -12: return 3
 	if pos.z>6: return 4
 	return 0
+
+func door_price() -> int:
+	var price := 750
+	for i in GATES.size():
+		if opened & (1<<i):
+			price += 250
+	return price
+
+func can_unlock(i: int) -> bool:
+	return not (opened & (1<<i)) and (i!=4 or bool(opened & 4))
+
+func at_shields(pos: Vector3) -> bool:
+	return accessible(SHIELD_STATION) and pos.distance_to(SHIELD_STATION)<2.25
 
 func accessible(pos: Vector3) -> bool:
 	var zone := sector(pos)
@@ -120,7 +139,7 @@ func lamp(pos: Vector3, color: Color):
 	light.omni_range = 9
 	light.shadow_enabled = absf(pos.x)<8 and absf(pos.z)<5
 	add_child(light)
-	if sector(pos) in [1,4]:
+	if sector(pos) in [1,4,5]:
 		grid_lamps.append(light)
 
 func _ready():
@@ -161,13 +180,13 @@ func _ready():
 			block(center+Vector3(0,7.34,z*d*0.39),Vector3(w,0.52,0.4),STEEL,false)
 			block(center+Vector3(0,7.07,z*d*0.39),Vector3(w*0.68,0.04,0.09),tint,false,0,true)
 	# Double-sided, recessed portal walls.
-	for i in 4:
+	for i in GATES.size():
 		var portal := Node3D.new()
 		add_child(portal)
 		portal.position = GATES[i]
 		portal.rotation.y = ANGLES[i]
 		trim_portal(portal,i)
-		var extent := 8.0 if i in [1,2] else 12.0
+		var extent := 10.0 if i==4 else (8.0 if i in [1,2] else 12.0)
 		for side in [-1,1]:
 			var wall = block(Vector3(side*(extent+2)*0.5,4,0),Vector3(extent-2,8,0.64),CONCRETE)
 			wall.reparent(portal,false)
@@ -177,14 +196,15 @@ func _ready():
 				box_in(portal,Vector3(side*(extent-0.5),3.8,face*0.33),Vector3(0.36,7.6,0.3),STEEL)
 		var lintel = block(Vector3(0,5.83,0),Vector3(4,4.34,0.64),STEEL)
 		lintel.reparent(portal,false)
-		var back = sign_at("00   WATCH FLOOR",Vector3(0,4.04,-0.36),ICE,PI)
+		var back = sign_at("03   GARRISON" if i==4 else "00   WATCH FLOOR",Vector3(0,4.04,-0.36),ICE,PI)
 		back.reparent(portal,false)
 		back.pixel_size = 0.003
 	for side in [-1,1]:
 		block(Vector3(side*32,4,0),Vector3(0.32,8,16),CONCRETE)
 		block(Vector3(0,4,side*22),Vector3(24,8,0.32),CONCRETE)
 		for z in [-1,1]:
-			block(Vector3(side*22,4,z*8),Vector3(20,8,0.32),CONCRETE)
+			if side>0 or z>0:
+				block(Vector3(side*22,4,z*8),Vector3(20,8,0.32),CONCRETE)
 			block(Vector3(side*12,4,z*15),Vector3(0.32,8,14),CONCRETE)
 		for s in [-1,1]:
 			cargo(Vector3(side*5.5,0,s*2.55),ICE)
@@ -235,6 +255,7 @@ func _ready():
 		scope(Vector3(x,0,5.44),PI,3.6)
 	cargo(Vector3(22,0,0),ICE)
 	preload("res://watch.gd").new().build(self)
+	build_foundry()
 	install_shops()
 	block(BREAKER+Vector3.UP*1.22,Vector3(1.55,1.64,0.21),STEEL,false)
 	for x in [-0.57,0.57]:
@@ -258,7 +279,7 @@ func _ready():
 
 func trim_portal(portal: Node3D, index: int):
 	# The painted approach marks continue on the far side of each airlock.
-	var hue: Color = [ICE,LIME,Color("edd688"),AMBER][index]
+	var hue: Color = [ICE,LIME,Color("edd688"),AMBER,Color("59eaff")][index]
 	for side in [-1.0,1.0]:
 		for face in [-1.0,1.0]:
 			box_in(portal,Vector3(4.02*side,0.225,0.351*face),Vector3(3.66,0.45,0.06),STEEL)
@@ -428,7 +449,7 @@ func fit_gate(i: int):
 				var lock := box_in(leaf,Vector3(-side*width*0.5,0.38+0.46*k,0.21),Vector3(0.32,0.37,0.095),BLACK)
 				lock.rotation.z = 0.15*side
 				box_in(leaf,lock.position+Vector3(0,0,0.053),Vector3(0.145,0.05,0.018),AMBER,true)
-		var label = sign_at("UNLOCK" if side<0 else "750 PTS",Vector3(middle,1.75,0.24),Color("ffbd77"))
+		var label = sign_at("UNLOCK" if side<0 else "%d PTS"%door_price(),Vector3(middle,1.75,0.24),Color("ffbd77"))
 		label.pixel_size = 0.00245
 		label.reparent(leaf,false)
 		box_in(root,Vector3(side*width*0.49,1.8,0.15),Vector3(0.21,3.6,0.32),BLACK)
@@ -468,6 +489,8 @@ func motor_sound() -> AudioStreamWAV:
 	return stream
 
 func set_doors(mask: int):
+	if mask==opened:
+		return
 	for i in gates.size():
 		if (mask^opened)&(1<<i):
 			var gate: Array = gates[i]
@@ -478,6 +501,9 @@ func set_doors(mask: int):
 				gate[1].stop()
 			pose_gate(i,mask)
 	opened = mask
+	var cost := "%d PTS"%door_price()
+	for gate in gates:
+		gate[0][1][5].text = cost
 
 func pose_gate(i: int,mask: int):
 	var t := smoothstep(0.17,1.2,gates[i][2])
@@ -586,6 +612,10 @@ func at_breaker(pos: Vector3) -> bool:
 	return not powered and accessible(BREAKER) and pos.distance_to(BREAKER)<2.25
 
 func set_power(on: bool):
+	shield_sign.text = "PLASMA SHIELD    /    %d PTS"%SHIELD_PRICE if on else "OFFLINE    /    POWER HALL"
+	shield_sign.modulate = ICE if on else AMBER
+	emitter.visible = on
+	emitter_light.visible = on
 	powered = on
 	for light in grid_lamps:
 		light.light_energy = 3.85 if on else 1.05
@@ -626,3 +656,70 @@ func infestation(root: Node3D, index: int):
 
 var shell := StandardMaterial3D.new()
 var spore := StandardMaterial3D.new()
+
+# Aegis Foundry occupies the north wall of Garrison. Its only door opens south.
+func build_foundry():
+	var cyan := Color("38ecff")
+	var blue := Color("4660c8")
+	block(Vector3(-22,-0.15,-16),Vector3(20,0.3,16),DECK)
+	block(Vector3(-22,8.1,-16),Vector3(20,0.2,16),BLACK)
+	block(Vector3(-22,4,-24),Vector3(20,8,0.32),CONCRETE)
+	block(Vector3(-32,4,-16),Vector3(0.32,8,16),CONCRETE)
+	# Long Range already provides the east partition up to z = -22.
+	block(Vector3(-12,4,-23),Vector3(0.32,8,2),CONCRETE)
+	window(Vector3(-31.79,4.2,-16),PI/2,13.8,5.1)
+	for z in [-11.0,-16.0,-21.0]:
+		block(Vector3(-22,7.55,z),Vector3(20,0.66,0.52),STEEL,false)
+		block(Vector3(-22,7.2,z),Vector3(13.4,0.042,0.08),blue,false,0,true)
+	for side in [-1,1]:
+		var x: float = -22+side*4.55
+		lamp(Vector3(x,6.95,-12),ICE)
+		lamp(Vector3(x,6.95,-20),Color("907eff"))
+		block(Vector3(-22+side*1.9,0.012,-14.6),Vector3(0.065,0.015,12.7),cyan,false,0,true)
+		# Induction columns form two loops around the central aisle.
+		var core := Vector3(x,0,-15.6)
+		block(core+Vector3.UP*4,Vector3(1.6,8,1.6),BLACK)
+		for n in 6:
+			var y := 0.97+1.14*n
+			block(core+Vector3.UP*y,Vector3(1.82,0.25,1.82),STEEL,false)
+			block(core+Vector3.UP*(y+0.17),Vector3(1.74,0.055,1.74),cyan if n%2==0 else blue,false,0,true)
+		for dx in [-0.75,0.75]:
+			block(core+Vector3(dx,4,0.89),Vector3(0.22,8,0.22),STEEL,false)
+			block(core+Vector3(dx,4,1.01),Vector3(0.047,5.4,0.04),AMBER,false,0,true)
+		for j in 9:
+			block(Vector3(-22+side*2.14,0.014,-10-j*1.1),Vector3(0.28,0.02,0.088),AMBER,false).rotation.y = side*0.48
+		block(Vector3(x,4,-23.55),Vector3(0.45,8,0.65),STEEL)
+		block(Vector3(x,4,-23.17),Vector3(0.064,6.1,0.09),cyan,false,0,true)
+	# A floating shield insignia inside a segmented induction ring.
+	var focus := SHIELD_STATION+Vector3.UP*3.38
+	block(Vector3(-22,4,-23.59),Vector3(7.8,7.85,0.48),BLACK,false)
+	sign_at("05    /    AEGIS FOUNDRY",Vector3(-22,6.43,-23.26),ICE).pixel_size = 0.0051
+	for i in 24:
+		var a := i*TAU/24
+		var radial := Vector3(cos(a),sin(a),0)
+		block(focus+radial*2.0,Vector3(0.44,0.48,0.45),STEEL,false).rotation.z = a
+		block(focus+radial*1.83+Vector3.BACK*0.23,Vector3(0.085,0.42,0.06),blue if i%3 else cyan,false,0,true).rotation.z = a
+	emitter = Node3D.new()
+	add_child(emitter)
+	emitter.position = focus
+	var points := [Vector2(0,1.13),Vector2(0.93,0.75),Vector2(0.78,-0.34),Vector2(0,-1.13),Vector2(-0.78,-0.34),Vector2(-0.93,0.75)]
+	for i in points.size():
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[(i+1)%points.size()]
+		var mid := (a+b)*0.5
+		box_in(emitter,Vector3(mid.x,mid.y,0),Vector3(a.distance_to(b)+0.04,0.082,0.095),cyan,true).rotation.z = (b-a).angle()
+	for i in 3:
+		for side in [-1,1]:
+			box_in(emitter,Vector3(0.226*side,0.46-i*0.32,0),Vector3(0.51,0.095,0.08),ICE,true).rotation.z = 0.41*side
+	emitter_light = OmniLight3D.new()
+	emitter_light.position = focus+Vector3(0,-1,0.82)
+	emitter_light.light_color = cyan
+	emitter_light.light_energy = 4.8
+	emitter_light.omni_range = 6
+	add_child(emitter_light)
+	block(SHIELD_STATION+Vector3.UP*0.66,Vector3(3.24,1.32,1.14),STEEL)
+	block(SHIELD_STATION+Vector3(0,0.94,0.59),Vector3(3.18,0.63,0.08),BLACK,false)
+	shield_sign = sign_at("",SHIELD_STATION+Vector3(0,0.97,0.65),ICE)
+	shield_sign.pixel_size = 0.00235
+	for side in [-1,1]:
+		block(SHIELD_STATION+Vector3(side*1.42,0.91,0.67),Vector3(0.052,0.51,0.046),cyan,false,0,true)

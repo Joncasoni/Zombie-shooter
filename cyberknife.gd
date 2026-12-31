@@ -62,28 +62,17 @@ func build():
 	grip.shell(Vector3(0,0,0.18),0.132,0.122,0.32,0.027,GLOVE,sleeve)
 	grip.barrel(Vector3(0,0,0.04),0.074,0.053,Armory.GRAPHITE,false,sleeve)
 	grip.barrel(Vector3(0,0,0.045),0.075,0.006,CYAN,true,sleeve)
-	grip.add_child(plasma)
-	# Emitter jaws and a longer split edge extend around the existing knife.
-	for side in [-1,1]:
-		grip.shell(Vector3(side*0.054,0.136,0),0.026,0.129,0.048,0.008,Armory.GRAPHITE,plasma)
-		grip.box(Vector3(side*0.054,0.154,0.025),Vector3(0.011,0.071,0.003),CORE,true,plasma)
-	plate([Vector2(-53,140),Vector2(-44,818),Vector2(18,975),Vector2(38,745),Vector2(47,144)],10,Color("04718d"),true,plasma)
-	plate([Vector2(-53,140),Vector2(-44,818),Vector2(18,975),Vector2(-13,775),Vector2(-22,154)],11,CYAN,true,plasma)
-	plate([Vector2(-52,143),Vector2(-44,818),Vector2(18,975),Vector2(-29,800),Vector2(-37,148)],12,CORE,true,plasma)
-	plate([Vector2(2,153),Vector2(7,663),Vector2(18,882),Vector2(38,145)],12,Armory.INK,false,plasma)
-	plate([Vector2(24,150),Vector2(15,736),Vector2(35,151)],13,CORE,true,plasma)
-	for i in 8:
-		grip.box(Vector3(-0.008,0.191+i*0.048,0.013),Vector3(0.013,0.006,0.003),CORE,true,plasma).rotation.z = 0.5
-	var spill := OmniLight3D.new()
-	spill.light_color = CYAN
-	spill.light_energy = 1.6
-	spill.omni_range = 2.2
-	spill.position = Vector3(0,0.42,0)
-	plasma.add_child(spill)
+	build_sword()
 	pose(0)
 
 func pose(progress: float, powered:=false):
+	grip.visible = not powered
+	sleeve.visible = not powered
 	plasma.visible = powered
+	bracer.visible = powered
+	if powered:
+		sword_pose(progress)
+		return
 	var draw := smoothstep(0.0,0.19,progress)
 	var cut := smoothstep(0.16,0.48,progress)
 	var retract := smoothstep(0.47,0.96,progress)
@@ -91,11 +80,92 @@ func pose(progress: float, powered:=false):
 	grip.position = Vector3(0.38-0.07*draw-0.35*cut+0.22*retract,
 		-0.72+0.64*draw-0.094*cut-0.57*retract,-0.35-0.18*reach)
 	grip.rotation = Vector3(-0.23-0.13*reach,0.22-0.5*cut,0.18+1.19*cut)
-	if powered:
-		var sweep := smoothstep(0.12,0.52,progress)-smoothstep(0.54,1.0,progress)
-		var windup := sin(PI*smoothstep(0.0,0.22,progress))
-		grip.position = Vector3(0.32+0.055*windup-0.52*sweep,-0.25+0.08*reach-0.042*sweep,-0.435-0.09*reach)
-		grip.rotation = Vector3(-0.74-0.40*reach,0.28-0.56*sweep,0.07-0.34*windup+1.32*sweep)
 	# Keep the wrist attached while the forearm pivots toward the shoulder.
 	sleeve.position = grip.transform*Vector3(0.06,-0.033,0)
 	sleeve.basis = Basis.looking_at(sleeve.position-Vector3(0.36,-0.39,0.08))
+
+const VIOLET := Color("ad51ff")
+const ARC := Color("fceaff")
+const WEAVE := Color("394750")
+var bracer := Node3D.new()
+
+func glove(pos: Vector3, dims: Vector3, tint: Color, tilt:=0.0):
+	var part := MeshInstance3D.new()
+	var pad := SphereMesh.new()
+	pad.radial_segments = 12
+	pad.rings = 6
+	part.mesh = pad
+	part.scale = dims
+	part.rotation.z = tilt
+	grip.finish(part,pos,tint,false,plasma)
+
+func build_sword():
+	add_child(plasma)
+	add_child(bracer)
+	# A swept edge with a hot filament running past the split emitter.
+	plate([Vector2(-48,125),Vector2(-47,565),Vector2(-31,764),Vector2(49,944),
+		Vector2(32,712),Vector2(32,125)],7,VIOLET,true,plasma)
+	plate([Vector2(-43,127),Vector2(-42,567),Vector2(-26,761),Vector2(49,944),
+		Vector2(2,729),Vector2(-12,555),Vector2(-13,127)],8,ARC,true,plasma)
+	plate([Vector2(-6,142),Vector2(-4,542),Vector2(18,738),Vector2(46,897),
+		Vector2(29,708),Vector2(29,142)],9,Color("471a83"),true,plasma)
+	plate([Vector2(3,151),Vector2(6,539),Vector2(25,699),Vector2(17,544),
+		Vector2(17,151)],10,VIOLET,true,plasma)
+	plate([Vector2(-14,102),Vector2(-11,333),Vector2(14,418),Vector2(28,172),
+		Vector2(30,100)],12,Armory.BLACK,false,plasma)
+	plate([Vector2(-10,138),Vector2(-5,317),Vector2(12,381),Vector2(18,136)],13,Armory.STEEL,false,plasma)
+	for i in 6:
+		grip.box(Vector3(0.004,0.19+i*0.022,0.014),Vector3(0.016,0.007,0.003),ARC,true,plasma).rotation.z = 0.47
+	grip.barrel(Vector3(0,-0.02,0),0.028,0.247,Armory.BLACK,false,plasma).rotation.x = 0
+	for y in [-0.136,-0.117,-0.098,0.069,0.112,0.135]:
+		grip.barrel(Vector3(0,y,0),0.036,0.014,Armory.COPPER if y==0.112 else Armory.GRAPHITE,false,plasma).rotation.x = 0
+	grip.shell(Vector3(0,0.091,0),0.194,0.046,0.073,0.015,Armory.BLACK,plasma)
+	for side in [-1,1]:
+		var jaw := Vector3(side*0.06,0.134,0)
+		grip.shell(jaw,0.032,0.131,0.053,0.009,Armory.STEEL,plasma).rotation.z = side*0.25
+		grip.shell(jaw+Vector3.BACK*0.027,0.021,0.105,0.006,0.005,Armory.BLACK,plasma).rotation.z = side*0.25
+		grip.box(jaw+Vector3.BACK*0.031,Vector3(0.006,0.074,0.003),VIOLET,true,plasma).rotation.z = side*0.25
+	for ring in [[0.034,Armory.GRAPHITE],[0.027,Armory.COPPER],[0.023,Armory.INK],[0.017,VIOLET],[0.009,ARC]]:
+		grip.barrel(Vector3(0,0.094,0.062-ring[0]),ring[0],0.021,ring[1],ring[0]<0.02,plasma)
+	# Padded palm, curled finger segments and overlapping thumb.
+	glove(Vector3(0.032,0,-0.019),Vector3(0.103,0.133,0.106),WEAVE)
+	for i in 4:
+		var at := Vector3(-0.009,0.043-0.029*i,0.031)
+		glove(at,Vector3(0.113-i*0.006,0.039,0.055),Armory.BLACK,-0.08)
+		glove(at+Vector3(-0.035,0,-0.028),Vector3(0.045,0.036,0.076),WEAVE)
+		glove(at+Vector3(-0.018,0,0.022),Vector3(0.047,0.026,0.014),WEAVE)
+	glove(Vector3(0.039,0.015,0.052),Vector3(0.05,0.109,0.054),WEAVE,0.66)
+	glove(Vector3(0.002,0.044,0.055),Vector3(0.042,0.067,0.045),Armory.BLACK,1.14)
+	grip.barrel(Vector3(0,0,0.175),0.074,0.33,WEAVE,false,bracer)
+	grip.barrel(Vector3(0,0,0.021),0.06,0.078,Armory.BLACK,false,bracer)
+	for z in [0.057,0.074,0.159]:
+		grip.barrel(Vector3(0,0,z),0.077,0.012,Armory.BLACK,false,bracer)
+	grip.shell(Vector3(0,0.065,0.116),0.094,0.039,0.087,0.013,Armory.GRAPHITE,bracer)
+	grip.box(Vector3(0,0.086,0.103),Vector3(0.072,0.005,0.012),Armory.COPPER,false,bracer)
+	var spill := OmniLight3D.new()
+	spill.light_color = VIOLET
+	spill.light_energy = 1.4
+	spill.omni_range = 1.8
+	spill.position = Vector3(0,0.44,0)
+	plasma.add_child(spill)
+
+func sword_pose(progress: float):
+	# Follow the shoulder arc through contact at 32% of the swing, then
+	# recover below the line of sight instead of replaying the cut backwards.
+	var windup := smoothstep(0,0.155,progress)
+	var cut := smoothstep(0.155,0.495,progress)
+	var recover := smoothstep(0.51,1,progress)
+	var bank := sin(PI*recover)
+	var reach := sin(PI*cut)
+	var yaw := -0.16+0.78*windup-2.04*cut+1.26*recover
+	var pitch := 0.88-0.07*windup-0.99*cut+1.06*recover-0.64*bank
+	var right := Vector3(cos(yaw),0,sin(yaw))
+	var blade := Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
+	plasma.basis = Basis(right,blade,right.cross(blade)).rotated(blade,0.32-0.86*cut+0.54*recover)
+	plasma.position = Vector3(0.296,-0.246,-0.441)+Vector3(0.104,0.102,0.05)*windup
+	plasma.position += Vector3(-0.526,-0.064,-0.04)*cut+Vector3(0.422,-0.038,-0.01)*recover
+	plasma.position += Vector3(0,0.04,-0.154)*reach+Vector3(0,-0.161,-0.05)*bank
+	bracer.position = plasma.transform*Vector3(0.053,-0.037,0.007)
+	var elbow := Vector3(0.39-0.12*(cut-recover),-0.428,0.014)
+	var forearm := elbow-bracer.position
+	bracer.basis = Basis.looking_at(-forearm).scaled_local(Vector3(1,1,forearm.length()/0.33))

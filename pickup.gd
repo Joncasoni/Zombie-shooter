@@ -1,11 +1,12 @@
 extends Node3D
 
-const AMMO := 0
+const INFINITE := 0
+const MAX_AMMO := 2
 const SWORD := 1
 const LIFETIME := 25.0
 const FRAME := Color("1c2735")
 const CORE := Color("f5fbff")
-const COLORS := [Color("5affb5"),Color("df88ff")]
+const COLORS := [Color("5affb5"),Color("df88ff"),Color("ffbd56")]
 
 var kind: int
 var life := LIFETIME
@@ -22,7 +23,17 @@ func build(type: int):
 	halo.inner_radius = 0.30
 	halo.outer_radius = 0.32
 	piece(self,halo,Vector3.UP*0.09,tint)
-	if kind==AMMO:
+	if kind==MAX_AMMO:
+		# Armoured supply case with corner guards and luminous refill marks.
+		block(Vector3.ZERO,Vector3(0.48,0.30,0.30),FRAME)
+		for side in [-1,1]:
+			block(Vector3(0,side*0.135,0),Vector3(0.50,0.028,0.32),tint)
+			block(Vector3(side*0.18,0,0),Vector3(0.044,0.33,0.34),tint)
+			block(Vector3(0,0,side*0.16),Vector3(0.16,0.045,0.01),CORE)
+			block(Vector3(0,0,side*0.16),Vector3(0.045,0.16,0.01),CORE)
+		for i in 3:
+			block(Vector3((i-1)*0.075,0.18,0),Vector3(0.05,0.065,0.19),tint)
+	elif kind==INFINITE:
 		for i in [-1,0,1]:
 			var x: float = i*0.115
 			var height := 0.29 if i else 0.39
@@ -42,7 +53,7 @@ func build(type: int):
 		block(Vector3(0,-0.25,0),Vector3(0.05,0.16,0.06),FRAME)
 		block(Vector3(0,-0.34,0),Vector3(0.06,0.04,0.06),CORE)
 	var label := Label3D.new()
-	label.text = "INFINITE AMMO" if kind==AMMO else "PLASMA SWORD"
+	label.text = ["INFINITE AMMO","PLASMA SWORD","MAX AMMO"][kind]
 	label.modulate = tint
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = Vector3.UP*1.35

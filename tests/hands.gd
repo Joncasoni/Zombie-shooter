@@ -15,7 +15,7 @@ func _initialize():
 
 func run():
 	var recoil := []
-	for index in 3:
+	for index in preload("res://actor.gd").GUNS.size():
 		var gun := Armory.new()
 		root.add_child(gun)
 		gun.build(index,0)
@@ -28,14 +28,15 @@ func run():
 		recoil.append(gun.rotation.x)
 		check(gun.slider.position.z>0 and gun.position.z>rest.origin.z,"slide and recoil")
 		hands.animate(0.29,false,0,false,HIP,0)
-		check((gun.pump_grip.position.z>0)==(index==2),"pump action only on Hatchjaw")
-		if index==2:
+		check((gun.pump_grip.position.z>0)==(index in [2,5]),"pump action on Hatchjaw and Sunmaul")
+		if index in [2,5]:
 			check(hands.left.position.z>palm.z,"support hand follows pump")
-		hands.animate(0.6,false,0.25,false,HIP,0)
-		var grip := hands.left.position-gun.magazine.position
-		hands.animate(0.1,false,0.39,false,HIP,0)
+		hands.animate(0.6,false,0.31,false,HIP,0)
+		var grip := (hands.left.position-gun.magazine.position).rotated(Vector3.UP,-gun.magazine.rotation.y)
+		hands.animate(0.1,false,0.42,false,HIP,0)
 		check(gun.magazine.position.y<gun.mag_rest.y-0.12,"magazine removed")
-		check((hands.left.position-gun.magazine.position).is_equal_approx(grip),"hand stays on magazine")
+		check((hands.left.position-gun.magazine.position).is_equal_approx(grip.rotated(Vector3.UP,gun.magazine.rotation.y)),"hand stays on magazine")
+		check((gun.magazine.rotation.y>0)==(index==7),"Null Choir twists its cell")
 		# An interrupted reload immediately returns to an ordinary firing pose.
 		hands.animate(0.1,false,0,false,HIP,0)
 		check(gun.transform.is_equal_approx(rest) and hands.left.position==palm and gun.magazine.position==gun.mag_rest,"cancel and reset")
@@ -43,7 +44,14 @@ func run():
 			hands.animate(0.01,false,step/100.0,false,HIP,0)
 			check(gun.transform.is_finite() and hands.arms[0].transform.is_finite(),"finite pose")
 		check(gun.magazine.position==gun.mag_rest and hands.left.position==palm,"completed reload")
+		check(is_zero_approx(gun.magazine.rotation.y),"cell locked")
+		var aim := Vector3(0,-Hands.SIGHT[index],-0.31)
+		hands.animate(0.1,false,0,true,aim,0)
+		check(gun.position.is_equal_approx(aim) and gun.rotation.is_zero_approx(),"aimed resting pose")
+		hands.animate(0.016,true,0,true,aim,0)
+		check(gun.rotation.x<recoil.back(),"aim reduces muzzle rise")
 		gun.free()
 	check(recoil[2]>recoil[0] and recoil[0]>recoil[1],"weapon recoil strengths")
+	check(recoil[3]<recoil[6] and recoil[6]<recoil[7] and recoil[7]<recoil[4] and recoil[4]<recoil[5],"vending gun recoil strengths")
 	print("Hands failures: ",failures)
 	quit(1 if failures else 0)

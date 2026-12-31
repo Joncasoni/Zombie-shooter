@@ -4,7 +4,6 @@ const SKIN := Color("928976")
 const DARK := Color("20252a")
 const UNIFORM := Color("485f68")
 const CROUCH := 512
-const KICK := [0.85,0.61,1.85,0.4,1.36,1.62,0.93,1.12]
 enum Species { HUNTER, SIPHON, WARDEN }
 var species := Species.HUNTER
 var stamina := 4.0
@@ -22,7 +21,10 @@ const SWING := 0.6
 const IMPACT := SWING*0.68
 var blade_time := 0.0
 var blade_mesh: Node3D
+var held_gun: Node3D
+var sword_hilt: Node3D
 var infinite_time := 0.0
+var max_ammo_notice := 0.0
 var sword_time := 0.0
 var refills := 0
 
@@ -42,6 +44,12 @@ const GUNS = [
 ]
 const TIERS = ["Common","Uncommon","Rare","Epic","Legendary"]
 const TINTS = [Color("cbc5bb"),Color("61df8f"),Color("54c9ff"),Color("cb8fff"),Color("ffaf35")]
+const SHIELD_CAPACITY := 50
+const SHIELD_DELAY := 4.0
+const SHIELD_RATE := 10.0
+var shield := -1 # A depleted emitter stays equipped at zero.
+var shield_delay := 0.0
+var shield_fraction := 0.0
 var hp := 100
 var points := 0
 var earned := 0
@@ -80,6 +88,25 @@ var legs: Array[Node3D] = []
 var enemy := false
 var arms := []
 var materials := {}
+
+func take_hit(damage: int):
+	var absorbed := clampi(shield,0,damage)
+	if shield>=0:
+		shield -= absorbed
+		shield_delay = SHIELD_DELAY
+		shield_fraction = 0.0
+	hp = maxi(0,hp-(damage-absorbed))
+	hurt = 3.4
+
+func recharge(dt: float):
+	if shield<0 or shield>=SHIELD_CAPACITY or hp<=0:
+		return
+	var charging := maxf(0.0,dt-shield_delay)
+	shield_delay = maxf(0.0,shield_delay-dt)
+	shield_fraction += SHIELD_RATE*charging
+	var gained := floori(shield_fraction+0.00001)
+	shield = mini(SHIELD_CAPACITY,shield+gained)
+	shield_fraction -= gained
 
 func award(value: int):
 	earned += value
@@ -124,6 +151,14 @@ func buy(which: int):
 	cooldown = 0.25
 	if which == 2:
 		roll(weapon)
+
+func refill_loadout():
+	for i in guns.size():
+		if guns[i]!=EMPTY:
+			magazines[i] = GUNS[guns[i]][2]
+			reserves[i] = GUNS[guns[i]][6]
+	reload_time = 0.0
+	max_ammo_notice = 3.0
 
 func max_reserve() -> int:
 	return GUNS[weapon][6]
@@ -276,14 +311,15 @@ func make_operator():
 	part(model,Vector3(0,0.929,0),Vector3(0.44,0.088,0.31),DARK)
 	part(model,Vector3(0,0.931,-0.164),Vector3(0.116,0.076,0.044),ALLOY)
 	part(model,Vector3(0,0.93,-0.19),Vector3(0.067,0.04,0.021),VISOR)
-	blade_mesh = part(model,Vector3(0.25,1.31,-0.83),Vector3(0.045,0.047,0.39),STRIP,true)
-	blade_mesh.hide()
-	part(model,Vector3(0.096,1.29,-0.557),Vector3(0.091,0.108,0.365),DARK)
-	part(model,Vector3(0.096,1.33,-0.584),Vector3(0.104,0.055,0.238),ALLOY)
-	spur(model,Vector3(0.096,1.289,-0.72),Vector3(0.096,1.289,-0.805),0.048,0.038,DARK)
+	held_gun = Node3D.new()
+	model.add_child(held_gun)
+	part(held_gun,Vector3(0.096,1.29,-0.557),Vector3(0.091,0.108,0.365),DARK)
+	part(held_gun,Vector3(0.096,1.33,-0.584),Vector3(0.104,0.055,0.238),ALLOY)
+	spur(held_gun,Vector3(0.096,1.289,-0.72),Vector3(0.096,1.289,-0.805),0.048,0.038,DARK)
 	for k in 5:
-		part(model,Vector3(0.096,1.36,-0.51-k*0.039),Vector3(0.077,0.022,0.021),DARK)
-	part(model,Vector3(0.096,1.28,-0.726),Vector3(0.108,0.116,0.106),UNIFORM)
+		part(held_gun,Vector3(0.096,1.36,-0.51-k*0.039),Vector3(0.077,0.022,0.021),DARK)
+	part(held_gun,Vector3(0.096,1.28,-0.726),Vector3(0.108,0.116,0.106),UNIFORM)
+	batch_parts(held_gun)
 	for s in [-1.0,1.0]:
 		part(model,Vector3(0.15*s,1.241,0.221),Vector3(0.057,0.407,0.105),ALLOY)
 		part(model,Vector3(0.15*s,1.113,0.221),Vector3(0.061,0.054,0.108),ENAMEL)
@@ -314,6 +350,28 @@ func make_operator():
 		spur(arm,elbow,fist,0.087,0.056,UNIFORM)
 		spur(arm,elbow.lerp(fist,0.64),elbow.lerp(fist,0.83),0.074,0.066,ALLOY)
 		part(arm,fist,Vector3(0.15,0.143,0.16),DARK,true)
+		if s>0:
+			# Keep both hilt sockets attached to the animated right fist.
+			blade_mesh = part(arm,fist+Vector3.FORWARD*0.22,Vector3(0.045,0.047,0.39),STRIP,true)
+			blade_mesh.hide()
+			sword_hilt = Node3D.new()
+			arm.add_child(sword_hilt)
+			sword_hilt.position = fist
+			sword_hilt.hide()
+			const VIOLET := Color("ad51ff")
+			const CORE := Color("fceaff")
+			spur(sword_hilt,Vector3.DOWN*0.15,Vector3.UP*0.14,0.024,0.03,DARK)
+			part(sword_hilt,Vector3.UP*0.1,Vector3(0.185,0.041,0.067),ALLOY)
+			part(sword_hilt,Vector3.UP*0.136,Vector3(0.118,0.022,0.064),VIOLET)
+			part(sword_hilt,Vector3.UP*0.18,Vector3(0.068,0.07,0.053),CORE)
+			var start := Vector3(0,0.14,0)
+			var mid := Vector3(0,0.71,0)
+			var tip := Vector3(0.045,0.94,0)
+			spur(sword_hilt,start,mid,0.048,0.035,VIOLET)
+			spur(sword_hilt,mid,tip,0.035,0.001,VIOLET)
+			spur(sword_hilt,start+Vector3.LEFT*0.034,mid+Vector3.LEFT*0.023,0.023,0.017,CORE)
+			spur(sword_hilt,mid+Vector3.LEFT*0.023,tip,0.017,0.001,CORE)
+			batch_parts(sword_hilt)
 		# Wrist seal, segmented gloves and shoulder identification panel.
 		part(arm,elbow,Vector3(0.173,0.177,0.165),DARK,true)
 		spur(arm,elbow.lerp(fist,0.23),elbow.lerp(fist,0.56),0.094,0.08,DARK)
@@ -385,14 +443,29 @@ func animate(dt: float, _speed: float):
 		model.rotation.x = -0.115
 		model.position.y = 0.034*bounce
 		return
-	blade_mesh.visible = (blade_time>0 or sword_time>0) and hp>0
-	if blade_mesh.visible:
-		var sweep := sin(PI*blade_time/SWING)
-		blade_mesh.scale.z = 3.0 if sword_time>0 else 1.0
-		blade_mesh.rotation.x = 0.72-0.85*sweep if sword_time>0 else 0.0
-		blade_mesh.rotation.y = 0.96*sweep-0.24 if sword_time>0 else 0.0
-		blade_mesh.position = Vector3(0.19,1.29,-0.61)-blade_mesh.basis.z*0.19
-	arms[1].rotation.y = 0.67*sin(PI*blade_time/SWING) if blade_mesh.visible else 0.0
+	sword_hilt.visible = sword_time>0 and hp>0
+	blade_mesh.visible = blade_time>0 and hp>0 and not sword_hilt.visible
+	held_gun.visible = not sword_hilt.visible and not blade_mesh.visible
+	arms[0].rotation = Vector3.ZERO
+	arms[1].rotation = Vector3.ZERO
+	if sword_hilt.visible:
+		# Match the first-person stroke with the blade travelling across
+		# the forward arc at contact, dropping low on recovery.
+		var progress := 1.0-blade_time/SWING
+		var windup := smoothstep(0,0.155,progress)
+		var cut := smoothstep(0.155,0.495,progress)
+		var recover := smoothstep(0.51,1,progress)
+		var bank := sin(PI*recover)
+		arms[0].rotation = Vector3(-0.62,0.57,0.0)
+		arms[1].rotation = Vector3(0.34*windup-0.5*cut+0.16*recover-0.44*bank,
+			-0.44-0.71*windup+1.78*cut-1.07*recover,0.0)
+		var angle := -0.16+0.78*windup-2.04*cut+1.26*recover
+		var elevation := 0.88-0.07*windup-0.99*cut+1.06*recover-0.64*bank
+		var right := Vector3(cos(angle),0,sin(angle))
+		var edge := Vector3(sin(angle)*cos(elevation),sin(elevation),-cos(angle)*cos(elevation))
+		sword_hilt.basis = arms[1].basis.inverse()*Basis(right,edge,right.cross(edge))
+	elif blade_mesh.visible:
+		arms[1].rotation.y = 0.67*sin(PI*blade_time/SWING)
 	model.rotation.x = -1.3 if hp<=0 else 0.0
 	model.position.y = 0.14 if hp<=0 else eye-1.57+0.005*pulse-0.039*stride_blend+0.018*bounce
 	var lowered := clampf((1.57-eye)/0.55,0,1)
@@ -453,7 +526,7 @@ func walk(dt: float):
 	move_and_slide()
 
 func pack() -> Array:
-	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time]
+	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time,max_ammo_notice,shield,shield_delay]
 
 func unpack(s: Array):
 	target = s[0]
@@ -485,6 +558,9 @@ func unpack(s: Array):
 	refills = s[27]
 	infinite_time = s[28]
 	sword_time = s[29]
+	max_ammo_notice = s[30]
+	shield = s[31]
+	shield_delay = s[32]
 
 var skull: Node3D
 var mandibles: Array[Node3D] = []

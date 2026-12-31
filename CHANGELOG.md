@@ -1,5 +1,13 @@
 # Unreleased
 
+## Relay Nine pass 3.5 and Aegis Foundry
+
+- Added Aegis Foundry beyond Garrison. Restore Power Hall to purchase a regenerating 50-point shield for 1,000 points.
+- The squad pays 750 for its first door and 250 more for each subsequent door. Individual wall refills still rise by 100.
+- Max Ammo now fills both slots for everyone on collection after the last kill every fifth round. Other kills can drop Infinite Ammo (2%) or the plasma sword (2%).
+- Rebuilt all five vending-exclusive guns with moving parts, reloads and recoil. Updated plasma sword geometry and swing timing in both first and third person.
+- Multiplayer peers need the same build for the new shield and refill state.
+
 ## Relay Nine graphics pass 3 and enemy drops
 
 - Reworked Pip-9, Bandrunner and Hatchjaw models, sights, recoil, gloved grips and magazine changes. The Hatchjaw support hand follows the pump.

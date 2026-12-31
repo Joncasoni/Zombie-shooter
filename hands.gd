@@ -6,7 +6,22 @@ const RUBBER := Color("1a2229")
 const CLOTH := Color("394750")
 const PANEL := Color("566977")
 const STITCH := Color("ba703e")
-const SUPPORT := [Vector3(-0.087,-0.124,-0.064),Vector3(-0.085,-0.095,-0.372),Vector3(-0.099,-0.112,-0.43)]
+# Profiles follow Actor.GUNS. Distances and hand anchors use metres.
+const SUPPORT := [
+	Vector3(-0.087,-0.124,-0.064),Vector3(-0.085,-0.095,-0.372),Vector3(-0.099,-0.112,-0.43),
+	Vector3(-0.076,-0.096,-0.321),Vector3(-0.082,-0.096,-0.401),Vector3(-0.099,-0.11,-0.425),
+	Vector3(-0.1,-0.116,-0.43),Vector3(-0.085,-0.095,-0.412)]
+const MAG_GRIP := [
+	Vector3(-0.067,-0.052,0),Vector3(-0.073,-0.074,0),Vector3(-0.093,-0.049,0),
+	Vector3(-0.071,-0.072,0),Vector3(-0.068,-0.047,0),Vector3(-0.094,-0.05,0),
+	Vector3(-0.124,-0.066,0),Vector3(-0.074,-0.056,0)]
+const SETTLE := [0.145,0.093,0.256,0.062,0.193,0.211,0.099,0.081]
+const TRAVEL := [0.042,0.034,0.079,0.019,0.052,0.067,0.044,0.039]
+const RISE := [0.118,0.05,0.172,0.029,0.128,0.15,0.073,0.085]
+const EXTRACT := [0.15,0.198,0.198,0.171,0.161,0.184,0.221,0.166]
+const EXCHANGE_DELAY := [0.0,0.0,0.0,0.004,0.016,0.009,0.044,0.026]
+const CANT := [0.84,0.84,0.84,0.68,0.89,0.82,0.97,0.76]
+const SIGHT := [0.104,0.104,0.104,0.104,0.128,0.104,0.128,0.128]
 var gun: Armory
 var kind: int
 var left := Node3D.new()
@@ -75,24 +90,37 @@ func sleeve(index: int, start: Vector3, end: Vector3):
 # Use reload progress from the simulation. No delayed callbacks survive a swap or melee.
 func animate(dt: float, fired: bool, t: float, ads: bool, dest: Vector3, slide: float):
 	since_shot = 0.0 if fired else since_shot+dt
-	var kick := 1.0-smoothstep(0.0,[0.145,0.093,0.256][kind],since_shot)
+	var kick := 1.0-smoothstep(0.0,SETTLE[kind],since_shot)
 	var spring := smoothstep(0.04,0.11,since_shot)*(1.0-smoothstep(0.11,0.22,since_shot))
 	var recoil := (kick-0.13*spring)*(0.64 if ads else 1.0)
+	# Shift the exchange within each gun's authored reload duration. Keep the
+	# endpoints fixed so a cancelled reload always returns to a seated magazine.
+	t -= EXCHANGE_DELAY[kind]*4*t*(1.0-t)
 	var lift := smoothstep(0.0,0.22,t)*(1.0-smoothstep(0.79,1.0,t))
-	var grab := smoothstep(0.03,0.24,t)*(1.0-smoothstep(0.72,0.9,t))
+	var grab := smoothstep(0.03,0.24,t)*(1.0-smoothstep(0.76 if kind==7 else 0.72,0.9,t))
 	var extract := smoothstep(0.24,0.4,t)*(1.0-smoothstep(0.58,0.72,t))
 	var stow := smoothstep(0.37,0.48,t)*(1.0-smoothstep(0.49,0.6,t))
 	var seat := smoothstep(0.685,0.72,t)*(1.0-smoothstep(0.72,0.78,t))
 	var rack := smoothstep(0.79,0.866,t)*(1.0-smoothstep(0.866,0.928,t))
 	var pump := smoothstep(0.135,0.29,since_shot)*(1.0-smoothstep(0.30,0.46,since_shot))
-	gun.pump_grip.position.z = 0.089*maxf(pump,rack) if kind==2 else 0.0
-	gun.slider.position.z = maxf(kick*0.035,rack*0.044 if kind!=2 else 0.0)
+	var has_pump := kind==2 or kind==5
+	if kind==5:
+		pump = smoothstep(0.094,0.20,since_shot)*(1.0-smoothstep(0.215,0.365,since_shot))
+	var stroke := 0.074 if kind==5 else 0.089
+	gun.pump_grip.position.z = stroke*maxf(pump,rack) if has_pump else 0.0
+	gun.slider.position.z = maxf(kick*0.035,rack*0.044 if not has_pump else 0.0)
 	trigger.rotation.y = 0.15*kick-0.34*lift
-	gun.magazine.position = gun.mag_rest+Vector3(0,(-0.15 if kind==0 else -0.198)*extract,0.045*extract if kind==0 else 0.0)
+	gun.magazine.position = gun.mag_rest+Vector3(0,-EXTRACT[kind]*extract,0.045*extract if kind==0 else 0.0)
 	gun.magazine.position += Vector3(0.24,-0.48,0.04)*stow
 	gun.magazine.rotation.z = 0.22*stow
 	var hold: Vector3 = SUPPORT[kind]+Vector3.BACK*gun.pump_grip.position.z
-	var bottom: Vector3 = gun.magazine.position+Vector3([-0.067,-0.073,-0.093][kind],[-0.052,-0.074,-0.049][kind],0.0)
+	var bottom: Vector3 = gun.magazine.position+MAG_GRIP[kind]
+	# Null Choir uses a twist-lock coupling. Rotate the glove about the cell.
+	if kind==7:
+		var unlock := smoothstep(0.24,0.30,t)*(1.0-smoothstep(0.69,0.76,t))
+		gun.magazine.rotation.y = 0.73*unlock
+		left.rotation.y = gun.magazine.rotation.y
+		bottom = gun.magazine.position+MAG_GRIP[kind].rotated(Vector3.UP,left.rotation.y)
 	left.position = hold.lerp(bottom,grab)
 	left.position += Vector3(-0.08,-0.072,0)*(4*grab*(1.0-grab))
 	left.rotation.z = -0.12+0.2*grab+gun.magazine.rotation.z
@@ -100,10 +128,10 @@ func animate(dt: float, fired: bool, t: float, ads: bool, dest: Vector3, slide: 
 		f.rotation.z = -0.41*(4*grab*(1.0-grab))
 	if not ads:
 		dest += Vector3(0,0.024,-0.068)
-	dest += Vector3(0.035,0.147 if kind==0 else 0.116,-0.094 if kind==0 else -0.058)*lift+Vector3.UP*seat*0.017
-	dest.z += recoil*[0.042,0.034,0.079][kind]
+	dest += Vector3(0.035,0.147 if kind in [0,3,5] else 0.116,-0.094 if kind in [0,3,5] else -0.058)*lift+Vector3.UP*seat*0.017
+	dest.z += recoil*TRAVEL[kind]
 	gun.position = gun.position.lerp(dest,minf(dt*23,1))
-	gun.rotation = Vector3(recoil*[0.118,0.05,0.172][kind]+lift*0.11,
-		(0.0 if ads else 0.065)+0.49*lift,-lift*0.84-slide*0.38+0.025*recoil)
+	gun.rotation = Vector3(recoil*RISE[kind]+lift*0.11,
+		(0.0 if ads else 0.065)+0.49*lift,-lift*CANT[kind]-slide*0.38+0.025*recoil)
 	sleeve(0,left.position+Vector3(-0.015,-0.018,0.04),Vector3(-0.38,-0.45,-0.012))
 	sleeve(1,Vector3(0.042,-0.141,0.077),Vector3(0.4,-0.415,0.04))
