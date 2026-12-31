@@ -5,6 +5,7 @@ uniform vec3 tissue : source_color;
 uniform vec3 signal_color : source_color;
 uniform float life = 1.0;
 uniform float flare = 0.0;
+uniform float impact = 0.0;
 varying vec3 surface_pos;
 varying vec3 weights;
 void vertex() {
@@ -27,8 +28,9 @@ void fragment() {
 	ROUGHNESS = clamp(shine+(noise-.11)*.52,.19,.69);
 	METALLIC = region<2 ? .18 : .0;
 	EMISSION = pigment * (.045 + rim*.16);
+	EMISSION += signal_color * impact * life * (0.055 + rim * 0.85 + max(noise - .14, 0.0));
 	if (region == 4 || region == 6) {
 		ALBEDO = signal_color*.75;
-		EMISSION = signal_color * (region == 4 ? 1.65 : .51) * life * (1.0+flare);
+		EMISSION = signal_color * (region == 4 ? 1.65 : .51) * life * (1.0+flare+impact*1.4);
 	}
 }

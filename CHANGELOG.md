@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 18
+
+- All five aliens react to hits with distinct Blender poses and a brief glow in their own signal color. Hits blend into ongoing attacks. Use F6 on tests/preview_impacts.tscn for a slow-motion lineup.
+
 ## Relay Nine graphics pass 17
 
 - Hunters rake across the body, Siphons lunge and Wardens slam with both arms. The new Blender animations follow the existing damage timing. Open tests/preview_strikes.tscn with F6 to compare them.

@@ -82,3 +82,17 @@ blender -b tools/blender/strikes.blend --python-exit-code 1 -P tools/blender/str
 Running the script without --bake-only rebuilds the Blender scene from the
 original keys and replaces any manual edits. Use F6 on `tests/preview_strikes.tscn`
 in Godot to see the three attacks together on the Watch Floor.
+
+## Relay Nine pass 18
+
+Open `impacts.blend` with its five linked creature files. The six upper-body
+joints use additive rotations over walking and strikes. Frame 4 is the
+chest peak. Arms and skull settle later. Save the keys and run
+
+```sh
+blender -b tools/blender/impacts.blend --python-exit-code 1 -P tools/blender/impacts.py -- --bake-only
+```
+
+The script uses the shared baker in strikes.py. Omitting --bake-only replaces
+the editable file with the original poses. Use F6 on tests/preview_impacts.tscn
+to inspect single hits and short bursts at 40% speed.

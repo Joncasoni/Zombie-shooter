@@ -49,6 +49,23 @@ func run():
 				alien.cooldown = maxf(0,alien.STRIKE_INTERVAL+0.55-frame/60.0)
 				alien.animate(1.0/60,0)
 				check(alien.transform==anchor and alien.skull.global_transform.is_finite(),"stable strike root")
+		var origin := alien.transform
+		var timing := alien.cooldown
+		var eye := alien.halo.global_transform if kind==4 else Transform3D.IDENTITY
+		alien.hp -= 1
+		alien.animate(alien.HIT_DURATION[kind]*0.25,0)
+		check(alien.hit_pose[0].length()>0.05,"chest reacts")
+		check(alien.brood_material.get_shader_parameter("impact")>0,"impact glow")
+		for frame in 60:
+			alien.hp -= 1
+			alien.animate(1.0/60,0)
+			check(alien.transform==origin and alien.cooldown==timing,"visual impact only")
+			check(alien.hit_pose[0].length()<0.6,"bounded rapid hits")
+			if kind==4:
+				check(eye.is_equal_approx(alien.halo.global_transform),"stable eye")
+		alien.animate(0.4,0)
+		check(alien.hit_pose[0].is_zero_approx(),"impact settled")
+		check(alien.brood_material.get_shader_parameter("impact")==0.0,"impact fades")
 		alien.collapse(0.81)
 		check(alien.brood_material.get_shader_parameter("life")==0.0,"glow extinguished")
 		alien.free()
