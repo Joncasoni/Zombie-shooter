@@ -664,7 +664,36 @@ func animate(dt: float, _speed: float):
 		boots[i].rotation.x = -legs[i].rotation.x+2*bend-lift*0.33
 
 # Combat clocks are visual only. The host still resolves damage on contact.
-var flinch := 0.0
+const Impacts = preload("res://art/creatures/impacts.gd")
+const HIT_DURATION := [0.27,0.22,0.34,0.20,0.36]
+var hit_age := 1.0
+var hit_mirror := false
+var hit_pose: Array[Vector3] = []
+var hit_from: Array[Vector3] = []
+
+func update_impact(dt: float):
+	if last_hp>hp:
+		hit_age = 0.0
+		hit_mirror = not hit_mirror
+		hit_from.assign(hit_pose)
+	last_hp = hp
+	if hit_age>=1.0:
+		return
+	hit_age = minf(1.0,hit_age+dt/HIT_DURATION[species])
+	var frame := hit_age*Impacts.END
+	var first := floori(frame)
+	var clip: Array = Impacts.CLIPS[species]
+	var second := mini(Impacts.END,first+1)
+	# Blend from the current pose on rapid hits, without stacking rotations.
+	for j in 6:
+		var idx: int = [0,2,1,4,3,5][j] if hit_mirror else j
+		var angle: Vector3 = clip[first][idx].lerp(clip[second][idx],frame-first)
+		if hit_mirror:
+			angle *= Vector3(1,-1,-1)
+		hit_pose[j] = hit_from[j].lerp(angle,smoothstep(0.0,Impacts.PEAK,frame)) if not hit_from[j].is_zero_approx() else angle
+	var glow := smoothstep(0.0,1.0,frame)*(1.0-smoothstep(1.0,9.0,frame))
+	brood_material.set_shader_parameter("impact",glow)
+
 var falling := false
 var fall_time := 0.0
 var fall_side := 1.0
@@ -677,14 +706,33 @@ var halo: Node3D
 var eclipse: Node3D
 var boss_max_hp := 0
 
+const Strikes = preload("res://art/creatures/strikes.gd")
+const RECOVERY := [0.44,0.33,0.61]
+var pose_a: Array
+var pose_b: Array
+var pose_mix := 0.0
+
+func sample_attack(elapsed: float):
+	var frame := 0.0
+	if elapsed<0:
+		frame = Strikes.CONTACT*clampf(1.0+elapsed/0.55,0,1)
+	elif elapsed<RECOVERY[species]:
+		frame = Strikes.CONTACT+(Strikes.END-Strikes.CONTACT)*elapsed/RECOVERY[species]
+	elif cooldown>0 and cooldown<0.42:
+		# A repeat attack can wind up during recovery. Fade it out if chasing.
+		frame = Strikes.CONTACT*(1.0-cooldown/0.42)*(1.0-stride_blend)
+	var left := floori(frame)
+	pose_a = Strikes.CLIPS[species][left]
+	pose_b = Strikes.CLIPS[species][mini(left+1,Strikes.END)]
+	pose_mix = frame-left
+
+func joint_angle(index: int) -> Vector3:
+	return pose_a[index].lerp(pose_b[index],pose_mix)
+
 func animate_alien(dt: float, pulse: float):
 	var heavy := species in [Species.WARDEN,Species.ORACLE]
 	var swift := species in [Species.SIPHON,Species.NEEDLEBACK]
-	if last_hp>hp:
-		flinch = 1.0
-	last_hp = hp
-	flinch = move_toward(flinch,0,dt*(5.6 if heavy else 7.8))
-	var kick := sin(flinch*PI)* (0.075 if heavy else 0.17)
+	update_impact(dt)
 	var arc := sin(step)*stride_blend
 	var plant := absf(cos(step))*stride_blend
 	var breath := pulse*0.018
@@ -701,42 +749,61 @@ func animate_alien(dt: float, pulse: float):
 		tail.get_child(0).rotation.x = 0.28*coil+0.34*strike
 		tail.get_child(0).get_child(0).rotation.x = 0.31*coil-0.36*strike
 	var sweep := sin(PI*clampf(elapsed/duration,0.0,1.0))
-	var bank := arc*(0.092 if heavy else 0.048)
+	var authored := species<=Species.WARDEN
+	if authored:
+		sample_attack(elapsed)
+	var weight := -cos(step)*stride_blend
+	var bank := weight*(0.085 if heavy else 0.042) if authored else arc*(0.092 if heavy else 0.048)
 	var pitch_angle := -0.06 if heavy else (-0.23 if swift else -0.115)
-	pitch_angle += breath+kick+0.14*coil-strike*(0.34 if swift else 0.23)
+	pitch_angle += breath+0.14*coil-strike*(0.34 if swift else 0.23)
 	var twist := arc*(0.22 if swift else 0.13)
-	if not heavy and not swift:
-		twist += 0.38*coil-0.47*strike
-	model.rotation = Vector3(pitch_angle,twist,bank-0.045*flinch)
+	if authored:
+		# Leave the body free to shift over the planted foot beneath the keyed strike.
+		pitch_angle = (-0.055 if heavy else (-0.28 if swift else -0.12))+breath
+		pitch_angle -= stride_blend*(0.10 if swift else 0.055)
+		twist = arc*(0.09 if heavy else 0.19)
+	model.rotation = Vector3(pitch_angle,twist,bank)+hit_pose[0]
+	if authored:
+		model.rotation += joint_angle(0)
 	var hips := HIP+Vector3(-bank*0.47,(plant-0.94*stride_blend)*(0.094 if heavy else 0.085)-0.052*strike,0)
+	if authored:
+		hips.x = weight*(0.06 if heavy else 0.035)
+		hips.y -= 0.048*coil
 	model.position = hips-model.basis*HIP
 	if halo:
 		# Keep the eye socket aligned with its separate hit shape during lunges.
 		halo.transform = model.transform.affine_inverse()
 		eclipse.sync_visual()
-	skull.rotation = Vector3(-pitch_angle*0.63+0.15*coil-0.22*sweep+kick,-twist*0.66,0.04*pulse-bank)
-	brood_material.set_shader_parameter("flare",0.1*pulse+0.57*coil+0.75*kick)
+	skull.rotation = Vector3(-pitch_angle*0.63+0.15*coil-0.22*sweep,-twist*0.66,0.04*pulse-bank)
+	if authored:
+		skull.rotation = Vector3(-pitch_angle*0.7,-twist*0.8,0.04*pulse-bank)+joint_angle(5)
+	skull.rotation += hit_pose[5]
+	brood_material.set_shader_parameter("flare",0.1*pulse+0.57*coil)
 	skull.position.z = -0.18-(0.22 if swift else 0.08)*strike
 	for i in 2:
 		var side := 1.0 if i else -1.0
 		var swing := arc*side
 		var lift := maxf(0,cos(step)*side)*stride_blend
-		mandibles[i].rotation.z = side*(0.13+0.08*pulse+0.43*coil+0.31*strike-0.13*sweep+kick)
+		mandibles[i].rotation.z = side*(0.13+0.08*pulse+0.43*coil+0.31*strike-0.13*sweep+0.21*sin(hit_age*PI))
 		place_foot(i,asin(clampf(sin(step)*side,-1,1))*2/PI*stride_blend,lift)
-		var extension := 1.0 if swift or heavy or i==1 else 0.28
-		forearms[i].rotation.x = 0.08*pulse-0.14*swing+extension*(0.44*coil-0.32*strike-0.26*sweep)
-		forearms[i].rotation.y = side*extension*(0.14*coil-0.26*sweep)
-		var reach := -0.19-0.39*swing+kick
-		if heavy:
-			# Both fists rise together, drop hard, and settle at different speeds.
-			arms[i].rotation = Vector3(-0.46-0.18*swing+1.38*coil+0.69*strike-0.62*sweep,side*(0.34*strike-0.22*coil),side*(0.19+0.35*coil))
-		elif swift:
-			arms[i].rotation = Vector3(reach-0.12+0.51*strike,side*(0.56*strike-0.44*coil),side*(0.23+0.18*plant))
+		if authored:
+			var follow := sin(step-0.67)*side*stride_blend
+			var carry := -0.38 if heavy else (-0.23 if swift else -0.12)
+			var pump := 0.22 if heavy else (0.58 if swift else 0.40)
+			arms[i].rotation = Vector3(carry-pump*swing,0.08*follow,side*(0.17+0.07*plant))+joint_angle(1+i)
+			forearms[i].rotation = Vector3(0.055*pulse-0.2*follow,side*0.045*plant,0)+joint_angle(3+i)
 		else:
-			var rake := 1.0 if i else 0.27
-			arms[i].rotation = Vector3(reach+rake*(0.78*coil+0.56*strike-0.34*sweep),side*rake*(0.87*strike-0.64*coil),side*(0.12+coil*0.35))
+			forearms[i].rotation = Vector3(0.08*pulse-0.14*swing+0.44*coil-0.32*strike-0.26*sweep,side*(0.14*coil-0.26*sweep),0)
+			if heavy:
+				arms[i].rotation = Vector3(-0.46-0.18*swing+1.38*coil+0.69*strike-0.62*sweep,side*(0.34*strike-0.22*coil),side*(0.19+0.35*coil))
+			else:
+				arms[i].rotation = Vector3(-0.31-0.39*swing+0.51*strike,side*(0.56*strike-0.44*coil),side*(0.23+0.18*plant))
+		arms[i].rotation += hit_pose[1+i]
+		forearms[i].rotation += hit_pose[3+i]
 
 func collapse(dt: float) -> bool:
+	if fall_time==0:
+		brood_material.set_shader_parameter("impact",0.0)
 	fall_time += dt
 	if eclipse:
 		eclipse.hide()
@@ -898,6 +965,10 @@ func specialize(kind: int):
 			eclipse = null
 			get_node("EyeHit").free()
 	species = kind
+	last_hp = -1
+	hit_age = 1.0
+	hit_pose.resize(6)
+	hit_pose.fill(Vector3.ZERO)
 	var rig: Node3D = BROOD[kind].instantiate()
 	model.add_child(rig)
 	var body := rig.get_node("Body")

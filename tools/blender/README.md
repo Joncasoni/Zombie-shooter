@@ -78,3 +78,31 @@ blender --background --factory-startup --python-exit-code 1 --python tools/blend
 ```
 
 The sight heights are 145 mm for Longwatch, 155 mm for Starfall and 104 mm for Arcstring. The bow uses Slide for the string and Magazine for the arrow. Its string tips sit 210 mm forward of the origin. Sundering attaches at the fist and uses the existing sword swing.
+
+## Relay Nine pass 17
+
+Open `strikes.blend` alongside the linked Hunter, Siphon and Warden source files.
+Frames 1–27 drive the existing segmented GLB rigs. Frame 13 marks contact.
+After editing and saving the keys, bake the rotations from the repository root with
+
+```sh
+blender -b tools/blender/strikes.blend --python-exit-code 1 -P tools/blender/strikes.py -- --bake-only
+```
+
+Running the script without --bake-only rebuilds the Blender scene from the
+original keys and replaces any manual edits. Use F6 on `tests/preview_strikes.tscn`
+in Godot to see the three attacks together on the Watch Floor.
+
+## Relay Nine pass 18
+
+Open `impacts.blend` with its five linked creature files. The six upper-body
+joints use additive rotations over walking and strikes. Frame 4 is the
+chest peak. Arms and skull settle later. Save the keys and run
+
+```sh
+blender -b tools/blender/impacts.blend --python-exit-code 1 -P tools/blender/impacts.py -- --bake-only
+```
+
+The script uses the shared baker in strikes.py. Omitting --bake-only replaces
+the editable file with the original poses. Use F6 on tests/preview_impacts.tscn
+to inspect single hits and short bursts at 40% speed.
