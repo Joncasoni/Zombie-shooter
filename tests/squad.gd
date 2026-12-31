@@ -1,0 +1,80 @@
+extends SceneTree
+
+var game
+var frame := 0
+var ready_frames := 0
+var guest := false
+var shooter := false
+var checked := false
+var spawned := false
+var done := false
+
+func _initialize():
+	game = load("res://main.tscn").instantiate()
+	root.add_child.call_deferred(game)
+	var args := OS.get_cmdline_user_args()
+	guest = "--join" in args
+	shooter = "--shooter" in args
+
+func _physics_process(_dt):
+	if done:
+		return false
+	frame += 1
+	if frame>1100:
+		print("FAIL timeout: ",game.players.size())
+		quit(1)
+	if ready_frames>0 and game.players.size()!=4:
+		checked = checked and game.wave==1 and game.remaining==12
+		print("RESULT ",checked," after disconnect")
+		finish.call_deferred()
+		return false
+	if game.players.size()!=4:
+		return false
+	ready_frames += 1
+	var mine = game.players[game.multiplayer.get_unique_id()]
+	if ready_frames==1:
+		print("Connected four, local ID ",game.multiplayer.get_unique_id())
+	if not guest:
+		game.countdown = 5
+		if ready_frames == 1:
+			var key := InputEventKey.new()
+			key.keycode = KEY_F
+			key.pressed = true
+			Input.parse_input_event(key)
+		if ready_frames>=20 and not spawned and game.infected.is_empty():
+			for id in game.players:
+				var player = game.players[id]
+				if id!=1 and player.buttons&1:
+					var z = game.spawn_at(player.position+Vector3(0,0,-1.35),true)
+					spawned = true
+					z.hp = 35
+					game.infected[100] = z
+					break
+		for id in game.players:
+			var player = game.players[id]
+			if player.kills==1 and player.points==610 and id!=1:
+				checked = true
+	elif shooter:
+		if ready_frames == 1:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = true
+			Input.parse_input_event(click)
+		if mine.points==610 and mine.kills==1:
+			if not checked:
+				print("Guest received kill and 610 points")
+			checked = true
+	else:
+		checked = mine.points==500 and mine.kills==0
+	if ready_frames >= (120 if guest else 200):
+		checked = checked and game.wave==1 and game.remaining==12
+		print("RESULT ", checked," Kills ",mine.kills," points ",mine.points)
+		finish.call_deferred()
+	return false
+
+
+func finish():
+	done = true
+	game.leave()
+	await create_timer(0.35).timeout
+	quit(0 if checked else 1)
