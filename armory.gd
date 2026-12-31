@@ -120,9 +120,11 @@ const MODELS = [
 	preload("res://art/armory/pip9.glb"), preload("res://art/armory/bandrunner.glb"),
 	preload("res://art/armory/hatchjaw.glb"), preload("res://art/armory/chattercoil.glb"),
 	preload("res://art/armory/fartrace.glb"), preload("res://art/armory/sunmaul.glb"),
-	preload("res://art/armory/gridhammer.glb"), preload("res://art/armory/null_choir.glb")
+	preload("res://art/armory/gridhammer.glb"), preload("res://art/armory/null_choir.glb"),
+	preload("res://art/armory/longwatch.glb"), preload("res://art/armory/starfall.glb"),
+	preload("res://art/armory/arcstring.glb")
 ]
-const MARKS = ["PIP 09","BAND  32","HJ  /  8","CC  42","FT   14","SM  12","GH  72","NC  40"]
+const MARKS = ["PIP 09","BAND  32","HJ  /  8","CC  42","FT   14","SM  12","GH  72","NC  40","LW   03","SF   01"]
 
 func build(gun: int, _tier: int):
 	add_child(slider)
@@ -134,7 +136,8 @@ func build(gun: int, _tier: int):
 	add_child(pump_grip)
 	mag_rest = [Vector3(0,-0.177,0.03),Vector3(0,-0.155,-0.208),Vector3(0,-0.144,-0.195),
 		Vector3(0,-0.161,-0.176),Vector3(0,-0.136,-0.2),Vector3(0,-0.142,-0.196),
-		Vector3(0,-0.165,-0.213),Vector3(0,-0.144,-0.182)][gun]
+		Vector3(0,-0.165,-0.213),Vector3(0,-0.144,-0.182),
+		Vector3(0,-0.145,-0.20),Vector3(0,-0.15,-0.21),Vector3.ZERO][gun]
 	magazine.position = mag_rest
 	magazine.rotation.x = -0.32 if gun==0 else 0.0
 	var imported: Node3D = MODELS[gun].instantiate()
@@ -155,6 +158,8 @@ func build(gun: int, _tier: int):
 		piece.owner = null
 		piece.reparent(mount,false)
 	imported.free()
+	if gun==Plasma.Actor.BOW:
+		return
 	var mark := Label3D.new()
 	mark.text = MARKS[gun]
 	mark.font_size = 64

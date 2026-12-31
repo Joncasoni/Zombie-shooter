@@ -15,7 +15,7 @@ const WALK := [
 ]
 const LOCAL_WALK_DB := -15.0
 const REMOTE_WALK_DB := -3.0
-const PITCHES = [1.08,1.22,0.62,1.47,0.87,0.72,0.97,0.77]
+const PITCHES = [1.08,1.22,0.62,1.47,0.87,0.72,0.97,0.77,0.57,0.43,1.36,1.0]
 var previous := {}
 var panels := []
 var roar_time := 0.0

@@ -18,7 +18,11 @@ var collider := CollisionShape3D.new()
 const JUMP := 128
 const KNIFE := 256
 const THROW := 1024
-const CYBER := 8 # Equipment offer only. Never index GUNS with this.
+const SNIPER := 8
+const CANNON := 9
+const BOW := 10
+const SWORD := 11
+const CYBER := 12 # Equipment offer only. Never index GUNS with this.
 const GRENADE_CAP := 2
 const CYBER_CHANCE := 0.12
 var grenades := -1 # -1 is locked, zero is owned and empty.
@@ -33,6 +37,9 @@ var sword_hilt: Node3D
 var infinite_time := 0.0
 var max_ammo_notice := 0.0
 var sword_time := 0.0
+var sword_active: bool:
+	get: return sword_time>0 or weapon==SWORD
+var arena_blade: Node3D
 var refills := 0
 
 func refill_price() -> int:
@@ -49,10 +56,18 @@ const GUNS = [
 	["Gridhammer",51,72,0.101,2.45,1,216],
 	["Null Choir",88,40,0.09,1.7,1,120]
 ]
+# Survival keeps its original vending pool. The sword uses the melee path.
+const WEAPONS = GUNS + [
+	["Longwatch",150,3,1.35,2.25,1,15],
+	["Starfall",135,1,1.0,3.2,1,6],
+	["Arcstring",105,1,0.65,0.95,1,12],
+	["Sundering",50,1,SWING,1.0,0,0]
+]
 # Indexed by gun ID. The starter never enters the vending pool.
 enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY }
 const RARITY = [Rarity.COMMON, Rarity.COMMON, Rarity.UNCOMMON, Rarity.UNCOMMON,
-	Rarity.RARE, Rarity.EPIC, Rarity.EPIC, Rarity.LEGENDARY]
+	Rarity.RARE, Rarity.EPIC, Rarity.EPIC, Rarity.LEGENDARY,
+	Rarity.LEGENDARY, Rarity.LEGENDARY, Rarity.LEGENDARY, Rarity.LEGENDARY]
 const OFFER_WEIGHT = [30,18,13,9,3]
 const TIERS = ["Common","Uncommon","Rare","Epic","Legendary"]
 const TINTS = [Color("cbc5bb"),Color("61df8f"),Color("54c9ff"),Color("cb8fff"),Color("ffaf35")]
@@ -284,20 +299,20 @@ func refill_loadout():
 func max_reserve(index: int = slot) -> int:
 	if guns[index]==EMPTY:
 		return 0
-	var base: int = GUNS[guns[index]][6]
+	var base: int = WEAPONS[guns[index]][6]
 	return roundi(base*1.5) if Mod.RESERVE in mods[index] else base
 
 func max_magazine(index: int = slot) -> int:
 	if guns[index]==EMPTY:
 		return 0
-	var base: int = GUNS[guns[index]][2]
+	var base: int = WEAPONS[guns[index]][2]
 	return roundi(base*1.4) if Mod.MAGAZINE in mods[index] else base
 
 func reload_duration() -> float:
-	return GUNS[weapon][4]*(0.75 if Mod.RELOAD in mods[slot] else 1.0)
+	return WEAPONS[weapon][4]*(0.75 if Mod.RELOAD in mods[slot] else 1.0)
 
 func fire_interval() -> float:
-	return GUNS[weapon][3]/(1.2 if Mod.RATE in mods[slot] else 1.0)
+	return WEAPONS[weapon][3]/(1.2 if Mod.RATE in mods[slot] else 1.0)
 
 func mod_price() -> int:
 	return 2500+1000*mods[slot].size()
@@ -585,7 +600,14 @@ func animate(dt: float, _speed: float):
 	if enemy:
 		animate_alien(dt,pulse)
 		return
-	sword_hilt.visible = sword_time>0 and hp>0
+	if weapon==SWORD and not arena_blade:
+		arena_blade = preload("res://art/armory/sundering.glb").instantiate()
+		sword_hilt.add_child(arena_blade)
+		arena_blade.hide()
+	if arena_blade and arena_blade.visible!=(weapon==SWORD):
+		for piece in sword_hilt.get_children():
+			piece.visible = (piece==arena_blade)==(weapon==SWORD)
+	sword_hilt.visible = sword_active and hp>0
 	blade_mesh.visible = blade_time>0 and hp>0 and not sword_hilt.visible
 	held_gun.visible = hp>0 and not sword_hilt.visible and not blade_mesh.visible
 	arms[0].rotation = Vector3.ZERO

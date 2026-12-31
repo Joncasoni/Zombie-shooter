@@ -69,6 +69,16 @@ Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py
 
 Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- ranger` to rebuild the armor. In ranger.blend, isolate Frame for the chest and neck seal, Slide for the helmet, Magazine for a shoulder cup and Pump for the pressure pack. The torso and pack use a one-meter mount height. Helmet and shoulder geometry use local joint origins. Use F6 on `tests/preview_armor.tscn` to inspect both loadouts in solo.
 
+## Gun Game weapons
+
+The editable sources are longwatch.blend, starfall.blend, arcstring.blend and sundering.blend. To rebuild all four from the construction scripts, run the command below at the project root. This overwrites manual edits to these four assets.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/blender/forge.py -- longwatch starfall arcstring sundering
+```
+
+The sight heights are 145 mm for Longwatch, 155 mm for Starfall and 104 mm for Arcstring. The bow uses Slide for the string and Magazine for the arrow. Its string tips sit 210 mm forward of the origin. Sundering attaches at the fist and uses the existing sword swing.
+
 ## Relay Nine pass 17
 
 Open `strikes.blend` alongside the linked Hunter, Siphon and Warden source files.

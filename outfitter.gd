@@ -118,6 +118,8 @@ func wall(station: Node3D, pos: Vector3, gun: int, hue: Color):
 	fit(sample,gun,Vector3(0,1.53,0.296),1.52,0.746)
 	lamp(rack,Vector3(-0.26,1.84,0.81),Color("dfedff"),0.95)
 
+	return rack
+
 func cabinet(station: Node3D, pos: Vector3):
 	var case := Node3D.new()
 	station.add_child(case)
@@ -159,7 +161,7 @@ func cabinet(station: Node3D, pos: Vector3):
 	display.material_override = tint
 
 func preview(gun: int):
-	if not live.visible or gun==offered or gun<1 or gun>Actor.CYBER:
+	if not live.visible or gun==offered or gun<1 or (gun>=Actor.GUNS.size() and gun!=Actor.CYBER):
 		return
 	offered = gun
 	var tier: int = Actor.Rarity.RARE if gun==Actor.CYBER else Actor.RARITY[gun]

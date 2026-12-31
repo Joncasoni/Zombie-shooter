@@ -68,35 +68,44 @@ func line(values: Array, header: bool, mine: bool):
 		else:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-func present(round_id: int, rows: Array, squad: bool, local_id: int):
+func present(round_id: int, rows: Array, squad: bool, local_id: int, arena := false):
 	for child in sheet.get_children():
 		sheet.remove_child(child)
 		child.queue_free()
-	caption(sheet,"RELAY  09     /     AFTER ACTION     •     "+("SQUAD" if squad else "SOLO"),14,ICE)
-	caption(sheet,"SQUAD LOST" if squad else "SIGNAL LOST",42,LIGHT)
-	if squad:
-		var total := 0
-		for record in rows:
-			total += record[2]
-		caption(sheet,"ROUND  %02d       /       %d  TEAM KILLS"%[round_id,total],18,AMBER)
-		line(["PLAYER","KILLS","REVIVES","DOWNS","DEATHS"],true,false)
+	if arena:
+		rows.sort_custom(func(a,b): return a[6]>b[6] if a[6]!=b[6] else a[2]>b[2])
+		caption(sheet,"RELAY 09   /   GUN GAME",14,ICE)
+		caption(sheet,"VICTORY" if rows[0][0]==local_id else rows[0][1]+" WINS",32,LIGHT)
+		line(["PLAYER","CLEARED","KILLS","DEATHS"],true,false)
 		for record in rows:
 			var mine: bool = record[0]==local_id
-			var tag := ("YOU   /   " if mine else "")+str(record[1])
-			line([tag,record[2],record[3],record[4],record[5]],false,mine)
-		caption(sheet,"Deaths count bleed-outs. A rescue counts for the player who completes it.",13,DIM)
+			line([("YOU   /   " if mine else "")+record[1],record[6],record[2],record[5]],false,mine)
 	else:
-		var metrics := HBoxContainer.new()
-		sheet.add_child(metrics)
-		metrics.add_theme_constant_override("separation",12)
-		for item in [["ROUND REACHED",round_id],["KILLS",rows[0][2]]]:
-			var card := PanelContainer.new()
-			metrics.add_child(card)
-			card.add_theme_stylebox_override("panel",frame(Color("102432"),ICE,0,16))
-			var stack := VBoxContainer.new()
-			card.add_child(stack)
-			caption(stack,item[0],14,DIM,172)
-			caption(stack,str(item[1]),40,AMBER)
+		caption(sheet,"RELAY  09     /     AFTER ACTION     •     "+("SQUAD" if squad else "SOLO"),14,ICE)
+		caption(sheet,"SQUAD LOST" if squad else "SIGNAL LOST",42,LIGHT)
+		if squad:
+			var total := 0
+			for record in rows:
+				total += record[2]
+			caption(sheet,"ROUND  %02d       /       %d  TEAM KILLS"%[round_id,total],18,AMBER)
+			line(["PLAYER","KILLS","REVIVES","DOWNS","DEATHS"],true,false)
+			for record in rows:
+				var mine: bool = record[0]==local_id
+				var tag := ("YOU   /   " if mine else "")+str(record[1])
+				line([tag,record[2],record[3],record[4],record[5]],false,mine)
+			caption(sheet,"Deaths count bleed-outs. A rescue counts for the player who completes it.",13,DIM)
+		else:
+			var metrics := HBoxContainer.new()
+			sheet.add_child(metrics)
+			metrics.add_theme_constant_override("separation",12)
+			for item in [["ROUND REACHED",round_id],["KILLS",rows[0][2]]]:
+				var card := PanelContainer.new()
+				metrics.add_child(card)
+				card.add_theme_stylebox_override("panel",frame(Color("102432"),ICE,0,16))
+				var stack := VBoxContainer.new()
+				card.add_child(stack)
+				caption(stack,item[0],14,DIM,172)
+				caption(stack,str(item[1]),40,AMBER)
 	leave = Button.new()
 	sheet.add_child(leave)
 	leave.text = "Return to main menu"

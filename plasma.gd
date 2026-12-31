@@ -1,12 +1,27 @@
 extends Node3D
 
-const COLORS = [Color("36e8ff"),Color("68ffa4"),Color("ff953f"),Color("ff677b"),Color("98a4ff"),Color("ff7b42"),Color("efee68"),Color("cc6aff")]
+const COLORS = [Color("36e8ff"),Color("68ffa4"),Color("ff953f"),Color("ff677b"),Color("98a4ff"),Color("ff7b42"),Color("efee68"),Color("cc6aff"),
+	Color("5fe4ff"),Color("ff5929"),Color("3bffba"),Color("c583ff")]
+const Actor = preload("res://actor.gd")
 const SPEED = 48.0
+const BLAST_RADIUS := 4.2
+const ARROW_GRAVITY := 7.5
+var speed := SPEED
+var age := 0.0
+
+static func projectile_speed(gun: int) -> float:
+	match gun:
+		Actor.SNIPER: return 175.0
+		Actor.CANNON: return 16.0
+		Actor.BOW: return 37.0
+	return SPEED
 var shooter: CharacterBody3D
 var origin: Vector3
 var direction: Vector3
 var damage: float
 var pistol: bool
+var pvp := false
+var weapon_id: int
 var number: int
 var travelled := 0.0
 var faded := false
@@ -40,6 +55,8 @@ func rod(parent: Node3D, size: Vector3, tint: Color, opacity: float) -> MeshInst
 func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: Vector3, gun: int, power: float, shot: int, main: bool):
 	origin = start
 	shooter = owner_actor
+	weapon_id = gun
+	speed = projectile_speed(gun)
 	direction = ray.normalized()
 	damage = power
 	number = shot
@@ -53,6 +70,11 @@ func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: 
 	rod(streak,Vector3(0.092,0.092,0.8),color,0.72)
 	rod(streak,Vector3(0.17,0.17,1.1),color,0.21)
 	rod(streak,Vector3(0.055,0.055,1.38),color,0.45).position.z = 0.52
+	if gun==Actor.CANNON:
+		streak.scale = Vector3(5.2,5.2,0.74)
+		rod(streak,Vector3(0.087,0.087,0.55),Color("ffba55"),0.88)
+	elif gun==Actor.BOW:
+		streak.scale = Vector3(0.5,0.5,1.25)
 	if main:
 		light = OmniLight3D.new()
 		light.light_color = color
@@ -63,16 +85,27 @@ func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: 
 func step(dt: float) -> Dictionary:
 	if faded:
 		life -= dt
-		streak.scale = Vector3.ONE*maxf(0.01,life*8)
+		if weapon_id==Actor.CANNON:
+			streak.scale = Vector3.ONE*BLAST_RADIUS*smoothstep(0,0.22,0.42-life)
+			streak.visible = life>0.04
+		else:
+			streak.scale = Vector3.ONE*maxf(0.01,life*8)
 		if light:
 			light.light_energy = maxf(0.0,life*35)
 		if life<=0:
 			queue_free()
 		return {}
 	var start := origin+direction*travelled
-	travelled += dt*SPEED
+	age += dt
+	travelled += dt*speed
 	var end := origin+direction*travelled
-	var q := PhysicsRayQueryParameters3D.create(start,end,5)
+	if weapon_id==Actor.BOW:
+		start.y -= 0.5*ARROW_GRAVITY*(age-dt)*(age-dt)
+		end.y -= 0.5*ARROW_GRAVITY*age*age
+		look_at(position+(end-start),Vector3.UP)
+	var q := PhysicsRayQueryParameters3D.create(start,end,3 if pvp else 5)
+	if pvp and is_instance_valid(shooter):
+		q.exclude = [shooter.get_rid()]
 	var result := get_world_3d().direct_space_state.intersect_ray(q)
 	position = end+offset*maxf(0.0,1-travelled/4)
 	if not result.is_empty():
@@ -81,6 +114,12 @@ func step(dt: float) -> Dictionary:
 		streak.queue_free()
 		streak = Node3D.new()
 		add_child(streak)
+		if weapon_id==Actor.CANNON:
+			life = 0.42
+			rod(streak,Vector3.ONE*2.0,color,0.095)
+			rod(streak,Vector3.ONE*0.76,Color("ffb64c"),0.24)
+			if light:
+				light.omni_range = 7.0
 		rod(streak,Vector3.ONE*0.36,color,0.57)
 		for i in 5:
 			var spark := rod(streak,Vector3(0.025,0.29,0.025),color,0.93)
