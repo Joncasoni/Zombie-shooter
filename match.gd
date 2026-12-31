@@ -385,6 +385,9 @@ func _physics_process(dt: float):
 				a.position = a.position.lerp(a.target,minf(dt*15,1))
 			if not a.enemy:
 				a.model.visible = a!=mine and not a.dead
+				if a.model.visible and a.weapon>=0 and a.held_model!=a.weapon:
+					a.held_gun.mesh = station.outfitter.model(a.weapon)
+					a.held_model = a.weapon
 			a.animate(dt,speed)
 	for i in range(fallen.size()-1,-1,-1):
 		if fallen[i].collapse(dt):
@@ -549,7 +552,11 @@ func handle_gun(p: Actor,dt: float):
 	if p.buttons & USE:
 		if ally_near(p):
 			return
-		if station.at_shields(p.position):
+		if station.at_locker(p.position):
+			p.suited = true
+		elif station.at_bench(p.position):
+			p.modify_weapon()
+		elif station.at_shields(p.position):
 			if station.powered and p.shield<0 and p.points>=Station.SHIELD_PRICE:
 				p.points -= Station.SHIELD_PRICE
 				p.shield = Actor.SHIELD_CAPACITY
@@ -574,15 +581,15 @@ func handle_gun(p: Actor,dt: float):
 		p.reload_time = maxf(0,p.reload_time-dt)
 		if p.reload_time==0:
 			# Commit the transfer only on completion so interruptions cannot consume ammo.
-			var loaded := mini(spec[2]-p.magazines[slot],p.reserves[slot])
+			var loaded := mini(p.max_magazine()-p.magazines[slot],p.reserves[slot])
 			p.magazines[slot] += loaded
 			p.reserves[slot] -= loaded
-	elif p.infinite_time<=0 and p.reserves[slot]>0 and p.magazines[slot]<spec[2] and (p.buttons & RELOAD or p.magazines[slot]==0):
-		p.reload_time = spec[4]
+	elif p.infinite_time<=0 and p.reserves[slot]>0 and p.magazines[slot]<p.max_magazine() and (p.buttons & RELOAD or p.magazines[slot]==0):
+		p.reload_time = p.reload_duration()
 	elif p.buttons & FIRE and p.cooldown<=0 and (p.infinite_time>0 or p.magazines[slot]>0):
 		if p.infinite_time<=0:
 			p.magazines[slot] -= 1
-		p.cooldown = spec[3]
+		p.cooldown = p.fire_interval()
 		p.shots += 1
 		shoot(p,spec)
 
@@ -594,7 +601,7 @@ func shoot(p: Actor,spec: Array):
 		var spread := 0.0 if not i else (0.062 if p.buttons&AIM else 0.115)
 		rays.append(direction * Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1))
 	var muzzle := direction*Vector3(0 if p.buttons&AIM else 0.16,-0.12,-0.52)
-	var power: float = spec[1]
+	var power: float = spec[1]*(1.3 if Actor.Mod.DAMAGE in p.mods[p.slot] else 1.0)
 	launch_bolts(p,start,rays,muzzle,p.weapon,power)
 	if online and multiplayer.get_peers().size():
 		trace.rpc(players.find_key(p),start,rays,muzzle,p.weapon)
@@ -854,7 +861,7 @@ func chase(z: Actor,live: Array,dt: float):
 		return
 	if z.path_time<=0:
 		z.path_time = randf_range(0.22,0.36)
-		z.path = NavigationServer3D.map_get_path(get_world_3d().navigation_map,z.position,prey.position,true)
+		z.path = NavigationServer3D.map_get_path(get_world_3d().navigation_map,z.position,station.path_target(z.position,prey.position),true)
 	while not z.path.is_empty() and (z.path[0]-z.position).slide(Vector3.UP).length()<0.32:
 		z.path.remove_at(0)
 	if not z.path.is_empty():

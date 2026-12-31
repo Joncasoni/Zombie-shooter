@@ -44,6 +44,9 @@ var field := Label.new()
 var ammo := Label.new()
 var reserve := Label.new()
 var bonus := Label.new()
+var mod_counts := [0,0]
+var mod_notice := ""
+var mod_notice_time := 0.0
 var prompt := Label.new()
 var reticle := Label.new()
 var camera: Camera3D
@@ -422,6 +425,8 @@ func enter():
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func attach(p: Actor):
+	mod_counts = [p.mods[0].size(),p.mods[1].size()]
+	mod_notice_time = 0.0
 	camera = Camera3D.new()
 	camera.near = 0.025
 	camera.position.y = 1.57
@@ -585,12 +590,12 @@ func update_display(p: Actor,dt: float):
 		knife.visible = false
 	reticle.visible = focus<0.1 and p.hp>0
 	weapon.visible = focus<0.6 and p.hp>0 and p.blade_time<0.5 and p.sword_time<=0
-	weapon.show_charge(1.0 if p.infinite_time>0 else float(p.magazines[p.slot])/Actor.GUNS[current][2],kick)
+	weapon.show_charge(1.0 if p.infinite_time>0 else float(p.magazines[p.slot])/p.max_magazine(),kick)
 	var dest := Vector3(0,-Hands.SIGHT[current],-0.31) if ads else Vector3(0.21,-0.215,-0.385)
 	dest.y -= focus*0.7
 	dest.y -= 0.48*smoothstep(0.0,0.12,p.blade_time)
 	dest.y += 0.005*sin(p.step)
-	var progress := 1.0-p.reload_time/float(Actor.GUNS[current][4]) if p.reload_time>0 else 0.0
+	var progress := 1.0-p.reload_time/p.reload_duration() if p.reload_time>0 else 0.0
 	hands.animate(dt,fired,progress,ads,dest,p.slide_left)
 	reticle.text = "×" if marker>0 else "+"
 	reticle.modulate = Color.ORANGE_RED if marker>0 or p.hurt>Actor.HEAL_DELAY-0.55 else Color.WHITE
@@ -606,6 +611,8 @@ func update_display(p: Actor,dt: float):
 	vitals.text = "%d HP    /    %d KILLS\n%d PTS"%[p.hp,p.kills,p.points]
 	var stance := "SLIDE" if p.slide_left>0 else ("LOW" if p.crouched else "SPRINT")
 	vitals.text += "    /    %s %d%%"%[stance,roundi(p.stamina*25)]
+	if p.suited:
+		vitals.text += "    /    SUIT"
 	vitals.modulate = Color.ORANGE_RED if p.hurt>Actor.HEAL_DELAY-0.6 else Color.WHITE
 	field.visible = p.shield>=0
 	if field.visible:
@@ -629,9 +636,27 @@ func update_display(p: Actor,dt: float):
 		if not bonus.text.is_empty():
 			bonus.text += "\n"
 		bonus.text += "MAX AMMO   /   SQUAD REFILLED"
+	# Compare both slots so a swap on the purchase tick still reports the upgrade.
+	mod_notice_time = maxf(0.0,mod_notice_time-dt)
+	for i in 2:
+		if p.mods[i].size()>mod_counts[i]:
+			mod_notice = "%s    /    %s"%[Actor.GUNS[p.guns[i]][0],Actor.MOD_DETAILS[p.mods[i].back()]]
+			mod_notice_time = 3.0
+		mod_counts[i] = p.mods[i].size()
+	if mod_notice_time>0:
+		if not bonus.text.is_empty():
+			bonus.text += "\n"
+		bonus.text += mod_notice
 	bonus.visible = p.hp>0 and not bonus.text.is_empty()
 	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.GUNS[current][0],Actor.TIERS[p.tier],rounds]
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
+	reserve.position.y = 90
+	if not p.mods[p.slot].is_empty() and p.sword_time<=0:
+		var tags := PackedStringArray()
+		for installed in p.mods[p.slot]:
+			tags.append(Actor.MOD_TAGS[installed])
+		ammo.text += "\n"+"  •  ".join(tags)
+		reserve.position.y = 118
 	if p.sword_time>0:
 		ammo.text = "PLASMA SWORD\nReturns to "+Actor.GUNS[current][0]
 		ammo.modulate = Color("83eaff")
@@ -646,6 +671,8 @@ func update_display(p: Actor,dt: float):
 	prompt.modulate = Color.WHITE
 	var key := "["+controls.label_for("use",driven)+"]  "
 	game.station.show_price(p.refill_price())
+	if game.Station.sector(p.position)==6:
+		game.station.show_bench(p.guns[p.slot])
 	game.station.outfitter.preview(p.offer)
 	var shop: int = game.station_near(p)
 	var gate: int = game.gate_near(p)
@@ -673,6 +700,21 @@ func update_display(p: Actor,dt: float):
 			prompt.text = "Hold "+key+"Pull breaker down"
 		else:
 			prompt.text = "Face the breaker from in front"
+	elif game.station.at_locker(p.position):
+		prompt.text = "PRESSURE SUIT   /   EQUIPPED" if p.suited else key+"Equip pressure suit   •   FREE"
+		prompt.modulate = Color.AQUAMARINE
+	elif not p.suited and game.station.at_airlock(p.position) and gate<0:
+		prompt.text = "AIRLOCK   /   Equip a free pressure suit at the locker"
+		prompt.modulate = Color.SALMON
+	elif game.station.at_bench(p.position):
+		if p.sword_time>0:
+			prompt.text = "MOD BENCH   /   Wait for your gun to return"
+		elif p.mods[p.slot].size()>=Actor.MOD_LIMIT:
+			prompt.text = "%s   /   FULLY MODIFIED   •   3/3"%Actor.GUNS[current][0]
+		else:
+			prompt.text = key+"Random mod for %s    •    %d PTS"%[Actor.GUNS[current][0],p.mod_price()]
+			prompt.text += "\n%d/3 installed    /    No duplicate mods"%p.mods[p.slot].size()
+			prompt.modulate = Color.SALMON if p.points<p.mod_price() else Color.AQUAMARINE
 	elif game.station.at_shields(p.position):
 		if p.shield>=0:
 			prompt.text = "PLASMA SHIELD   /   EQUIPPED"
@@ -684,8 +726,15 @@ func update_display(p: Actor,dt: float):
 	elif shop==2 and not game.station.powered:
 		prompt.text = "OFFLINE   /   Restore the grid in Power Hall"
 	elif gate>=0:
-		prompt.text = key+"Unlock "+game.Station.ZONES[gate+1]+"   /   %d PTS"%game.station.door_price()
+		var destination := gate+1
+		if gate>=5 and p.position.z>game.Station.GATES[gate].z:
+			destination = 2 if gate==5 else 4
+		prompt.text = key+"Unlock "+game.Station.ZONES[destination]+"   /   %d PTS"%game.station.door_price()
 		prompt.modulate = Color.SALMON if p.points<game.station.door_price() else Color.AQUAMARINE
+	elif not (game.station.opened & 2) and p.position.distance_to(game.Station.GATES[5])<2.4:
+		prompt.text = "Open Radar Ops from Watch Floor first"
+	elif not (game.station.opened & 8) and p.position.distance_to(game.Station.GATES[6])<2.4:
+		prompt.text = "Open Power Hall from Watch Floor first"
 	elif vent>=0:
 		if game.pressure[vent]>0:
 			prompt.text = "BREACH   /   Stand clear"
@@ -716,7 +765,7 @@ func update_display(p: Actor,dt: float):
 
 func refill_prompt(p: Actor,slot: int,key: String):
 	var spec: Array = Actor.GUNS[p.guns[slot]]
-	var missing: int = spec[6]-p.reserves[slot]
+	var missing: int = p.max_reserve(slot)-p.reserves[slot]
 	if missing<=0:
 		prompt.text = "%s   /   RESERVE FULL"%spec[0]
 	else:

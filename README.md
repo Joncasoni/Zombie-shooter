@@ -59,7 +59,7 @@ Jump from solid ground. Tap melee to interrupt a reload and slash once. The host
 
 ### Relay Nine playtest
 
-A remote military watch station tracks ships and relays signals between planets. Everyone starts in the Watch Floor, a 24 × 12 m hall. Each unlocked bulkhead raises the next price for the whole squad. In any order, the five doors cost 750, 1,000, 1,250, 1,500 and 1,750 points. The four initial wings open from Watch Floor. Aegis Foundry only opens from Garrison. All purchases and damage are resolved by the host.
+A remote military watch station tracks ships and relays signals between planets. Everyone starts in the Watch Floor, a 24 × 12 m hall. Each unlocked bulkhead raises the next price for the whole squad. The seven doors cost 750, 1,000, 1,250, 1,500, 1,750, 2,000 and 2,250 points in purchase order. The four initial wings open from Watch Floor. Aegis Foundry only opens from Garrison. All purchases and damage are resolved by the host.
 
 | Wing | Footprint | Landmark |
 | --- | --- | --- |
@@ -68,6 +68,13 @@ A remote military watch station tracks ships and relays signals between planets.
 | Garrison | 20 × 16 m | Bunk stacks and a central supply aisle |
 | Power Hall | 24 × 16 m | Four illuminated power columns |
 | Aegis Foundry | 20 × 16 m | Shield emitter, paired induction columns and two air returns |
+| Workshop | 20 × 12 m | Weapon bench and a pressure suit locker beyond Radar Ops |
+| Suit Bay | 16 × 12 m | Observation glass and a second locker beyond Power Hall |
+| Sunrise Deck | 24 × 14 m with one recessed corner | Outdoor passage between both airlocks |
+
+Each player can take a free suit from either locker. The suit lasts through death for the rest of the run. The deck has no oxygen timer. Open both connecting doors to finish the loop. The original wing on the other side must be unlocked from Watch Floor before you can buy its connecting door.
+
+Use the Workshop bench with a gun equipped to install one random improvement for 2,500, then 3,500, then 4,500 points per gun. Each copy can gain three different effects from damage, fire rate, reload speed, magazine size and reserve capacity. Revives preserve upgrades. Replacing a weapon or bleeding out removes its upgrades.
 
 Restore the grid in Power Hall, enter Garrison and head through its north door to Aegis Foundry. The shield station beneath the suspended ring charges 1,000 points per shield. It supplies 50 points of protection before health takes damage. After four seconds without a hit it restores 10 shield points per second. Going down removes the emitter immediately. Buy it again after a rescue or respawn.
 
@@ -159,3 +166,8 @@ Present five prototypes for each new sound or music cue before putting a selecti
 - Track 1, Relay Pulse, loops on the main screen and while connecting.
 - Track 3, Night Drive, plays inside Relay Nine, including squad staging and pause. Entering or leaving the map crossfades the tracks over 1.25 seconds.
 - Track 4, Alien Garden, is reserved for a future map. The copy in `audio/future/alien_garden.ogg` is excluded from Godot import by `.gdignore`. The original WAV remains in the audition archive.
+
+
+### Surface art
+
+The deck uses [Metal Plate by Poly Haven](https://polyhaven.com/a/metal_plate) under CC0. Editable Blender sources live in `tools/blender`. To regenerate an asset from the project root, run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- bench` with the desired asset name. Reimport in Godot before testing.

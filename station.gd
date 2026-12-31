@@ -7,11 +7,11 @@ const VENTS = [
 	Vector3(-6,4.1,-21),Vector3(6,4.1,-21),
 	Vector3(17,0.1,-7),Vector3(27,0.1,7),
 	Vector3(-17,0.1,7),Vector3(-27,0.1,-7),
-	Vector3(-7,0.1,21),Vector3(7,0.1,21),
+	Vector3(-9.6,0.1,21),Vector3(7,0.1,21),
 	Vector3(-29,0.1,-23),Vector3(-15,0.1,-23)]
-const ZONES = ["WATCH FLOOR","LONG RANGE","RADAR OPS","GARRISON","POWER HALL","AEGIS FOUNDRY"]
-const GATES = [Vector3(0,0,-6),Vector3(12,0,0),Vector3(-12,0,0),Vector3(0,0,6),Vector3(-22,0,-8)]
-const ANGLES = [0.0,-PI/2,PI/2,PI,0.0]
+const ZONES = ["WATCH FLOOR","LONG RANGE","RADAR OPS","GARRISON","POWER HALL","AEGIS FOUNDRY","WORKSHOP","SUIT BAY","SUNRISE DECK"]
+const GATES = [Vector3(0,0,-6),Vector3(12,0,0),Vector3(-12,0,0),Vector3(0,0,6),Vector3(-22,0,-8),Vector3(22,0,8),Vector3(-5,0,22)]
+const ANGLES = [0.0,-PI/2,PI/2,PI,0.0,PI,PI]
 const STATIONS = [Vector3(-4.15,0,-5.51),Vector3(22,0,-7.64),Vector3(0,4,-21.42)]
 const SHIELD_STATION := Vector3(-22,0,-21.4)
 const SHIELD_PRICE := 1000
@@ -29,6 +29,9 @@ var vent_roots := []
 var scopes := []
 
 static func sector(pos: Vector3) -> int:
+	if pos.z>=22 and pos.x<8: return 7
+	if pos.z>=20 and pos.x>=8 and (pos.z>=22 or pos.x>=12): return 8
+	if pos.x>=12 and pos.z>=8: return 6
 	if pos.x< -12 and pos.z< -8: return 5
 	if pos.z < -6 and absf(pos.x)<12: return 1
 	if pos.x>12: return 2
@@ -44,13 +47,44 @@ func door_price() -> int:
 	return price
 
 func can_unlock(i: int) -> bool:
-	return not (opened & (1<<i)) and (i!=4 or bool(opened & 4))
+	var required: int = [0,0,0,0,4,2,8][i]
+	return not (opened & (1<<i)) and (opened & required)==required
+
+const BENCH := Vector3(30.95,0,14)
+const LOCKERS := [Vector3(26,0,19.28),Vector3(7.25,0,25)]
+const EXITS := [Vector3(22,0,20),Vector3(8,0,28)]
+
+func at_bench(pos: Vector3) -> bool:
+	return accessible(pos) and pos.distance_to(BENCH)<2.65
+
+func at_locker(pos: Vector3) -> bool:
+	return accessible(pos) and ((sector(pos)==6 and pos.distance_to(LOCKERS[0])<2.35) or (sector(pos)==7 and pos.distance_to(LOCKERS[1])<2.35))
+
+func at_airlock(pos: Vector3) -> bool:
+	return pos.distance_to(EXITS[0])<2.85 or pos.distance_to(EXITS[1])<2.85
+
+# Route across the one open entrance until the squad completes the loop.
+func path_target(origin: Vector3, target: Vector3) -> Vector3:
+	var route := opened & 96
+	var outside := sector(origin)>=6
+	if route in [32,64] and outside!=(sector(target)>=6):
+		return GATES[5 if route==32 else 6]+Vector3(0,0,-0.85 if outside else 0.85)
+	return target
+
+var specimen := MeshInstance3D.new()
+var shown_gun := -1
+
+func show_bench(gun: int):
+	if gun>=0 and gun!=shown_gun:
+		shown_gun = gun
+		outfitter.fit(specimen,gun,Vector3(0,1.48,0.16),1.65,0.57)
 
 func at_shields(pos: Vector3) -> bool:
 	return accessible(SHIELD_STATION) and pos.distance_to(SHIELD_STATION)<2.25
 
 func accessible(pos: Vector3) -> bool:
 	var zone := sector(pos)
+	if zone>=6: return bool(opened & 96)
 	return zone==0 or bool(opened & (1<<(zone-1)))
 
 const CONCRETE = Color("435461")
@@ -160,6 +194,7 @@ func _ready():
 		env.ssao_intensity = 1.9
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
+	preload("res://skyline.gd").new().build(self,env)
 	sky.environment = env
 	add_child(sky)
 	# A full watch floor surrounded by four independently pressurized wings.
@@ -186,24 +221,32 @@ func _ready():
 		portal.position = GATES[i]
 		portal.rotation.y = ANGLES[i]
 		trim_portal(portal,i)
-		var extent := 10.0 if i==4 else (8.0 if i in [1,2] else 12.0)
+		var extent := 10.0 if i in [4,5] else (8.0 if i in [1,2] else 12.0)
 		for side in [-1,1]:
-			var wall = block(Vector3(side*(extent+2)*0.5,4,0),Vector3(extent-2,8,0.64),CONCRETE)
+			if i==6: extent = 3.0 if side>0 else 13.0
+			var height := 4.14 if i in [0,3] else 8.0
+			var wall = block(Vector3(side*(extent+2)*0.5,height/2,0),Vector3(extent-2,height,0.64),CONCRETE)
+			if height<8:
+				box_in(portal,Vector3(side*9.9,6.07,0),Vector3(4.2,3.86,0.64),CONCRETE)
 			wall.reparent(portal,false)
 			for face in [-1,1]:
 				box_in(portal,Vector3(side*2.08,1.86,face*0.37),Vector3(0.25,3.72,0.25),STEEL)
 				box_in(portal,Vector3(side*2.08,1.86,face*0.51),Vector3(0.056,3.39,0.05),ICE,true)
 				box_in(portal,Vector3(side*(extent-0.5),3.8,face*0.33),Vector3(0.36,7.6,0.3),STEEL)
-		var lintel = block(Vector3(0,5.83,0),Vector3(4,4.34,0.64),STEEL)
+		var low := i in [0,3]
+		if low:
+			box_in(portal,Vector3(0,7.79,0),Vector3(15.6,0.42,0.64),STEEL)
+		var lintel = block(Vector3(0,3.9 if low else 5.83,0),Vector3(4,0.48 if low else 4.34,0.64),STEEL)
 		lintel.reparent(portal,false)
-		var back = sign_at("03   GARRISON" if i==4 else "00   WATCH FLOOR",Vector3(0,4.04,-0.36),ICE,PI)
+		var back = sign_at({4:"03   GARRISON",5:"02   RADAR OPS",6:"04   POWER HALL"}.get(i,"00   WATCH FLOOR"),Vector3(0,4.04,-0.36),ICE,PI)
 		back.reparent(portal,false)
 		back.pixel_size = 0.003
 	for side in [-1,1]:
-		block(Vector3(side*32,4,0),Vector3(0.32,8,16),CONCRETE)
-		block(Vector3(0,4,side*22),Vector3(24,8,0.32),CONCRETE)
+		viewport_wall(Vector3(side*32,0,0),-side*PI/2,16,14,4.12,5.6)
+		if side<0: block(Vector3(0,4,-22),Vector3(24,8,0.32),CONCRETE)
+		block(Vector3(side*10,4,22),Vector3(4,8,0.32),CONCRETE)
 		for z in [-1,1]:
-			if side>0 or z>0:
+			if side!=z:
 				block(Vector3(side*22,4,z*8),Vector3(20,8,0.32),CONCRETE)
 			block(Vector3(side*12,4,z*15),Vector3(0.32,8,14),CONCRETE)
 		for s in [-1,1]:
@@ -249,7 +292,7 @@ func _ready():
 	window(Vector3(31.78,4.12,0),-PI/2,14,5.6)
 	window(Vector3(-31.78,4.12,0),PI/2,14,5.6)
 	scope(Vector3(4.3,0,-5.44),0,3.8)
-	scope(Vector3(22,0,7.6),PI,5.4)
+	scope(Vector3(16.5,0,7.6),PI,4.6)
 	block(Vector3(0,1.6,21.61),Vector3(3.5,3.2,0.14),BLACK,false)
 	for x in [-4.3,4.3]:
 		scope(Vector3(x,0,5.44),PI,3.6)
@@ -282,14 +325,30 @@ func _ready():
 	spore.emission = Color("31cca4")
 	for i in VENTS.size():
 		fit_vent(i)
+	viewport_wall(Vector3(32,0,14),-PI/2,12,10,4.5,3.5)
+	window(Vector3(31.78,4.5,14),-PI/2,10,3.5)
+	viewport_wall(Vector3(0,0,34),PI,16,13,3.7,5.2)
+	window(Vector3(0,3.7,33.78),PI,13,5.2)
+	preload("res://extension.gd").new().build(self)
+	var mount := Node3D.new()
+	add_child(mount)
+	mount.position = BENCH
+	mount.rotation.y = -PI/2
+	mount.add_child(specimen)
+	sign_at("WEAPON MODS",BENCH+Vector3(-0.62,0.615,0),ICE,-PI/2).pixel_size = 0.0015
 	build_nav()
+	for i in EXITS.size():
+		var barrier = block(EXITS[i]+Vector3.UP*2,Vector3(4,4,0.16) if i==0 else Vector3(0.16,4,4),ICE)
+		barrier.visible = false
+		barrier.get_child(0).collision_layer = 8
 	for i in GATES.size():
 		fit_gate(i)
 
 func trim_portal(portal: Node3D, index: int):
 	# The painted approach marks continue on the far side of each airlock.
-	var hue: Color = [ICE,LIME,Color("edd688"),AMBER,Color("59eaff")][index]
+	var hue: Color = [ICE,LIME,Color("edd688"),AMBER,Color("59eaff"),AMBER,ICE][index]
 	for side in [-1.0,1.0]:
+		if index==6 and side>0: continue
 		for face in [-1.0,1.0]:
 			box_in(portal,Vector3(4.02*side,0.225,0.351*face),Vector3(3.66,0.45,0.06),STEEL)
 			box_in(portal,Vector3(4.02*side,0.393,0.39*face),Vector3(3.66,0.073,0.034),BLACK)
@@ -322,31 +381,36 @@ func trim_portal(portal: Node3D, index: int):
 			marker.reparent(portal,false)
 
 func cargo(pos: Vector3,tint: Color):
-	block(pos+Vector3.UP*0.67,Vector3(2.42,1.34,1.64),STEEL)
-	for y in [0.1,1.26]:
-		block(pos+Vector3.UP*y,Vector3(2.48,0.12,1.69),BLACK,false)
+	block(pos+Vector3.UP*0.67,Vector3(2.42,1.34,1.64),STEEL).visible = false
+	var case = preload("res://art/armory/cargo.glb").instantiate()
+	add_child(case)
+	case.position = pos
 	for side in [-1,1]:
-		block(pos+Vector3(side*0.95,0.67,0),Vector3(0.22,1.37,1.71),BLACK,false)
-		block(pos+Vector3(side*0.95,0.67,0),Vector3(0.067,1.38,1.722),tint,false)
-		block(pos+Vector3(side*1.219,0.67,0),Vector3(0.03,0.59,0.9),BLACK,false)
-		for mark in [-1,0,1]:
-			block(pos+Vector3(side*1.238,0.67,mark*0.16),Vector3(0.02,0.3,0.068),tint,false).rotation.x = 0.37
-		block(pos+Vector3(0,0.75,0.836*side),Vector3(1.54,0.45,0.05),BLACK,false)
-		for k in 7:
-			block(pos+Vector3(-0.49+k*0.16,0.75,0.872*side),Vector3(0.085,0.15,0.03),tint if k<4 else STEEL,false,k<4)
-		var code = sign_at("R9  /  CARGO",pos+Vector3(0,0.34,0.84*side),Color("a5b7bc"),PI if side<0 else 0.0)
-		code.pixel_size = 0.00187
+		sign_at("R9  /  CARGO",pos+Vector3(0,0.34,0.8*side),tint,PI if side<0 else 0.0).pixel_size = 0.00165
+
+func viewport_wall(pos: Vector3,angle: float,span: float,w: float,y: float,h: float):
+	var frame = block(pos+Vector3.UP*4,Vector3(span,8,0.32),CONCRETE)
+	frame.rotation.y = angle
+	frame.mesh = null
+	for side in [-1,1]:
+		box_in(frame,Vector3(side*(span+w)/4,0,0),Vector3((span-w)/2,8,0.32),CONCRETE)
+		var height: float = (8-y if side>0 else y)-h/2
+		box_in(frame,Vector3(0,side*(4-height/2),0),Vector3(w,height,0.32),CONCRETE)
 
 func window(pos: Vector3,angle: float,w: float,h: float):
 	var root := Node3D.new()
 	add_child(root)
 	root.position = pos
 	root.rotation.y = angle
-	var vista := Sprite3D.new()
-	vista.texture = preload("res://art/outpost.webp")
-	vista.pixel_size = w/vista.texture.get_width()
-	vista.scale.y = h/(vista.texture.get_height()*vista.pixel_size)
-	root.add_child(vista)
+	var pane := MeshInstance3D.new()
+	var glass := ShaderMaterial.new()
+	glass.shader = preload("res://glass.gdshader")
+	var quad := QuadMesh.new()
+	quad.size = Vector2(w,h)
+	pane.mesh = quad
+	pane.material_override = glass
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(pane)
 	for s in [-1,1]:
 		box_in(root,Vector3(0,h*0.5*s,0.06),Vector3(w+0.22,0.19,0.22),BLACK)
 		box_in(root,Vector3(0,h*0.5*s,0.18),Vector3(w,0.035,0.02),ICE,true)
@@ -652,7 +716,7 @@ func build_foundry():
 	block(Vector3(-22,-0.15,-16),Vector3(20,0.3,16),DECK)
 	block(Vector3(-22,8.1,-16),Vector3(20,0.2,16),BLACK)
 	block(Vector3(-22,4,-24),Vector3(20,8,0.32),CONCRETE)
-	block(Vector3(-32,4,-16),Vector3(0.32,8,16),CONCRETE)
+	viewport_wall(Vector3(-32,0,-16),PI/2,16,13.8,4.2,5.1)
 	# Long Range already provides the east partition up to z = -22.
 	block(Vector3(-12,4,-23),Vector3(0.32,8,2),CONCRETE)
 	window(Vector3(-31.79,4.2,-16),PI/2,13.8,5.1)

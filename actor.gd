@@ -21,7 +21,8 @@ const SWING := 0.6
 const IMPACT := SWING*0.68
 var blade_time := 0.0
 var blade_mesh: Node3D
-var held_gun: Node3D
+var held_gun: MeshInstance3D
+var held_model := -1
 var sword_hilt: Node3D
 var infinite_time := 0.0
 var max_ammo_notice := 0.0
@@ -79,6 +80,12 @@ var callsign := ""
 const EMPTY := -1
 var slot := 0
 var guns := [0,EMPTY]
+# Installed mods belong to a specific copy, even when both slots hold the same model.
+enum Mod { DAMAGE, RATE, RELOAD, MAGAZINE, RESERVE }
+const MOD_LIMIT := 3
+const MOD_TAGS := ["DMG", "RPM", "RLD", "MAG", "RES"]
+const MOD_DETAILS := ["+30% damage", "+20% fire rate", "−25% reload time", "+40% magazine capacity", "+50% reserve capacity"]
+var mods := [[],[]]
 var magazines := [GUNS[0][2],0]
 var reserves := [GUNS[0][6],0]
 var tiers: Array:
@@ -107,6 +114,11 @@ var step := 0.0
 var model := Node3D.new()
 var legs: Array[Node3D] = []
 var enemy := false
+# Layer 4 is the pressure barrier. The suit stays equipped for this entire run.
+var suited := false:
+	set(value):
+		suited = value
+		set_collision_mask_value(4,not enemy and not suited)
 var arms := []
 var materials := {}
 
@@ -161,6 +173,7 @@ func bleed_out():
 	rescuer_id = 0
 	slot = 0
 	guns = [0,EMPTY]
+	mods = [[],[]]
 	magazines = [GUNS[0][2],0]
 	reserves = [GUNS[0][6],0]
 	infinite_time = 0
@@ -221,7 +234,7 @@ func buy(which: int):
 		return
 	var owned := wall_slot(which)
 	if owned!=EMPTY:
-		var capacity: int = GUNS[guns[owned]][6]
+		var capacity := max_reserve(owned)
 		var price := refill_price()
 		if points>=price and reserves[owned]<capacity:
 			points -= price
@@ -235,7 +248,8 @@ func buy(which: int):
 	if guns[1]==EMPTY:
 		slot = 1
 	guns[slot] = offer if which == 2 else which+1
-	magazines[slot] = GUNS[weapon][2]
+	mods[slot] = []
+	magazines[slot] = max_magazine()
 	reserves[slot] = max_reserve()
 	reload_time = 0
 	cooldown = 0.25
@@ -245,13 +259,48 @@ func buy(which: int):
 func refill_loadout():
 	for i in guns.size():
 		if guns[i]!=EMPTY:
-			magazines[i] = GUNS[guns[i]][2]
-			reserves[i] = GUNS[guns[i]][6]
+			magazines[i] = max_magazine(i)
+			reserves[i] = max_reserve(i)
 	reload_time = 0.0
 	max_ammo_notice = 3.0
 
-func max_reserve() -> int:
-	return GUNS[weapon][6]
+func max_reserve(index: int = slot) -> int:
+	if guns[index]==EMPTY:
+		return 0
+	var base: int = GUNS[guns[index]][6]
+	return roundi(base*1.5) if Mod.RESERVE in mods[index] else base
+
+func max_magazine(index: int = slot) -> int:
+	if guns[index]==EMPTY:
+		return 0
+	var base: int = GUNS[guns[index]][2]
+	return roundi(base*1.4) if Mod.MAGAZINE in mods[index] else base
+
+func reload_duration() -> float:
+	return GUNS[weapon][4]*(0.75 if Mod.RELOAD in mods[slot] else 1.0)
+
+func fire_interval() -> float:
+	return GUNS[weapon][3]/(1.2 if Mod.RATE in mods[slot] else 1.0)
+
+func mod_price() -> int:
+	return 2500+1000*mods[slot].size()
+
+func modify_weapon() -> bool:
+	if hp<=0 or sword_time>0 or weapon==EMPTY or mods[slot].size()>=MOD_LIMIT or points<mod_price():
+		return false
+	var available := Mod.values()
+	for installed in mods[slot]:
+		available.erase(installed)
+	var old_mag := max_magazine()
+	var old_reserve := max_reserve()
+	var old_reload := reload_duration()
+	points -= mod_price()
+	mods[slot].append(available.pick_random())
+	# Give only the new space, without refilling spent ammunition.
+	magazines[slot] += max_magazine()-old_mag
+	reserves[slot] += max_reserve()-old_reserve
+	reload_time *= reload_duration()/old_reload
+	return true
 
 func swap_guns():
 	if guns[1-slot]==EMPTY:
@@ -284,7 +333,7 @@ func part(parent: Node3D, pos: Vector3, size: Vector3, color: Color, rounded := 
 func setup(undead: bool):
 	enemy = undead
 	collision_layer = 4 if enemy else 2
-	collision_mask = 1
+	collision_mask = 1 if enemy or suited else 9
 	floor_max_angle = deg_to_rad(44)
 	floor_snap_length = 0.48
 	floor_constant_speed = true
@@ -307,7 +356,7 @@ func setup(undead: bool):
 func batch_parts(root: Node3D):
 	var groups := {}
 	for node in root.get_children():
-		if not node is MeshInstance3D or node==blade_mesh:
+		if not node is MeshInstance3D or node==blade_mesh or node==held_gun:
 			continue
 		var paint: Material = node.material_override
 		if not groups.has(paint):
@@ -401,15 +450,11 @@ func make_operator():
 	part(model,Vector3(0,0.929,0),Vector3(0.44,0.088,0.31),DARK)
 	part(model,Vector3(0,0.931,-0.164),Vector3(0.116,0.076,0.044),ALLOY)
 	part(model,Vector3(0,0.93,-0.19),Vector3(0.067,0.04,0.021),VISOR)
-	held_gun = Node3D.new()
+	held_gun = MeshInstance3D.new()
 	model.add_child(held_gun)
-	part(held_gun,Vector3(0.096,1.29,-0.557),Vector3(0.091,0.108,0.365),DARK)
-	part(held_gun,Vector3(0.096,1.33,-0.584),Vector3(0.104,0.055,0.238),ALLOY)
-	spur(held_gun,Vector3(0.096,1.289,-0.72),Vector3(0.096,1.289,-0.805),0.048,0.038,DARK)
-	for k in 5:
-		part(held_gun,Vector3(0.096,1.36,-0.51-k*0.039),Vector3(0.077,0.022,0.021),DARK)
-	part(held_gun,Vector3(0.096,1.28,-0.726),Vector3(0.108,0.116,0.106),UNIFORM)
-	batch_parts(held_gun)
+	held_gun.position = Vector3(0.096,1.29,-0.41)
+	held_gun.rotation.y = PI/2
+	held_gun.scale = Vector3.ONE*0.78
 	for s in [-1.0,1.0]:
 		part(model,Vector3(0.15*s,1.241,0.221),Vector3(0.057,0.407,0.105),ALLOY)
 		part(model,Vector3(0.15*s,1.113,0.221),Vector3(0.061,0.054,0.108),ENAMEL)
@@ -691,7 +736,7 @@ func walk(dt: float):
 	move_and_slide()
 
 func pack() -> Array:
-	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time,max_ammo_notice,shield,shield_delay,bleed_left,revive_progress,dead,rescuer_id]
+	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time,max_ammo_notice,shield,shield_delay,bleed_left,revive_progress,dead,rescuer_id,mods,suited]
 
 func unpack(s: Array):
 	target = s[0]
@@ -729,6 +774,8 @@ func unpack(s: Array):
 	revive_progress = s[34]
 	dead = s[35]
 	rescuer_id = s[36]
+	mods = s[37]
+	suited = s[38]
 	collision_layer = 0 if dead else 2
 
 var skull: Node3D
