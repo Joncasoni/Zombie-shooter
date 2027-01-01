@@ -1,5 +1,23 @@
 # Unreleased
 
+## Relay Nine pass 23
+
+- New Blender field knife and survival plasma sword in first person and multiplayer. Use F6 on tests/preview_melee.tscn for a slow-motion preview.
+- Survival and Gun Game apply linear falloff to each pellet from the firing position to the point of impact. Damage stays at the minimum past the second distance. Damage upgrades and headshots still multiply, with rounding at the end.
+
+| Weapon | Full damage through | Minimum reached at | Minimum |
+| --- | ---: | ---: | ---: |
+| Pip-9 | 12 m | 24 m | 65% |
+| Bandrunner | 15 m | 30 m | 60% |
+| Hatchjaw | 6 m | 12 m | 30% |
+| Chattercoil | 10 m | 20 m | 45% |
+| Fartrace | 30 m | 60 m | 85% |
+| Sunmaul | 8 m | 16 m | 40% |
+| Gridhammer | 22 m | 44 m | 75% |
+| Null Choir | 20 m | 40 m | 70% |
+
+Longwatch, Starfall and Arcstring retain full direct damage. Starfall blast falloff and melee damage are unchanged.
+
 ## Relay Nine graphics pass 22
 
 - Added six Blender muzzle profiles for eleven ranged weapons, curved projectile trails, impact sparks and local lighting. Aiming reduces the flash. Preview shots with F6 on tests/preview_discharge.tscn and the left and right arrow keys.

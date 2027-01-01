@@ -25,7 +25,7 @@ def build_asset(asset):
         script = ('light','bandrunner','pumps','light','heavy','pumps','heavy','heavy',
                   'arena_rifles','arena_rifles','arcstring','sundering')[gun]
     else:
-        script = asset
+        script = "melee" if asset in ("sabre","fieldknife") else asset
     exec((folder/(script+'.py')).read_text(),state)
     bpy = state['bpy']
     bpy.context.view_layer.update()

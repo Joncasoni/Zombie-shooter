@@ -516,26 +516,16 @@ func make_operator():
 		part(arm,fist,Vector3(0.15,0.143,0.16),DARK,true)
 		if s>0:
 			# Keep both hilt sockets attached to the animated right fist.
-			blade_mesh = part(arm,fist+Vector3.FORWARD*0.22,Vector3(0.045,0.047,0.39),STRIP,true)
+			blade_mesh = preload("res://art/armory/fieldknife.glb").instantiate()
+			arm.add_child(blade_mesh)
+			blade_mesh.position = fist
+			blade_mesh.rotation.x = -PI/2
 			blade_mesh.hide()
 			sword_hilt = Node3D.new()
 			arm.add_child(sword_hilt)
 			sword_hilt.position = fist
 			sword_hilt.hide()
-			const VIOLET := Color("ad51ff")
-			const CORE := Color("fceaff")
-			spur(sword_hilt,Vector3.DOWN*0.15,Vector3.UP*0.14,0.024,0.03,DARK)
-			part(sword_hilt,Vector3.UP*0.1,Vector3(0.185,0.041,0.067),ALLOY)
-			part(sword_hilt,Vector3.UP*0.136,Vector3(0.118,0.022,0.064),VIOLET)
-			part(sword_hilt,Vector3.UP*0.18,Vector3(0.068,0.07,0.053),CORE)
-			var start := Vector3(0,0.14,0)
-			var mid := Vector3(0,0.71,0)
-			var tip := Vector3(0.045,0.94,0)
-			spur(sword_hilt,start,mid,0.048,0.035,VIOLET)
-			spur(sword_hilt,mid,tip,0.035,0.001,VIOLET)
-			spur(sword_hilt,start+Vector3.LEFT*0.034,mid+Vector3.LEFT*0.023,0.023,0.017,CORE)
-			spur(sword_hilt,mid+Vector3.LEFT*0.023,tip,0.017,0.001,CORE)
-			batch_parts(sword_hilt)
+			sword_hilt.add_child(preload("res://art/armory/sabre.glb").instantiate())
 		# Wrist seal, segmented gloves and shoulder identification panel.
 		part(arm,elbow,Vector3(0.173,0.177,0.165),DARK,true)
 		spur(arm,elbow.lerp(fist,0.23),elbow.lerp(fist,0.56),0.094,0.08,DARK)

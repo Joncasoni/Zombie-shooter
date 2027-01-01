@@ -168,3 +168,18 @@ This replaces manual edits. To preserve edits export art/discharge.glb
 from Blender with Y up and the original object names. In Godot use F6 on
 tests/preview_discharge.tscn. Use the arrow keys to browse the weapons
 and Space to replay. The preview advances shots at 24% of normal speed.
+
+## Relay Nine pass 23
+
+Both camera and player models use the same fist-centred field knife and
+survival sabre. The Gun Game final stage still uses Sundering. Use F6 on
+tests/preview_melee.tscn to alternate the two new weapons in slow motion.
+
+To regenerate both original sources and game meshes from the project root run
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- fieldknife sabre
+```
+
+This replaces hand edits. To export edits directly, open the corresponding
+.blend and run tools/blender/export_asset.py on the saved file.

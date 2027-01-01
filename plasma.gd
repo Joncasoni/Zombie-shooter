@@ -6,6 +6,18 @@ const Actor = preload("res://actor.gd")
 const SPEED = 48.0
 const BLAST_RADIUS := 4.2
 const ARROW_GRAVITY := 7.5
+# Order matches Actor.WEAPONS. Distance is measured from the shot origin
+# to the ray contact, independently for every pellet. Later stages keep full damage.
+const FALLOFF_START := [12.0,15.0,6.0,10.0,30.0,8.0,22.0,20.0]
+const DAMAGE_FLOOR := [0.65,0.60,0.30,0.45,0.85,0.40,0.75,0.70]
+
+static func range_factor(gun: int, distance: float) -> float:
+	if gun<0 or gun>=FALLOFF_START.size():
+		return 1.0
+	var start: float = FALLOFF_START[gun]
+	var fraction := clampf((distance-start)/start,0.0,1.0)
+	return lerpf(1.0,DAMAGE_FLOOR[gun],fraction)
+
 var speed := SPEED
 var age := 0.0
 
@@ -146,6 +158,8 @@ func step(dt: float) -> Dictionary:
 		var up_axis := Vector3.RIGHT if absf(tangent.normalized().y)>0.97 else Vector3.UP
 		wake.global_basis = Basis.looking_at(tangent,up_axis).rotated(tangent.normalized(),age*12.0).scaled_local(Vector3(width,width,tangent.length()))
 	if not result.is_empty():
+		# Apply once before the host resolves headshots and rounds damage.
+		damage *= range_factor(weapon_id,origin.distance_to(result.position))
 		wake.hide()
 		position = result.position+result.normal*0.04
 		faded = true
