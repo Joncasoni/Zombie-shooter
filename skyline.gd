@@ -23,6 +23,11 @@ func scatter(kind: String, count: int, radius: float, width: float, height: floa
 		modules[kind].append(Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3(scale,rise,scale)),point))
 
 func build(station: Node3D, env: Environment):
+	# Outside the collision perimeter. Leave the sunrise and the ringed planet clear.
+	mount_array(station,Vector3(45,-0.15,55),1.0,0.32)
+	mount_array(station,Vector3(51,-0.15,-11),0.82,2.34)
+	mount_array(station,Vector3(-57,-0.15,12),1.08,-1.24)
+	advance(0.0,false)
 	var sky := Sky.new()
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://skyline.gdshader")
@@ -73,3 +78,31 @@ func build(station: Node3D, env: Environment):
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		station.add_child(node)
 	source.free()
+
+const UPLINK := preload("res://art/uplink.glb")
+var arrays: Array[Node3D] = []
+var bearings: Array[float] = []
+var tracking := 0.0
+var sweep := 0.0
+
+func mount_array(station: Node3D, pos: Vector3, size: float, bearing: float):
+	var rig := UPLINK.instantiate() as Node3D
+	station.add_child(rig)
+	rig.position = pos
+	rig.scale = Vector3.ONE*size
+	for piece in rig.get_children():
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		piece.visibility_range_end = 118
+	arrays.append(rig)
+	bearings.append(bearing)
+
+func advance(dt: float, powered: bool):
+	tracking = move_toward(tracking,1.0 if powered else 0.0,dt*0.5)
+	sweep = fmod(sweep+tracking*dt*0.31,TAU)
+	for i in arrays.size():
+		var phase := sweep+i*2.07
+		var yaw := bearings[i]+0.51*sin(phase)
+		var elevation := 0.26+tracking*(0.35+0.16*cos(phase))
+		var rig := arrays[i]
+		rig.get_node("Fork").rotation.y = yaw
+		rig.get_node("Dish").rotation = Vector3(elevation,yaw,0)

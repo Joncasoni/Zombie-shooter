@@ -17,6 +17,22 @@ func run():
 	game.set_physics_process(false)
 	var p = game.players[1]
 	var s = game.station
+	var sky = s.exterior
+	check(sky.arrays.size()==3,"three exterior dishes")
+	for rig in sky.arrays:
+		check(absf(rig.position.x)>35 and rig.find_children("*","CollisionObject3D").is_empty(),"outside playable bounds")
+		check(rig.get_node("Dish").mesh==sky.arrays[0].get_node("Dish").mesh,"shared antenna geometry")
+		var material = rig.get_node("Dish").mesh.surface_get_material(0)
+		check(material.albedo_color.r<0.3,"dark carbon frame")
+	var initial: Basis = sky.arrays[0].get_node("Dish").basis
+	s.advance(1.0)
+	check(initial.is_equal_approx(sky.arrays[0].get_node("Dish").basis),"idle without power")
+	s.set_power(true)
+	s.advance(2.1)
+	check(not initial.is_equal_approx(sky.arrays[0].get_node("Dish").basis),"powered tracking")
+	s.set_power(false)
+	s.advance(2.1)
+	check(sky.tracking==0.0,"tracking stopped")
 	check(not s.can_unlock(5) and not s.can_unlock(6),"locked prerequisites")
 	for wing in [2,8]:
 		s.set_doors(wing)

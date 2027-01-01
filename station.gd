@@ -165,6 +165,7 @@ func sign_at(title: String, pos: Vector3, color: Color, angle := 0.0):
 
 var kit := preload("res://station_kit.gd").new()
 var lighting := preload("res://illumination.gd").new()
+var exterior := preload("res://skyline.gd").new()
 
 func lamp(pos: Vector3, color: Color):
 	var fixture := kit.mount(self,kit.FIXTURE,pos,color)
@@ -196,7 +197,7 @@ func _ready():
 		env.ssao_intensity = 1.9
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	preload("res://skyline.gd").new().build(self,env)
+	exterior.build(self,env)
 	sky.environment = env
 	add_child(sky)
 	# A full watch floor surrounded by four independently pressurized wings.
@@ -619,6 +620,7 @@ func pose_gate(i: int,mask: int):
 
 func advance(dt: float):
 	lighting.advance(dt)
+	exterior.advance(dt,powered)
 	outfitter.advance(dt)
 	for arm in scopes:
 		arm.rotation.z -= dt*1.6

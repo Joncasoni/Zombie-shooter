@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 21
+
+- Added three power-responsive tracking dishes beyond the station and a band of stellar dust. Use F6 on tests/preview_uplink.tscn and F4 to switch viewpoints.
+
 ## Relay Nine graphics pass 20
 
 - Power Hall now has a moving alternator and illuminated conduits. Six rooms have drifting dust and three additional rooms have overhead light shafts. Run tests/preview_grid.tscn with F6 to cycle the grid.

@@ -136,3 +136,17 @@ blender -b --factory-startup --python-exit-code 1 -P tools/blender/dynamo.py
 This replaces manual edits. To keep edits, export the scene from Blender
 as GLB with modifiers applied and Y up. Preserve the four object names.
 Run tests/preview_grid.tscn with F6 for the nine-second power cycle.
+
+## Relay Nine pass 21
+
+The three exterior antennas share art/uplink.glb. Mast is stationary.
+Fork steers horizontally and Dish tilts around the same pivot at 9.8 metres.
+To regenerate both files from the project root run
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/uplink.py
+```
+
+This replaces manual edits. To preserve edits, export uplink.blend as GLB
+with Y up and the three original object names. Run tests/preview_uplink.tscn
+with F6 and press F4 to cycle between Sunrise Deck, Radar Ops and Garrison.

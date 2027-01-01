@@ -79,7 +79,15 @@ void sky() {
     float sunrise=exp(-dist*2.2);
     vec3 high=mix(vec3(.017,.056,.126),vec3(.003,.009,.034),smoothstep(.14,.93,h));
     vec3 base=high+vec3(.19,.33,.48)*exp(-h*8.);
-    base+=stars(ray)*smoothstep(.07,.42,h)*vec3(1.24,1.54,2.);
+    // Thin stellar dust behind the moons. Project from the upper hemisphere
+    // to keep the band continuous as the player turns through north.
+    vec2 field=ray.xz/(1.+h);
+    float lane=ray.y-.34-.22*ray.x+.19*ray.z;
+    float wisps=cloud(field*vec2(9.,15.)+4.2);
+    float filament=exp(-abs(lane+.24*(wisps-.5))*10.);
+    float night=smoothstep(.07,.38,h);
+    base+=vec3(.16,.089,.23)*filament*night*smoothstep(.25,.82,wisps);
+    base+=(stars(ray)+.56*stars(ray.zxy*1.82))*night*vec3(1.24,1.54,2.);
     base+=vec3(1.02,.46,.15)*sunrise*exp(-h*6.);
     base=orbit(base,ray,vec3(.23,.32,1.),.215,true);
     base=orbit(base,ray,vec3(1.,.246,.117),.088,false);
