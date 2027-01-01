@@ -736,11 +736,14 @@ var contact: MeshInstance3D
 func ground_contact():
 	if not contact:
 		return
-	# Both pilot decks have a flat floor at Y=0. Exclude stairs and upper decks.
-	contact.visible = absf(position.x)<12 and position.z> -6 and position.z<22 and absf(position.y)<0.18
+	# Long Range has two floors at the same X/Z. Never project over the ramps.
+	var gallery := absf(position.x)<12 and position.z< -15.0
+	var ramp := absf(position.x)>9 and absf(position.x)<12 and position.z> -15 and position.z< -9
+	var deck := 4.0 if gallery and position.y>3.5 else 0.0
+	contact.visible = not ramp and absf(position.y-deck)<0.18
 	if contact.visible:
 		var width := 1.05 if species in [Species.ORACLE,Species.WARDEN] else 0.78
-		contact.position = Vector3(0,0.014-position.y,0)
+		contact.position = Vector3(0,deck+0.014-position.y,0)
 		contact.scale = Vector3(width,1.0,width*0.83)
 
 func animate_alien(dt: float, pulse: float):

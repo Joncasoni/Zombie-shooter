@@ -170,19 +170,24 @@ var lighting := preload("res://illumination.gd").new()
 var exterior := preload("res://skyline.gd").new()
 
 func lamp(pos: Vector3, color: Color):
-	var fixture := kit.mount(self,kit.FIXTURE,pos,color)
 	var room := sector(pos)
+	if room==1 and pos.y<4:
+		lighting.under_gallery(self,pos)
+		return
+	var fixture := kit.mount(self,kit.FIXTURE,pos,color)
 	if (room==0 and pos.z<0) or (room==4 and pos.z>14):
 		lighting.key(self,fixture,pos,room==4)
+		return
+	if lighting.wing_key(self,fixture,pos,room):
 		return
 	var light := OmniLight3D.new()
 	light.position = pos - Vector3.UP * 0.55
 	light.light_color = color
-	light.light_energy = 1.45 if room==0 else 3.85
+	light.light_energy = 1.45 if room==0 else 2.05
 	light.omni_range = 9
 	add_child(light)
 	if sector(pos) in [1,4,5]:
-		lighting.connect_grid(fixture,light,color,1.85 if room==4 else 3.85)
+		lighting.connect_grid(fixture,light,color,1.85 if room==4 else 2.15)
 
 func _ready():
 	var sky := WorldEnvironment.new()
@@ -335,8 +340,6 @@ func _ready():
 	add_child(breaker)
 	grid_sign = sign_at("",BREAKER+Vector3(0,2.26,-0.21),AMBER,PI)
 	grid_sign.pixel_size = 0.003
-	lighting.install(self)
-	set_power(false)
 	shell.albedo_color = Color("986d86")
 	shell.emission_enabled = true
 	shell.emission = Color("51253c")
@@ -353,6 +356,9 @@ func _ready():
 	viewport_wall(Vector3(0,0,34),PI,16,13,3.7,5.2)
 	window(Vector3(0,3.7,33.78),PI,13,5.2)
 	preload("res://extension.gd").new().build(self)
+	# Assemble every bank before connecting the power circuit.
+	lighting.install(self)
+	set_power(false)
 	var mount := Node3D.new()
 	add_child(mount)
 	mount.position = BENCH
@@ -652,8 +658,7 @@ func fit_vent(i: int):
 	root.position = Vector3(point.x,point.y-0.1,point.z+signf(point.z)*(0.61 if i<4 else 0.79))
 	root.rotation.y = PI if point.z>0 else 0
 	vent_roots.append(root)
-	if sector(point) in [0,4]:
-		lighting.wash(self,root,sector(point)==4)
+	lighting.wash(self,root,sector(point))
 	colony.build(root,i,shell,spore)
 	kit.mount(root,kit.INTAKE,Vector3.ZERO,ICE)
 	var slide := Node3D.new()

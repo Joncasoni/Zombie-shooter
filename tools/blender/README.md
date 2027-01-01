@@ -212,3 +212,7 @@ godot --headless --script tests/reversals.gd
 Rebuild the split diffuser and its armored housing from the project root with
 `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- eyebrow`.
 Run `godot --headless --import` before opening tests/preview_light.tscn. The light is mounted in local vent space so it follows the orientation of the grille. The crosslight and contact shaders reuse the existing normalized Guide profile. The profile's local X spans -1 to 1 and local Y spans -1 to 0.
+
+## Long Range gallery (pass 26B)
+
+Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- gallery` from the project root, then `godot --headless --import`. The origin sits on the underside of the balcony. The two trays share one frame mesh after station batching. Inspect Long Range in tests/preview_light.tscn with power off and on.

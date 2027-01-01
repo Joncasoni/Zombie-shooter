@@ -206,7 +206,69 @@ func key(s, fixture: MeshInstance3D, pos: Vector3, hall: bool):
 		finish.set_shader_parameter("light_color",tint)
 	grid.append(update)
 
-func wash(s, root: Node3D, hall: bool):
+# Center of the light pool, primary color and opposing fill by station sector.
+const WINGS = {
+	1: [Vector3(0,1,-14.3), Color("83baff"), Color("c9e8ff")],
+	2: [Vector3(22,1,0), Color("6ef5c6"), Color("c8eaff")],
+	3: [Vector3(-20.5,1,0), Color("ffb567"), Color("bfd6ff")],
+	5: [Vector3(-22,1,-17.5), Color("b197ff"), Color("72ebff")],
+	6: [Vector3(22,1,14), Color("ffc48b"), Color("ffe6bd")],
+	7: [Vector3(0,1,28), Color("6edaff"), Color("c1d4ff")]
+}
+const GALLERY = preload("res://art/armory/gallery.glb")
+
+func wing_key(s, fixture: MeshInstance3D, pos: Vector3, room: int) -> bool:
+	if not WINGS.has(room) or pos.y>7.0:
+		return false
+	var center: Vector3 = WINGS[room][0]
+	# Put the source at the far end of the approach to each landmark.
+	var along_x := room in [2,3,6,7]
+	var offset := pos-center
+	var bank := offset.x if along_x else offset.z
+	if (bank>0) != (room!=3):
+		return false
+	var across := offset.z if along_x else offset.x
+	var target := center-(Vector3.BACK if along_x else Vector3.RIGHT)*signf(across)*0.8
+	var light := SpotLight3D.new()
+	s.add_child(light)
+	light.position = pos-Vector3.UP*0.32
+	light.look_at(target)
+	light.spot_angle = 39
+	light.spot_angle_attenuation = 1.45
+	light.spot_range = 12.2
+	light.spot_attenuation = 0.53
+	light.light_specular = 0.52
+	# Only the stronger lamp pays for a shadow map in each wing.
+	light.shadow_enabled = across<0
+	light.shadow_bias = 0.055
+	light.shadow_normal_bias = 0.55
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 17
+	light.distance_fade_shadow = 14
+	light.distance_fade_length = 4
+	keys.append(light)
+	var finish: ShaderMaterial = fixture.material_override.duplicate()
+	fixture.material_override = finish
+	var update := func(on: bool):
+		var tint: Color = WINGS[room][1 if across<0 else 2]
+		if not on:
+			tint = tint.lerp(EMERGENCY,0.22) if across<0 else Color("ff9950")
+		light.light_color = tint
+		light.light_energy = (9.0 if across<0 else 4.6)*(1.0 if on else 0.68)
+		finish.set_shader_parameter("light_color",tint)
+	grid.append(update)
+	return true
+
+func under_gallery(s, pos: Vector3):
+	var fixture: MeshInstance3D = s.kit.mount(s,GALLERY,Vector3(pos.x,3.757,-16.62),Color("91cbff"))
+	var spill := OmniLight3D.new()
+	s.add_child(spill)
+	spill.position = fixture.position+Vector3(0,-0.42,0.38)
+	spill.omni_range = 5.2
+	connect_grid(fixture,spill,Color("91cbff"),2.45)
+
+func wash(s, root: Node3D, room: int):
+	var hall := room==4
 	var at := Vector3(0,2.63,0.23)
 	var fixture: MeshInstance3D = s.kit.mount(root,BROW,at,LIVE)
 	var finish: ShaderMaterial = fixture.material_override.duplicate()
@@ -227,11 +289,12 @@ func wash(s, root: Node3D, hall: bool):
 		var tint := LIVE if hall else Color("79cfff")
 		if not on:
 			tint = Color("ffc080") if hall else Color("93c3ed")
+		if WINGS.has(room):
+			tint = WINGS[room][1] if on else Color("ffd19d")
 		light.light_color = tint
 		light.light_energy = 6.2 if on else 3.7
 		finish.set_shader_parameter("light_color",tint)
 	grid.append(update)
-	update.call(active==1)
 
 var shade: ShaderMaterial
 

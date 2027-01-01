@@ -1,5 +1,11 @@
 # Unreleased
 
+## Relay Nine pass 26B
+
+- Extended the lighting pilot to Long Range, Radar Ops, Garrison, Aegis Foundry, Workshop and Suit Bay. All 14 vent lights respond to station power. The six new banks use one shadow caster each.
+- New Blender low-profile lamps beneath Long Range. Alien contact shading now works on both decks and stays clear of the sloped stairs.
+- The F6 lighting preview now includes 10 camera angles. Use Left or Right to change view, Space to switch power and M to move the Hunters.
+
 ## Relay Nine pass 26
 
 - Watch Floor and Power Hall use crossed overhead spotlights, soft shafts and contact shading under aliens. Six vents have recessed lamps. Emergency lighting keeps one cool bank on Watch Floor and leaves the Power Hall breaker in amber.

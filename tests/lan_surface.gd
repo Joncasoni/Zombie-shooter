@@ -27,6 +27,7 @@ func _physics_process(_dt):
 		game.next_wave()
 		game.countdown = 40
 		game.station.set_doors(127)
+		game.station.set_power(true)
 		host.position = Vector3(26,0,18)
 		host.buttons = game.USE
 		game.handle_gun(host,0.016)
@@ -34,7 +35,7 @@ func _physics_process(_dt):
 		other.points = 2500
 		other.buttons = game.USE
 		game.handle_gun(other,0.016)
-	if game.station.opened==127 and host.suited and not other.suited and other.mods[0].size()==1 and other.points==0 and host.mods[0].is_empty():
+	if game.station.powered and game.station.lighting.washes[6].light_energy>6 and game.station.opened==127 and host.suited and not other.suited and other.mods[0].size()==1 and other.points==0 and host.mods[0].is_empty():
 		done = true
 		finish.call_deferred()
 	return false

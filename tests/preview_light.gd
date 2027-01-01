@@ -4,6 +4,14 @@ var game
 var player
 var hunter
 var far
+# Watch Floor, Power Hall, air return, then the six wings and upper walk.
+const VIEWS = [
+	Vector3(0,0.04,3),Vector3(0,0.04,8.9),Vector3(-8,0.04,3),
+	Vector3(0,0.04,-9),Vector3(15,0.04,0),Vector3(-15,0.04,0),
+	Vector3(-22,0.04,-11),Vector3(16,0.04,14),Vector3(-4,0.04,28),
+	Vector3(-1,4.04,-19)
+]
+const HEADINGS = [0.0,PI,0.0,0.0,-PI/2,PI/2,0.0,-PI/2,-PI/2,PI/2]
 var shot := 0
 var powered := false
 var motion := false
@@ -24,17 +32,19 @@ func _ready():
 func frame():
 	var hall := shot==1
 	game.station.set_power(powered)
-	player.position = [Vector3(0,0.04,3),Vector3(0,0.04,8.9),Vector3(-8,0.04,3)][shot]
-	player.rotation.y = PI if hall else 0.0
-	player.pitch = 0.095 if hall else -0.065
+	player.position = VIEWS[shot]
+	player.rotation.y = HEADINGS[shot]
+	player.pitch = 0.095 if hall else (0.07 if shot==3 else -0.065)
+	far.visible = shot<3
 	hunter.rotation.y = player.rotation.y+PI+0.25
 	far.rotation.y = player.rotation.y+PI-0.22
 	elapsed = 0
 	pose(0.1)
 
 func pose(dt: float):
-	var offset := 1.7*sin(elapsed*1.45) if motion else 0.0
-	hunter.position = player.position+player.basis*Vector3(-1.46+offset,0,-4.78)
+	var offset := (0.6 if shot==9 else 1.7)*sin(elapsed*1.45) if motion else 0.0
+	var local := Vector3(-1.46,0,-4.78) if shot<3 else Vector3(-1.3,0,-4.6)
+	hunter.position = player.position+player.basis*(local+Vector3.RIGHT*offset)
 	far.position = player.position+player.basis*Vector3(2.7-offset,0,-11.7 if shot==1 else -7.4)
 	hunter.animate(dt,0)
 	far.animate(dt,0)
@@ -49,7 +59,7 @@ func _physics_process(dt: float):
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo and game.active:
 		match event.keycode:
-			KEY_LEFT,KEY_RIGHT: shot = wrapi(shot+(1 if event.keycode==KEY_RIGHT else -1),0,3)
+			KEY_LEFT,KEY_RIGHT: shot = wrapi(shot+(1 if event.keycode==KEY_RIGHT else -1),0,VIEWS.size())
 			KEY_SPACE: powered = not powered
 			KEY_M: motion = not motion
 			_: return
