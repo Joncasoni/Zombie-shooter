@@ -195,3 +195,14 @@ godot --headless --script tests/breaches.gd
 ```
 
 The runtime adds these poses to the chase and handles the distance to the vent. The intake's Pump group is the moving grille and Slide is the rotating fan. Rebuild the intake from source with `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- intake` before importing if you edit intake.py.
+
+## Directional falls (pass 25)
+
+Edit the five linked rigs in reversals.blend. Frame 16 shares the contact marker used by falls.blend. Bake the saved keys with the first command. The second command rebuilds the film mesh from its seeded source. UV.x gives the radius of each bead and UV.y distinguishes the main pool from spatter.
+
+```sh
+blender -b tools/blender/reversals.blend --python-exit-code 1 -P tools/blender/reversals.py -- --bake-only
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/ichor.py
+godot --headless --import
+godot --headless --script tests/reversals.gd
+```

@@ -75,7 +75,7 @@ func damage(game,player,center: Vector3):
 		alien.hp -= roundi(lerpf(440,100,smoothstep(1.4,RADIUS,distance)))
 		player.hit += 1
 		player.award(10)
-		game.resolve_kill(player,alien)
+		game.resolve_kill(player,alien,chest-center)
 
 @rpc("authority","call_remote","reliable")
 func burst(number: int, center: Vector3):

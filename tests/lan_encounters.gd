@@ -7,6 +7,7 @@ var joined := 0
 var done := false
 var saw_tail := false
 var saw_entry := false
+var saw_impact := false
 
 func _initialize():
 	game = load("res://main.tscn").instantiate()
@@ -38,10 +39,17 @@ func _physics_process(_dt):
 			z.hp -= 80
 		else:
 			z.cooldown = 1.32
+	if not guest and joined==60:
+		var target = game.infected[game.serial]
+		target.hp = 0
+		game.resolve_kill(game.players[1],target,Vector3.RIGHT)
+	for body in game.fallen:
+		if body.tail and (body.basis*body.fall_push).x>0.2:
+			saw_impact = true
 	for a in game.infected.values():
 		if a.tail and a.cooldown>1.12 and game.wave==10: saw_tail = true
 		if a.eclipse and a.entry_vent==0: saw_entry = true
-		if saw_tail and saw_entry and a.eclipse and a.eclipse.visible and a.boss_max_hp==5238 and a.hp==5158 and game.view.boss_status.visible:
+		if saw_tail and saw_impact and saw_entry and a.eclipse and a.eclipse.visible and a.boss_max_hp==5238 and a.hp==5158 and game.view.boss_status.visible:
 			done = true
 			finish.call_deferred()
 	return false

@@ -1,5 +1,11 @@
 # Unreleased
 
+## Relay Nine pass 25
+
+- Five additional Blender falls react to bullet travel, grenade origin or melee direction. The host sends recent impact vectors to LAN guests.
+- Bioluminescent traces cool and fade after landing. At most 20 traces and 12 nonblocking bodies remain at once.
+- Use F6 on tests/preview_falls.tscn to compare two opposing volleys. See GRAPHICS_ROADMAP.md for the visual review and next passes.
+
 ## Relay Nine pass 24
 
 - Vent fans and grilles retract during the final warning and rise again after a breach. Each of the five species has a Blender entrance that blends into pursuit and gives way to attacks or hit reactions.

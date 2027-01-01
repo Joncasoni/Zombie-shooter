@@ -135,6 +135,12 @@ func reset_station():
 var players := {}
 var infected := {}
 var fallen: Array[Actor] = []
+var death_vectors := {}
+var impact_snapshots := 0
+var traces: Array[Node3D] = []
+const Ichor = preload("res://art/creatures/ichor.glb")
+const Film = preload("res://art/creatures/film.gdshader")
+const FLUIDS = [Color("ffac37"),Color("2aefcc"),Color("ff4383"),Color("b47aff"),Color("fc63ec")]
 var active := false
 var online := false
 var wave := 0
@@ -226,6 +232,11 @@ func leave(reason := ""):
 	for body in fallen:
 		body.queue_free()
 	fallen.clear()
+	death_vectors.clear()
+	impact_snapshots = 0
+	for trace in traces:
+		trace.queue_free()
+	traces.clear()
 	history.clear()
 	waiting = false
 	input_age.clear()
@@ -354,7 +365,11 @@ func broadcast_state():
 	var horde := {}
 	for id in players:
 		var p: Actor = players[id]
-		squad[id] = p.pack()+[p.pitch,p.callsign,p.last_action]
+		# Optional host metadata precedes the fixed three-field footer.
+		var packed := p.pack()
+		if id==1 and not death_vectors.is_empty():
+			packed.append(death_vectors)
+		squad[id] = packed+[p.pitch,p.callsign,p.last_action]
 	for id in infected:
 		var z: Actor = infected[id]
 		horde[id] = [z.position,z.rotation.y,z.species,maxf(z.cooldown,0.0),z.hp]
@@ -369,6 +384,10 @@ func broadcast_state():
 	# Compact the repeated actor fields before ENet packs the unreliable update.
 	var state := var_to_bytes([squad,horde,wave,remaining,countdown,finished,waiting,station.opened,seals,pressure,station.powered,loot,station.breaker.owner_id,station.breaker.elapsed,gun_game])
 	snapshot.rpc(state.compress(FileAccess.COMPRESSION_ZSTD),state.size())
+	if impact_snapshots>0:
+		impact_snapshots -= 1
+		if impact_snapshots==0:
+			death_vectors.clear()
 
 @rpc("authority","call_remote","unreliable_ordered",2)
 func snapshot(packet: PackedByteArray, size: int):
@@ -440,9 +459,12 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 			if data.size()>=42:
 				p.pitch = data[-3]
 				p.callsign = data[-2]
+	var impacts := {}
+	if squad.has(1) and squad[1].size()>=44 and squad[1][-4] is Dictionary:
+		impacts = squad[1][-4]
 	for id in infected.keys():
 		if not horde.has(id):
-			retire_alien(infected[id],id)
+			retire_alien(infected[id],id,impacts.get(id,Vector3.ZERO))
 			infected.erase(id)
 	for id in horde:
 		var data: Array = horde[id]
@@ -817,29 +839,65 @@ func advance_bolts(dt: float):
 			p.scored.append(bolt.number)
 			if p.scored.size()>48:
 				p.scored.pop_front()
-		resolve_kill(p,z)
+		resolve_kill(p,z,bolt.direction)
 
 func round_cleared() -> bool:
 	return remaining==0 and infected.is_empty() and incoming()==0
 
 # Separate short-lived visual remains from the live roster immediately.
-func retire_alien(z: Actor, id: int):
+func retire_alien(z: Actor, id: int, direction := Vector3.ZERO):
 	z.falling = true
-	z.fall_side = 1.0 if id%2 else -1.0
+	z.direct_fall(direction,id)
+	# Repeat the latest impacts across snapshots so one lost packet is harmless.
+	if online and multiplayer.is_server():
+		death_vectors[id] = direction
+		impact_snapshots = 10
+		if death_vectors.size()>12:
+			death_vectors.erase(death_vectors.keys()[0])
+	lay_trace(z,id)
 	z.collision_layer = 0
 	z.collision_mask = 0
 	fallen.append(z)
 	if fallen.size()>12:
 		fallen.pop_front().queue_free()
 
-func resolve_kill(p: Actor,z: Actor):
+func lay_trace(z: Actor,id: int):
+	var trace := Ichor.instantiate() as Node3D
+	var surface := trace.find_child("*",true,false) as MeshInstance3D
+	var film := ShaderMaterial.new()
+	film.shader = Film
+	film.set_shader_parameter("tint",FLUIDS[z.species])
+	surface.material_override = film
+	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(trace)
+	traces.append(trace)
+	if traces.size()>20:
+		traces.pop_front().queue_free()
+	var push := z.basis*z.fall_push
+	trace.position = z.position+push
+	trace.position.y = 0.016+0.0003*(id%20)
+	trace.rotation.y = atan2(push.x,push.z) if push.length_squared()>0 else z.rotation.y
+	trace.scale = Vector3.ONE*(1.24 if z.species in [Actor.Species.ORACLE,Actor.Species.WARDEN] else 0.94)
+	var tween: Tween = trace.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_interval(z.FALL_LENGTH[z.species]*0.64)
+	var spread := func(value: float): film.set_shader_parameter("bloom",value)
+	tween.tween_method(spread,0.0,1.0,0.28)
+	var cool := func(value: float): film.set_shader_parameter("heat",value)
+	tween.tween_method(cool,1.0,0.0,1.5)
+	tween.tween_interval(2.8)
+	tween.tween_method(spread,1.0,0.0,1.2)
+	tween.tween_callback(func():
+		traces.erase(trace)
+		trace.queue_free())
+
+func resolve_kill(p: Actor,z: Actor,direction := Vector3.ZERO):
 	if z.hp>0 or z.falling or z.is_queued_for_deletion():
 		return
 	p.award(100)
 	p.kills += 1
 	var victim: int = infected.find_key(z)
 	infected.erase(victim)
-	retire_alien(z,victim)
+	retire_alien(z,victim,z.position-p.position if direction.is_zero_approx() else direction)
 	# Check after removing this victim. Pending vent breaches count as enemies.
 	if wave>0 and wave%MAX_AMMO_INTERVAL==0 and round_cleared():
 		spawn_drop(Pickup.MAX_AMMO,z.position)

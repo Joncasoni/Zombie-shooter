@@ -829,6 +829,24 @@ func animate_alien(dt: float, pulse: float):
 		forearms[i].rotation += hit_pose[3+i]
 
 const Falls = preload("res://art/creatures/falls.gd")
+const Reversals = preload("res://art/creatures/reversals.gd")
+var reverse_fall := false
+var fall_push := Vector3.ZERO
+
+func direct_fall(direction: Vector3, id: int):
+	var flat := Vector3(direction.x,0,direction.z).normalized()
+	var local := basis.inverse()*flat
+	var side := absf(local.x)>0.12
+	fall_side = signf(local.x) if side else (1.0 if id%2 else -1.0)
+	# Needleback rolls over the shoulder opposite its positive Euler roll.
+	if species==Species.NEEDLEBACK and side:
+		fall_side *= -1.0
+	fall_push = local*(0.18 if species in [Species.WARDEN,Species.ORACLE] else 0.32)
+	if species in [Species.SIPHON,Species.WARDEN]:
+		reverse_fall = local.z>0.35
+	else:
+		reverse_fall = local.z< -0.35
+
 const FALL_LENGTH := [0.69,0.53,0.86,0.5,0.94]
 var fall_start: Array[Basis] = []
 var start_hip: Vector3
@@ -836,7 +854,7 @@ var start_crown: Transform3D
 var start_tail: Vector3
 
 func fall_joint(index: int, frame: float, blend: float) -> Basis:
-	var clip: Array = Falls.CLIPS[species]
+	var clip: Array = Reversals.CLIPS[species] if reverse_fall else Falls.CLIPS[species]
 	var left := floori(frame)
 	var slot: int = [0,2,1,4,3,5][index] if fall_side<0 else index
 	var angle: Vector3 = clip[left][slot].lerp(clip[mini(left+1,Falls.END)][slot],frame-left)
@@ -867,7 +885,9 @@ func collapse(dt: float) -> bool:
 	var bounce := sin(PI*smoothstep(Falls.LAND,Falls.END,frame))
 	var kneel := smoothstep(0.0,8.0,frame)
 	var forward := species in [Species.WARDEN,Species.SIPHON]
-	var lateral := species==Species.NEEDLEBACK
+	if reverse_fall:
+		forward = not forward
+	var lateral := species==Species.NEEDLEBACK and not reverse_fall
 	var drop := land
 	if species==Species.WARDEN:
 		drop = 0.65*kneel+0.35*smoothstep(11,15,frame)
@@ -878,7 +898,8 @@ func collapse(dt: float) -> bool:
 	if forward:
 		hips.y += (0.19 if species==Species.SIPHON else 0.15)*smoothstep(7,15,frame)
 	hips.z += (-0.28 if forward else 0.21)*land
-	hips.x += fall_side*(0.38 if lateral else 0.12)*land
+	hips.x += fall_side*(-0.26 if lateral else 0.09)*land
+	hips += fall_push*smoothstep(0,10,frame)
 	model.basis = fall_joint(0,frame,blend)
 	model.position = hips-model.basis*HIP
 	skull.basis = fall_joint(5,frame,blend)
