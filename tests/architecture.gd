@@ -16,7 +16,7 @@ func run():
 	game.begin("solo")
 	game.set_physics_process(false)
 	var s = game.station
-	check(s.kit.meshes.size()==9,"one mesh per moving assembly")
+	check(s.kit.meshes.size()==10,"one mesh per moving assembly")
 	var size: Vector3 = s.lighting.profile.get_aabb().size
 	check(Vector2(size.x,size.y).is_equal_approx(Vector2(2,1)),"light scatter dimensions")
 	var lamps := []
@@ -31,6 +31,19 @@ func run():
 			check((lamp.light_color != s.lighting.EMERGENCY) == on,"grid lamp color")
 		check(s.get_child_count() == count,"reuse fixtures across grid changes")
 	var rig = s.lighting
+	check(rig.keys.size()==4 and rig.washes.size()==6,"pilot room light counts")
+	for lamp in rig.keys:
+		check(lamp.shadow_enabled and lamp.distance_fade_enabled,"bounded key shadows")
+		check(lamp.get_child(0).material_override.get_shader_parameter("hue")==lamp.light_color,"beam follows key")
+	for lamp in rig.washes:
+		check(not lamp.shadow_enabled and lamp.distance_fade_enabled,"vent cost")
+	var enemy = game.spawn_at(Vector3(0,0.1,14),true)
+	enemy.animate(0.1,0)
+	check(enemy.contact.visible and is_equal_approx(enemy.contact.global_position.y,0.014),"floor contact")
+	enemy.position = Vector3(0,4.1,-20)
+	enemy.animate(0.1,0)
+	check(not enemy.contact.visible,"no upper deck projection")
+	enemy.free()
 	check(rig.motes.size()==6,"bounded dust fields")
 	for field in rig.motes:
 		check(field.multimesh.mesh==rig.profile,"shared particle profile")

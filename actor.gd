@@ -731,7 +731,20 @@ func entry_angle(joint: int, frame: float) -> Vector3:
 	var clip: Array = Breach.CLIPS[species]
 	return clip[left][joint].lerp(clip[mini(left+1,Breach.END)][joint],frame-left)
 
+var contact: MeshInstance3D
+
+func ground_contact():
+	if not contact:
+		return
+	# Both pilot decks have a flat floor at Y=0. Exclude stairs and upper decks.
+	contact.visible = absf(position.x)<12 and position.z> -6 and position.z<22 and absf(position.y)<0.18
+	if contact.visible:
+		var width := 1.05 if species in [Species.ORACLE,Species.WARDEN] else 0.78
+		contact.position = Vector3(0,0.014-position.y,0)
+		contact.scale = Vector3(width,1.0,width*0.83)
+
 func animate_alien(dt: float, pulse: float):
+	ground_contact()
 	var entry := entry_vent>=0
 	var frame := 0.0
 	if entry:
@@ -930,6 +943,10 @@ func collapse(dt: float) -> bool:
 		mandibles[i].basis = fall_start[offset+3].slerp(Basis(Vector3.BACK,side*(0.43-0.38*land)),blend)
 	brood_material.set_shader_parameter("life",1.0-smoothstep(0.12,0.8,t))
 	var sink := smoothstep(0.95,1.44,fall_time)
+	if contact and contact.visible:
+		contact.position.x = hips.x
+		contact.position.z = hips.z
+		contact.scale = Vector3(0.83,1.0,0.68+land*0.65)*maxf(0.01,1.0-sink)
 	model.position.y -= 1.6*sink
 	return sink>=1.0
 

@@ -260,6 +260,8 @@ func ready_to_play(tag: String):
 func spawn_at(pos: Vector3, enemy: bool) -> Actor:
 	var actor := Actor.new()
 	actor.setup(enemy)
+	if enemy:
+		actor.contact = station.lighting.contact(actor)
 	add_child(actor)
 	actor.position = pos
 	actor.target = pos

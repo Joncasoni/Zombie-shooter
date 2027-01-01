@@ -206,3 +206,9 @@ blender -b --factory-startup --python-exit-code 1 -P tools/blender/ichor.py
 godot --headless --import
 godot --headless --script tests/reversals.gd
 ```
+
+## Vent downlights (pass 26)
+
+Rebuild the split diffuser and its armored housing from the project root with
+`blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- eyebrow`.
+Run `godot --headless --import` before opening tests/preview_light.tscn. The light is mounted in local vent space so it follows the orientation of the grille. The crosslight and contact shaders reuse the existing normalized Guide profile. The profile's local X spans -1 to 1 and local Y spans -1 to 0.

@@ -36,6 +36,17 @@ func set_power(on: bool):
 func install(s):
 	var source = s.kit.GUIDE.instantiate()
 	profile = source.get_node("Slide_glow").mesh
+	for lamp in keys:
+		var beam := MeshInstance3D.new()
+		beam.mesh = profile
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.custom_aabb = AABB(Vector3(-10,-10,-10),Vector3.ONE*20)
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://crosslight.gdshader")
+		mat.set_shader_parameter("direction",-lamp.basis.z)
+		beam.material_override = mat
+		lamp.add_child(beam)
+		grid.append(func(_on: bool): mat.set_shader_parameter("hue",lamp.light_color))
 	source.free()
 	install_dynamo(s)
 	for x in [-1.75,1.75]:
@@ -158,3 +169,81 @@ func advance(dt: float):
 	core.albedo_color = Color("b95018").lerp(LIVE,speed)
 	core.emission = core.albedo_color
 	core.emission_energy_multiplier = 0.22+speed*(2.4+0.38*sin(rotor.rotation.z*6.0))
+
+# Replace one pair of ceiling floods in each pilot room with crossed keys.
+# The rear Watch Floor bank stays cool even on the emergency circuit.
+const BROW = preload("res://art/armory/eyebrow.glb")
+var keys: Array[SpotLight3D] = []
+var washes: Array[SpotLight3D] = []
+
+func key(s, fixture: MeshInstance3D, pos: Vector3, hall: bool):
+	var light := SpotLight3D.new()
+	s.add_child(light)
+	light.position = pos-Vector3.UP*0.32
+	light.look_at(Vector3(-signf(pos.x)*0.9,0.95,14.3 if hall else -1.15))
+	light.spot_angle = 36
+	light.spot_angle_attenuation = 1.55
+	light.spot_range = 12.8 if hall else 11.4
+	light.spot_attenuation = 0.51
+	light.shadow_enabled = true
+	light.shadow_bias = 0.055
+	light.shadow_normal_bias = 0.55
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 22
+	light.distance_fade_shadow = 18
+	light.distance_fade_length = 5
+	keys.append(light)
+	var finish: ShaderMaterial = fixture.material_override.duplicate()
+	fixture.material_override = finish
+	var update := func(on: bool):
+		var tint := LIVE if hall else Color("9ad9ff")
+		if pos.x>0:
+			tint = Color("ffce91") if hall else Color("d6ebff")
+		if not on:
+			tint = Color("ff883e") if hall or pos.x>0 else Color("83beef")
+		light.light_color = tint
+		light.light_energy = (9.2 if pos.x<0 else 5.0) if on else (6.3 if pos.x<0 else 3.4)
+		finish.set_shader_parameter("light_color",tint)
+	grid.append(update)
+
+func wash(s, root: Node3D, hall: bool):
+	var at := Vector3(0,2.63,0.23)
+	var fixture: MeshInstance3D = s.kit.mount(root,BROW,at,LIVE)
+	var finish: ShaderMaterial = fixture.material_override.duplicate()
+	fixture.material_override = finish
+	var light := SpotLight3D.new()
+	root.add_child(light)
+	light.position = at+Vector3(0,-0.10,0.46)
+	light.rotation.x = -1.84
+	light.spot_range = 5.2
+	light.spot_angle = 46
+	light.spot_angle_attenuation = 1.25
+	light.spot_attenuation = 0.65
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 16
+	light.distance_fade_length = 5
+	washes.append(light)
+	var update := func(on: bool):
+		var tint := LIVE if hall else Color("79cfff")
+		if not on:
+			tint = Color("ffc080") if hall else Color("93c3ed")
+		light.light_color = tint
+		light.light_energy = 6.2 if on else 3.7
+		finish.set_shader_parameter("light_color",tint)
+	grid.append(update)
+	update.call(active==1)
+
+var shade: ShaderMaterial
+
+func contact(actor: Node3D) -> MeshInstance3D:
+	if not shade:
+		shade = ShaderMaterial.new()
+		shade.shader = preload("res://contact.gdshader")
+	var pad := MeshInstance3D.new()
+	pad.mesh = profile
+	pad.material_override = shade
+	pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pad.custom_aabb = AABB(Vector3(-1,-0.1,-1),Vector3(2,0.2,2))
+	pad.visible = false
+	actor.add_child(pad)
+	return pad

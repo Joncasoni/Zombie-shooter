@@ -1,5 +1,11 @@
 # Unreleased
 
+## Relay Nine pass 26
+
+- Watch Floor and Power Hall use crossed overhead spotlights, soft shafts and contact shading under aliens. Six vents have recessed lamps. Emergency lighting keeps one cool bank on Watch Floor and leaves the Power Hall breaker in amber.
+- Power Hall conduit bands are dimmer. Restoring power brings up the teal bank without changing the lever, spawn or combat logic.
+- Open tests/preview_light.tscn with F6. Left and Right switch between Watch Floor, Power Hall and the vent. Space toggles power and M moves the Hunters.
+
 ## Relay Nine pass 25
 
 - Five additional Blender falls react to bullet travel, grenade origin or melee direction. The host sends recent impact vectors to LAN guests.

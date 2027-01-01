@@ -171,15 +171,18 @@ var exterior := preload("res://skyline.gd").new()
 
 func lamp(pos: Vector3, color: Color):
 	var fixture := kit.mount(self,kit.FIXTURE,pos,color)
+	var room := sector(pos)
+	if (room==0 and pos.z<0) or (room==4 and pos.z>14):
+		lighting.key(self,fixture,pos,room==4)
+		return
 	var light := OmniLight3D.new()
 	light.position = pos - Vector3.UP * 0.55
 	light.light_color = color
-	light.light_energy = 2.85 if sector(pos)==0 else 3.85
+	light.light_energy = 1.45 if room==0 else 3.85
 	light.omni_range = 9
-	light.shadow_enabled = absf(pos.x)<8 and absf(pos.z)<5
 	add_child(light)
 	if sector(pos) in [1,4,5]:
-		lighting.connect_grid(fixture,light,color,3.85)
+		lighting.connect_grid(fixture,light,color,1.85 if room==4 else 3.85)
 
 func _ready():
 	var sky := WorldEnvironment.new()
@@ -202,6 +205,12 @@ func _ready():
 	exterior.build(self,env)
 	sky.environment = env
 	add_child(sky)
+	# Use one shared pair of finishes on all four Power Hall conduits.
+	var bands := StandardMaterial3D.new()
+	bands.albedo_color = Color("8d4823")
+	bands.emission_enabled = true
+	bands.emission = AMBER
+	lighting.grid.append(func(on: bool): bands.emission_energy_multiplier = 0.46 if on else 0.18)
 	# A full watch floor surrounded by four independently pressurized wings.
 	for i in 5:
 		var center: Vector3 = [Vector3.ZERO,Vector3(0,0,-14),Vector3(22,0,0),Vector3(-22,0,0),Vector3(0,0,14)][i]
@@ -285,7 +294,7 @@ func _ready():
 			var base := Vector3(side*6.5,0,14+xoff*1.64)
 			block(base+Vector3.UP*4,Vector3(2,8,2),STEEL)
 			for j in 6:
-				block(base+Vector3.UP*(0.85+j*1.1),Vector3(2.08,0.13,2.08),AMBER,false,0,true)
+				block(base+Vector3.UP*(0.85+j*1.1),Vector3(2.08,0.13,2.08),AMBER,false,0,true).material_override = bands
 			var bunk := Vector3(-22+xoff*4,0,side*4)
 			block(bunk+Vector3.UP*1.4,Vector3(4,2.8,1.7),STEEL)
 			for j in 2:
@@ -643,6 +652,8 @@ func fit_vent(i: int):
 	root.position = Vector3(point.x,point.y-0.1,point.z+signf(point.z)*(0.61 if i<4 else 0.79))
 	root.rotation.y = PI if point.z>0 else 0
 	vent_roots.append(root)
+	if sector(point) in [0,4]:
+		lighting.wash(self,root,sector(point)==4)
 	colony.build(root,i,shell,spore)
 	kit.mount(root,kit.INTAKE,Vector3.ZERO,ICE)
 	var slide := Node3D.new()
