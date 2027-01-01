@@ -719,7 +719,28 @@ func sample_attack(elapsed: float):
 func joint_angle(index: int) -> Vector3:
 	return pose_a[index].lerp(pose_b[index],pose_mix)
 
+const Breach = preload("res://art/creatures/breaches.gd")
+const ENTRY_LENGTH := [0.56,0.41,0.68,0.36,0.73]
+var entry_vent := -1
+var entry_time := 0.0
+var entry_yaw := 0.0
+var entry_depth := 0.0
+
+func entry_angle(joint: int, frame: float) -> Vector3:
+	var left := floori(frame)
+	var clip: Array = Breach.CLIPS[species]
+	return clip[left][joint].lerp(clip[mini(left+1,Breach.END)][joint],frame-left)
+
 func animate_alien(dt: float, pulse: float):
+	var entry := entry_vent>=0
+	var frame := 0.0
+	if entry:
+		entry_time += dt
+		frame = Breach.END*minf(1.0,entry_time/ENTRY_LENGTH[species])
+		# Yield to a live attack or flinch immediately.
+		if frame>=Breach.END or cooldown>0 or last_hp>hp:
+			entry_vent = -1
+			entry = false
 	var heavy := species in [Species.WARDEN,Species.ORACLE]
 	var swift := species in [Species.SIPHON,Species.NEEDLEBACK]
 	update_impact(dt)
@@ -759,6 +780,13 @@ func animate_alien(dt: float, pulse: float):
 	if authored:
 		hips.x = weight*(0.06 if heavy else 0.035)
 		hips.y -= 0.048*coil
+	if entry:
+		var emerge := smoothstep(0.0,Breach.PLANT,frame)
+		var face := Basis(Vector3.UP,angle_difference(rotation.y,entry_yaw))
+		model.rotation += entry_angle(0,frame)
+		model.basis = Basis.IDENTITY.slerp(face,1.0-emerge)*model.basis
+		hips += face.z*(entry_depth+0.18)*(1.0-emerge)
+		hips.y += 0.17*(1.0-emerge)-0.21*sin(PI*smoothstep(2,15,frame))
 	model.position = hips-model.basis*HIP
 	if halo:
 		# Keep the eye socket aligned with its separate hit shape during lunges.
@@ -767,6 +795,10 @@ func animate_alien(dt: float, pulse: float):
 	skull.rotation = Vector3(-pitch_angle*0.63+0.15*coil-0.22*sweep,-twist*0.66,0.04*pulse-bank)
 	if authored:
 		skull.rotation = Vector3(-pitch_angle*0.7,-twist*0.8,0.04*pulse-bank)+joint_angle(5)
+	if entry:
+		skull.rotation += entry_angle(5,frame)
+		if tail:
+			tail.rotation.x += 0.82*(1.0-smoothstep(2,15,frame))
 	skull.rotation += hit_pose[5]
 	brood_material.set_shader_parameter("flare",0.1*pulse+0.57*coil)
 	skull.position.z = -0.18-(0.22 if swift else 0.08)*strike
@@ -775,6 +807,8 @@ func animate_alien(dt: float, pulse: float):
 		var swing := arc*side
 		var lift := maxf(0,cos(step)*side)*stride_blend
 		mandibles[i].rotation.z = side*(0.13+0.08*pulse+0.43*coil+0.31*strike-0.13*sweep+0.21*sin(hit_age*PI))
+		if entry:
+			lift = maxf(lift,(1.0-smoothstep(1,8+5*i,frame))*2.35)
 		place_foot(i,asin(clampf(sin(step)*side,-1,1))*2/PI*stride_blend,lift)
 		if authored:
 			var follow := sin(step-0.67)*side*stride_blend
@@ -788,6 +822,9 @@ func animate_alien(dt: float, pulse: float):
 				arms[i].rotation = Vector3(-0.46-0.18*swing+1.38*coil+0.69*strike-0.62*sweep,side*(0.34*strike-0.22*coil),side*(0.19+0.35*coil))
 			else:
 				arms[i].rotation = Vector3(-0.31-0.39*swing+0.51*strike,side*(0.56*strike-0.44*coil),side*(0.23+0.18*plant))
+		if entry:
+			arms[i].rotation += entry_angle(1+i,frame)
+			forearms[i].rotation += entry_angle(3+i,frame)
 		arms[i].rotation += hit_pose[1+i]
 		forearms[i].rotation += hit_pose[3+i]
 

@@ -42,9 +42,12 @@ for s in [-1,1]:
         box('slate',s*754,-84,h,330,78,151,11)
         for i in range(5):
             box('deep',s*(652+50*i),-127,h,27,13,103,2)
+joint='Pump'
+# Retractable grille, relative to the circular intake centre.
 for k in range(-5,6):
     h=2*(855**2-(k*152)**2)**.5
-    box('rubber',k*152,-166,1110,23,36,h,2)
+    box('rubber',k*152,-166,0,23,36,h,2)
+joint='Frame'
 shell('steel',-150,0,1108,2145,2520,77,16)
 shell('deep',-184,-140,1004,2194,2482,60,8)
 for s in [-1,1]:

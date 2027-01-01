@@ -16,7 +16,7 @@ func run():
 	game.begin("solo")
 	game.set_physics_process(false)
 	var s = game.station
-	check(s.kit.meshes.size()==8,"one mesh per moving assembly")
+	check(s.kit.meshes.size()==9,"one mesh per moving assembly")
 	var size: Vector3 = s.lighting.profile.get_aabb().size
 	check(Vector2(size.x,size.y).is_equal_approx(Vector2(2,1)),"light scatter dimensions")
 	var lamps := []

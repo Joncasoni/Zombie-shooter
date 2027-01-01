@@ -360,6 +360,8 @@ func broadcast_state():
 		horde[id] = [z.position,z.rotation.y,z.species,maxf(z.cooldown,0.0),z.hp]
 		if z.eclipse:
 			horde[id].append_array([z.eclipse.phase,z.boss_max_hp])
+		if z.entry_vent>=0:
+			horde[id].append(Vector2i(z.entry_vent,roundi(z.entry_time*1000)))
 	var loot := {}
 	for id in drops:
 		var item: Pickup = drops[id]
@@ -447,6 +449,9 @@ func apply_state(squad: Dictionary, horde: Dictionary, round_id: int, left: int,
 		if not infected.has(id):
 			infected[id] = spawn_at(data[0],true)
 			infected[id].specialize(data[2])
+			# Only initialise a new replica. Later snapshots must not restart the climb.
+			if data.back() is Vector2i:
+				start_entry(infected[id],data.back().x,data.back().y*0.001)
 		infected[id].target = data[0]
 		infected[id].rotation.y = data[1]
 		infected[id].cooldown = data[3]
@@ -1005,7 +1010,15 @@ func breaches(dt: float,live: Array):
 				z.specialize(Actor.Species.WARDEN if heavy else Actor.Species.SIPHON)
 				z.hp = roundi(z.hp*(2.2 if heavy else 1.45))
 				elite_budget -= 1
+			start_entry(z,i,0.0)
 			infected[serial] = z
+
+func start_entry(z: Actor, vent: int, age: float):
+	z.entry_vent = vent
+	z.entry_time = age
+	z.entry_yaw = PI if Station.VENTS[vent].z<0 else 0.0
+	z.entry_depth = absf(station.vent_roots[vent].position.z-Station.VENTS[vent].z)
+	station.clearance[vent] = maxf(station.clearance[vent],0.92-age)
 
 func incoming() -> int:
 	var n := 0

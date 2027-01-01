@@ -183,3 +183,15 @@ blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- f
 
 This replaces hand edits. To export edits directly, open the corresponding
 .blend and run tools/blender/export_asset.py on the saved file.
+
+## Vent entries (pass 24)
+
+Open breaches.blend beside the five linked creature sources. Frame 9 marks the foot plant and frame 19 returns to neutral. After editing the keys, run the following from the project root.
+
+```sh
+blender -b tools/blender/breaches.blend --python-exit-code 1 -P tools/blender/breaches.py -- --bake-only
+godot --headless --import
+godot --headless --script tests/breaches.gd
+```
+
+The runtime adds these poses to the chase and handles the distance to the vent. The intake's Pump group is the moving grille and Slide is the rotating fan. Rebuild the intake from source with `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- intake` before importing if you edit intake.py.

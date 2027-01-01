@@ -6,6 +6,7 @@ var frames := 0
 var joined := 0
 var done := false
 var saw_tail := false
+var saw_entry := false
 
 func _initialize():
 	game = load("res://main.tscn").instantiate()
@@ -39,7 +40,8 @@ func _physics_process(_dt):
 			z.cooldown = 1.32
 	for a in game.infected.values():
 		if a.tail and a.cooldown>1.12 and game.wave==10: saw_tail = true
-		if saw_tail and a.eclipse and a.eclipse.visible and a.boss_max_hp==5238 and a.hp==5158 and game.view.boss_status.visible:
+		if a.eclipse and a.entry_vent==0: saw_entry = true
+		if saw_tail and saw_entry and a.eclipse and a.eclipse.visible and a.boss_max_hp==5238 and a.hp==5158 and game.view.boss_status.visible:
 			done = true
 			finish.call_deferred()
 	return false

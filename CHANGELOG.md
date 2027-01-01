@@ -1,5 +1,11 @@
 # Unreleased
 
+## Relay Nine pass 24
+
+- Vent fans and grilles retract during the final warning and rise again after a breach. Each of the five species has a Blender entrance that blends into pursuit and gives way to attacks or hit reactions.
+- LAN guests pick up the entry at its current age. Spawn times, damage and collision shapes are unchanged.
+- Run tests/preview_breaches.tscn with F6 for a half-speed loop. Left and Right select a species and Space replays it.
+
 ## Relay Nine pass 23
 
 - New Blender field knife and survival plasma sword in first person and multiplayer. Use F6 on tests/preview_melee.tscn for a slow-motion preview.

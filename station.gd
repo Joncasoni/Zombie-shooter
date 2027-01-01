@@ -26,6 +26,8 @@ var alarms := []
 var lights := []
 var blades := []
 var vent_roots := []
+var slides: Array[Node3D] = []
+var clearance: Array[float] = []
 var scopes := []
 
 static func sector(pos: Vector3) -> int:
@@ -643,7 +645,13 @@ func fit_vent(i: int):
 	vent_roots.append(root)
 	colony.build(root,i,shell,spore)
 	kit.mount(root,kit.INTAKE,Vector3.ZERO,ICE)
-	var rotor := kit.mount(root,kit.INTAKE,Vector3(0,1.11,0.02),ICE,"Slide")
+	var slide := Node3D.new()
+	root.add_child(slide)
+	slide.position.y = 1.11
+	slides.append(slide)
+	clearance.append(0.0)
+	kit.mount(slide,kit.INTAKE,Vector3.ZERO,ICE,"Pump")
+	var rotor := kit.mount(slide,kit.INTAKE,Vector3(0,0,0.02),ICE,"Slide")
 	blades.append(rotor)
 	var tag = sign_at("AIR RETURN   /   %02d"%(i+1),Vector3(0,2.33,0.23),Color.WHITE)
 	tag.pixel_size = 0.0017
@@ -665,6 +673,19 @@ func show_vents(seals: Array, pressure: Array,dt: float):
 	var pulse := 0.5+0.5*sin(Time.get_ticks_msec()*0.015)
 	for i in VENTS.size():
 		var active: bool = pressure[i]>0
+		# Withdraw the fan and grille together during the last pressure interval.
+		# The rest timer leaves clearance for the last foot after release.
+		if seals[i]>0 or dt==0:
+			clearance[i] = 0.0
+		elif active:
+			clearance[i] = 0.92
+		else:
+			clearance[i] = maxf(0.0,clearance[i]-dt)
+		var open := smoothstep(0.0,0.42,clearance[i])
+		if active:
+			open = 1.0-smoothstep(0.14,0.59,pressure[i]) if seals[i]==0 else 0.0
+		slides[i].position.y = 1.11-2.02*open
+		slides[i].visible = open<0.99
 		alarms[i].visible = active
 		lights[i].light_energy = 2.0+pulse*5 if active else 0.23
 		blades[i].rotation.z += dt*(6 if active else 1.5)
