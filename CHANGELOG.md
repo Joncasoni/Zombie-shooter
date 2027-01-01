@@ -1,5 +1,9 @@
 # Unreleased
 
+## Relay Nine graphics pass 22
+
+- Added six Blender muzzle profiles for eleven ranged weapons, curved projectile trails, impact sparks and local lighting. Aiming reduces the flash. Preview shots with F6 on tests/preview_discharge.tscn and the left and right arrow keys.
+
 ## Relay Nine graphics pass 21
 
 - Added three power-responsive tracking dishes beyond the station and a band of stellar dust. Use F6 on tests/preview_uplink.tscn and F4 to switch viewpoints.

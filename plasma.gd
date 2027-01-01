@@ -27,6 +27,12 @@ var travelled := 0.0
 var faded := false
 var life := 0.11
 var light: OmniLight3D
+const Discharge = preload("res://discharge.gd")
+var wake: MeshInstance3D
+var sparks: MeshInstance3D
+var wave: MeshInstance3D
+var primary := false
+var flight_scale := Vector3.ONE
 var streak := Node3D.new()
 var offset: Vector3
 var color: Color
@@ -61,6 +67,7 @@ func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: 
 	damage = power
 	number = shot
 	pistol = gun==0
+	primary = main
 	offset = muzzle
 	position = start+muzzle
 	color = COLORS[gun]
@@ -69,12 +76,17 @@ func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: 
 	rod(streak,Vector3(0.042,0.042,0.49),Color.WHITE,1)
 	rod(streak,Vector3(0.092,0.092,0.8),color,0.72)
 	rod(streak,Vector3(0.17,0.17,1.1),color,0.21)
-	rod(streak,Vector3(0.055,0.055,1.38),color,0.45).position.z = 0.52
+	wake = Discharge.part(self,"Wake",color)
+	wake.hide()
 	if gun==Actor.CANNON:
 		streak.scale = Vector3(5.2,5.2,0.74)
 		rod(streak,Vector3(0.087,0.087,0.55),Color("ffba55"),0.88)
 	elif gun==Actor.BOW:
 		streak.scale = Vector3(0.5,0.5,1.25)
+	# Grow the luminous envelope after it clears the barrel. Full scale at
+	# spawn would put the back of the cannon bolt inside the camera.
+	flight_scale = streak.scale
+	streak.visible = false
 	if main:
 		light = OmniLight3D.new()
 		light.light_color = color
@@ -85,6 +97,15 @@ func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: 
 func step(dt: float) -> Dictionary:
 	if faded:
 		life -= dt
+		var lifetime := 0.42 if weapon_id==Actor.CANNON else 0.11
+		var t := clampf(1.0-life/lifetime,0.0,1.0)
+		var radius := 0.24+0.9*(1.0-pow(1.0-t,2.0))
+		sparks.scale = Vector3.ONE*radius*(3.1 if weapon_id==Actor.CANNON else (1.0 if primary else 0.46))
+		sparks.position.y -= dt*t*2.3
+		sparks.material_override.set_shader_parameter("energy",1.0-t)
+		if wave:
+			wave.scale = Vector3.ONE*(0.08+t*(BLAST_RADIUS if weapon_id==Actor.CANNON else 0.44))
+			wave.material_override.set_shader_parameter("energy",1.0-t)
 		if weapon_id==Actor.CANNON:
 			streak.scale = Vector3.ONE*BLAST_RADIUS*smoothstep(0,0.22,0.42-life)
 			streak.visible = life>0.04
@@ -108,7 +129,24 @@ func step(dt: float) -> Dictionary:
 		q.exclude = [shooter.get_rid()]
 	var result := get_world_3d().direct_space_state.intersect_ray(q)
 	position = end+offset*maxf(0.0,1-travelled/4)
+	streak.visible = travelled>0.55
+	streak.scale = flight_scale*maxf(0.001,smoothstep(0.48,1.75,travelled))
+	if light:
+		light.light_energy = 3.0*smoothstep(0.52,1.8,travelled)
+	wake.visible = travelled>0.8
+	var width := (2.8 if weapon_id==Actor.CANNON else (1.0 if primary else 0.52))
+	wake.scale = Vector3(width,width,minf(Discharge.TRAIL[weapon_id],maxf(0.01,travelled-0.65)))
+	# Use the last point on the curved trajectory for the tail of the wake.
+	var tail_distance := maxf(0.65,travelled-wake.scale.z)
+	var tail := origin+direction*tail_distance+offset*maxf(0.0,1.0-tail_distance/4.0)
+	if weapon_id==Actor.BOW:
+		tail.y -= 0.5*ARROW_GRAVITY*pow(tail_distance/speed,2.0)
+	if wake.visible:
+		var tangent := position-tail
+		var up_axis := Vector3.RIGHT if absf(tangent.normalized().y)>0.97 else Vector3.UP
+		wake.global_basis = Basis.looking_at(tangent,up_axis).rotated(tangent.normalized(),age*12.0).scaled_local(Vector3(width,width,tangent.length()))
 	if not result.is_empty():
+		wake.hide()
 		position = result.position+result.normal*0.04
 		faded = true
 		streak.queue_free()
@@ -121,10 +159,20 @@ func step(dt: float) -> Dictionary:
 			if light:
 				light.omni_range = 7.0
 		rod(streak,Vector3.ONE*0.36,color,0.57)
-		for i in 5:
-			var spark := rod(streak,Vector3(0.025,0.29,0.025),color,0.93)
-			spark.rotation.z = i*1.257
-			spark.position = spark.basis.y*0.25
+		var normal: Vector3 = result.normal
+		if normal.is_zero_approx():
+			normal = -direction
+		var up := Vector3.RIGHT if absf(normal.y)>0.97 else Vector3.UP
+		sparks = Discharge.part(self,"Sparks",color)
+		sparks.global_basis = Basis.looking_at(normal,up)
+		sparks.rotate_object_local(Vector3.FORWARD,number*2.4)
+		sparks.scale = Vector3.ONE*(0.32 if primary else 0.15)
+		if light:
+			light.position = basis.inverse()*normal*0.18
+			light.light_energy = 6.5
+			wave = Discharge.part(self,"Wave",color)
+			wave.global_basis = Basis.looking_at(normal,up)
+			wave.scale = Vector3.ONE*0.08
 	elif travelled>65:
 		queue_free()
 	return result

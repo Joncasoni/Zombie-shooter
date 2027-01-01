@@ -150,3 +150,21 @@ blender -b --factory-startup --python-exit-code 1 -P tools/blender/uplink.py
 This replaces manual edits. To preserve edits, export uplink.blend as GLB
 with Y up and the three original object names. Run tests/preview_uplink.tscn
 with F6 and press F4 to cycle between Sunrise Deck, Radar Ops and Garrison.
+
+## Relay Nine pass 22
+
+The discharge scene contains six muzzle profiles, a tapered wake, sparks
+and an impact wave. Meshes intentionally share an origin. Isolate one in
+Blender to edit it. Local +Y becomes forward in Godot. UV X controls the
+white core and UV Y controls additive intensity before glTF conversion.
+
+To rebuild the original .blend and .glb from the project root run
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/discharge.py
+```
+
+This replaces manual edits. To preserve edits export art/discharge.glb
+from Blender with Y up and the original object names. In Godot use F6 on
+tests/preview_discharge.tscn. Use the arrow keys to browse the weapons
+and Space to replay. The preview advances shots at 24% of normal speed.

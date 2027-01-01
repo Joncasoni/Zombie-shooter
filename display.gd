@@ -59,6 +59,8 @@ const Armory = preload("res://armory.gd")
 var weapon: Armory
 const Hands = preload("res://hands.gd")
 var hands: Hands
+const Discharge = preload("res://discharge.gd")
+var plume: MeshInstance3D
 var flash: OmniLight3D
 var current := -1
 var current_tier := -1
@@ -522,6 +524,9 @@ func equip(p: Actor):
 	weapon.build(current,current_tier if current else 0)
 	hands = Hands.new(weapon,current)
 	flash.light_color = Armory.Plasma.COLORS[current]
+	plume = Discharge.part(weapon,Discharge.SHAPE[current],flash.light_color)
+	plume.position = Discharge.muzzle(current)
+	plume.hide()
 
 func _input(event):
 	if results.visible:
@@ -647,7 +652,7 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		marker = 0.15
 	marker -= dt
 	kick = maxf(0,kick-dt*8)
-	flash.light_energy = 4.0 if kick>0.62 else 0.0
+	flash.light_energy = 0.0
 	knife.visible = (p.blade_time>0 or p.sword_active) and p.hp>0
 	if knife.visible:
 		knife.pose(1.0-p.blade_time/Actor.SWING,p.sword_active)
@@ -674,6 +679,17 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		dest.y += 0.005*sin(p.step)
 		var progress := 1.0-p.reload_time/p.reload_duration() if p.reload_time>0 else 0.0
 		hands.animate(dt,fired,progress,ads,dest,p.slide_left)
+		var pulse := smoothstep(0.28,1.0,kick)
+		plume.visible = pulse>0.01
+		if plume.visible:
+			var width: float = Discharge.WIDTH[current]
+			if fired:
+				plume.rotation.z = 0.0 if current==Actor.BOW else fmod(p.shots*2.4,TAU)
+			plume.scale = Vector3.ONE*width*(0.62+0.38*pulse)*(0.44 if ads else 1.0)
+			plume.material_override.set_shader_parameter("energy",pulse*(0.27 if ads else 0.85))
+			flash.position = weapon.transform*(plume.position+Vector3.FORWARD*0.17)
+			flash.omni_range = 3.2+width
+			flash.light_energy = pulse*width*(1.65 if ads else 3.5) if weapon.visible else 0.0
 	reticle.text = "×" if marker>0 else "+"
 	reticle.modulate = Color.ORANGE_RED if marker>0 or p.hurt>Actor.HEAL_DELAY-0.55 else Color.WHITE
 	wave.text = "ROUND %02d    /    %d LEFT    •    %d/4"%[game.wave,game.remaining+game.incoming()+game.infected.size(),game.players.size()]
