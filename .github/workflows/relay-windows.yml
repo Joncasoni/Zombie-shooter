@@ -1,0 +1,57 @@
+name: Verify Pass 28 Windows download
+on:
+  push:
+    branches: [release/relay-windows-75f1c3e-verify]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check exported Gun Game host from Godot and Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          curl.exe -fsSL --retry 3 https://github.com/Joncasoni/Zombie-shooter/releases/download/relay-75f1c3e/AlienSurvival-Windows-x64.zip -o build.zip
+          if ((Get-FileHash build.zip -Algorithm SHA256).Hash -ne '087514ea06b0d2259e495c910705aaeafa5835ef29b4911488d67b7b134d9607') {throw 'Download mismatch'}
+          Expand-Archive build.zip game
+          curl.exe -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip -o editor.zip
+          if ((Get-FileHash editor.zip -Algorithm SHA512).Hash -ne '77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a') {throw 'Editor mismatch'}
+          Expand-Archive editor.zip editor
+          curl.exe -fsSL --retry 3 https://codeload.github.com/Joncasoni/Zombie-shooter/zip/75f1c3e9082c04a879de67683ca31a18f93a8340 -o source.zip
+          Expand-Archive source.zip source
+          $project = (Get-ChildItem source -Directory)[0].FullName
+          $editor = (Get-ChildItem editor -Filter '*win64.exe')[0].FullName
+          $import = Start-Process $editor -WorkingDirectory $project -ArgumentList '--headless --import --log-file import.log' -Wait -PassThru
+          if ($import.ExitCode -ne 0) {throw 'Import failed'}
+          @'
+          extends SceneTree
+          var game
+          var frames := 0
+          func _initialize():
+              game = load("res://main.tscn").instantiate()
+              root.add_child.call_deferred(game)
+          func _physics_process(_dt):
+              frames += 1
+              if frames > 1500:
+                  printerr("Lobby timeout ", game.players.size(), " arena ",game.gun_game)
+                  quit(1)
+              elif game.players.size()==3 and game.gun_game and game.waiting and game.station.opened==127:
+                  print("Gun Game lobby synced with 3 players")
+                  quit()
+              return false
+          '@ | Set-Content "$project/probe.gd"
+          $server = Start-Process "$PWD/game/AlienSurvival.exe" -WorkingDirectory "$PWD/game" -ArgumentList '--headless --log-file arena-host.log -- --host --gun-game' -PassThru
+          try {
+            Start-Sleep 4
+            $client = Start-Process "$PWD/game/AlienSurvival.exe" -WorkingDirectory "$PWD/game" -ArgumentList '--headless --log-file arena-guest.log -- --join 127.0.0.1' -PassThru
+            Start-Sleep 2
+            $probe = Start-Process $editor -WorkingDirectory $project -ArgumentList '--headless --log-file probe.log --script probe.gd -- --join 127.0.0.1' -Wait -PassThru
+            Get-Content "$project/probe.log"
+            if ($server.HasExited -or $client.HasExited -or $probe.ExitCode -ne 0 -or !(Select-String 'Gun Game lobby synced' "$project/probe.log")) {throw 'Lobby check failed'}
+          } finally {
+            if ($client -and !$client.HasExited) {Stop-Process -Id $client.Id}
+            if (!$server.HasExited) {Stop-Process -Id $server.Id}
+            Get-Content game/arena-host.log,game/arena-guest.log
+          }
