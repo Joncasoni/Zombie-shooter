@@ -1,0 +1,61 @@
+name: Inspect Relay Nine route
+on:
+  push:
+    branches: ['testing/route-check-*']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import and render player views
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  /tmp/godot.zip" | sha512sum -c -
+          unzip -q /tmp/godot.zip -d /tmp
+          mv /tmp/Godot_v4.8-stable_linux.x86_64 /tmp/godot
+          chmod +x /tmp/godot
+          /tmp/godot --headless --import > /tmp/import.log
+          /tmp/godot --headless --script tests/architecture.gd
+          /tmp/godot --headless --script tests/surface.gd
+          cat >/tmp/photos.gd <<'GD'
+          extends SceneTree
+          func _initialize():
+              run.call_deferred()
+          func run():
+              var demo = load("res://tests/preview_route.tscn").instantiate()
+              root.add_child(demo)
+              for i in [10,11,12]:
+                  demo.index = 10
+                  demo.show_view()
+                  if i>10:
+                      var player = demo.game.players[1]
+                      player.position = Vector3(13.8,0.04,31.3) if i==11 else Vector3(14.2,0.04,23.0)
+                      player.rotation.y = 1.05 if i==11 else 2.25
+                      player.pitch = .16
+                      demo.game.view.update_display(player,.1)
+                  for tick in 6:
+                      await RenderingServer.frame_post_draw
+                  root.get_texture().get_image().save_jpg("/tmp/view%d.jpg"%i,0.91)
+              demo.game.leave()
+              demo.queue_free()
+              await create_timer(0.5).timeout
+              quit()
+          GD
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a /tmp/godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1024x576 --fixed-fps 30 --script /tmp/photos.gd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-views
+          path: /tmp/view*.jpg
+          retention-days: 3
+      - name: Contact sheet source
+        run: |
+          for pic in /tmp/view*.jpg; do
+            echo "BEGIN_$(basename "$pic")"
+            base64 -w 4096 "$pic"
+            echo END_VIEW
+          done
+
