@@ -1,5 +1,9 @@
 # Unreleased
 
+## Airlock fit revision
+
+- Recessed both airlock collars into their bulkheads and added deck footings, scrubber mounts and braced lintels. Check the two oblique views with Left from the first route preview camera.
+
 ## Relay Nine pass 30
 
 - Added a stratified caldera beyond the station, low drifting dust and clearer glazing with simulated ceiling reflections that follow the power grid.

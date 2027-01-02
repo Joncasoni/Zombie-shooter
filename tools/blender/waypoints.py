@@ -85,20 +85,44 @@ for i in range(-7,8):
 save('inductor')
 # EVA. Outboard scrubbers and a double segmented pressure seal.
 begin()
+# +Z faces away from the wall. The frame origin is 0.54 m from
+# the bulkhead axis. Return the entire liner past the 0.23 m wall face.
+band(2.75,2.22,.42,.59,-.155,1.53,21,seam,-.055)
 band(2.76,2.22,.26,.44,0,1.52,15,iron)
 band(2.72,2.22,.33,.31,0,1.52,15,shell,.062)
 band(2.49,2.22,.22,.067,0,1.53,15,aqua,.04,1)
 for s in (-1,1):
+    # A continuous jamb, flared shoe and through-bolts on the deck flange.
+    part((s*2.75,1.21,-.155),(.59,2.42,.42),seam)
+    part((s*2.77,.115,-.057),(.90,.25,.68),iron,bev=.045)
+    part((s*2.77,.27,-.064),(.70,.17,.57),trim)
+    part((s*2.77,.437,-.065),(.59,.23,.52),iron)
+    for dx in (-.37,.37):
+        part((s*2.77+dx,.255,.18),(.084,.055,.084),trim,cylinder=6,bev=.005)
     for radius,width,tint in [(2.74,.44,iron),(2.72,.30,shell),(2.49,.067,aqua)]:
         part((s*radius,1.185,0),(width,2.37,.33 if tint==shell else .26),tint,finish=int(tint==aqua))
     for i in range(3):
         part((s*2.72,.39+i*.61,0),(.32,.18,.395),seam)
+    # Seat the scrubber in a wall cassette with load-bearing saddles.
     x=s*3.36
+    part((x,3.82,-.278),(.99,2.70,.20),seam,bev=.04)
+    part((x,3.82,-.205),(.89,2.54,.17),iron,bev=.03)
+    for h in (2.71,4.93):
+        part((x,h,-.092),(.88,.165,.77),iron)
+        part((x,h,.297),(.72,.084,.048),trim)
+    for h in (3.24,4.46):
+        part((x,h,-.21),(.85,.225,.28),trim)
     part((x,3.82,0),(.65,2.16,.65),iron,cylinder=12)
     part((x,3.87,0),(.70,1.49,.70),shell,cylinder=12)
     for h in (3.24,4.46):
         part((x,h,0),(.75,.135,.75),brass,cylinder=12)
     part((x,3.87,0),(.18,.8,.74),iron)
     part((x,3.87,0),(.055,.58,.78),aqua,finish=1)
-    part((s*3.04,5.22,0),(1.28,.18,.27),trim,-s*.57)
+    # Tie the rack to the crown with a recessed lintel and terminal lugs.
+    part((s*1.82,5.04,-.207),(3.15,.23,.32),iron)
+    part((s*1.85,5.055,-.026),(2.67,.071,.056),trim)
+    part((s*2.50,4.65,-.155),(.20,1.06,.34),iron,-s*.78)
+    part((s*1.91,4.17,-.115),(.42,.245,.38),iron,-s*.78)
+part((0,5.08,-.145),(.86,.36,.45),iron)
+part((0,5.08,.088),(.55,.115,.043),trim)
 save('seal')

@@ -25,5 +25,5 @@ func build(station):
 			mount(CRADLE,Vector3(x,2.81,side*4),PI if side>0 else 0.0)
 		# Feet stay inside the transformer footprints. The switch remains framed.
 		mount(COIL,Vector3(0,0,14+side*1.64),0.0)
-		mount(SEAL,Vector3(22,0,20+side*.64),0.0)
-		mount(SEAL,Vector3(8+side*.64,0,28),PI/2)
+		mount(SEAL,Vector3(22,0,20+side*.54),0.0 if side>0 else PI)
+		mount(SEAL,Vector3(8+side*.54,0,28),side*PI/2)

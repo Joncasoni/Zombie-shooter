@@ -22,10 +22,21 @@ func run():
 	var landmarks = s.get_node("Landmarks")
 	check(landmarks.get_child_count()==10,"four cradles, two coils and four seal faces")
 	check(landmarks.find_children("*","CollisionObject3D",true,false).is_empty(),"visuals leave paths intact")
+	var seals := 0
 	for rig in landmarks.get_children():
 		var piece = rig.get_child(0)
 		check(piece.mesh.get_surface_count()==1 and piece.material_override==landmarks.finish,"single shared finish")
 		check(piece.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"shadow budget")
+		if rig.scene_file_path=="res://art/armory/seal.glb":
+			seals += 1
+			var origin: Vector3 = s.EXITS[0] if rig.position.x>15 else s.EXITS[1]
+			var normal: Vector3 = rig.basis.z
+			var offset: Vector3 = rig.position-origin
+			check(offset.is_equal_approx(normal*.54),"seal faces out of bulkhead")
+			var bounds: AABB = piece.get_aabb()
+			check(bounds.position.y<=.003,"seal rests on deck")
+			check(bounds.position.z+offset.length()<.23,"mount reaches wall")
+	check(seals==4,"interior and exterior collars")
 	var lamps := []
 	for node in s.get_children():
 		if node is OmniLight3D and node.light_color == s.lighting.EMERGENCY:
