@@ -26,23 +26,29 @@ func run():
 		rival.position = Vector3(0,0.04,-2)
 		bystander.position = Vector3(1.3,0.04,-1.6)
 		p.cooldown = 0
-		p.buttons = g.FIRE
+		# Aim at the torso. Every stage must now need a follow-up body shot.
+		p.pitch = -0.10
 		await physics_frame
 		g.view.update_display(p,0.1)
 		assert(g.view.current==stage)
-		g.handle_gun(p,0.016)
-		p.buttons = 0
-		if stage==g.Actor.CANNON:
-			g.handle_gun(p,0.016)
-			assert(p.reload_time>3 and p.magazines[0]==0)
-		for step in 45:
+		var initial_shots = p.shots
+		var checked_first := false
+		for step in 300:
+			p.buttons = g.FIRE
+			g.handle_gun(p,1.0/60.0)
 			g.advance_bolts(1.0/60.0)
+			rival.recover_health(1.0/60.0)
+			if not checked_first and rival.hp<100:
+				assert(not rival.dead and p.weapon==stage)
+				if stage==g.Actor.CANNON:
+					assert(p.reload_time>2.8 and p.magazines[0]==0)
+					assert(bystander.hp<100 and not bystander.dead)
+					bystander.position = Vector3(22,0.1,16)
+				checked_first = true
 			if rival.dead:
 				break
+		assert(checked_first and p.shots-initial_shots>=2)
 		assert(rival.dead and p.weapon==stage+1)
-		if stage==g.Actor.CANNON:
-			assert(bystander.hp<100 and not bystander.dead)
-			bystander.position = Vector3(22,0.1,16)
 	g.arena_spawn(rival)
 	rival.position = Vector3(0,0.04,0)
 	await physics_frame

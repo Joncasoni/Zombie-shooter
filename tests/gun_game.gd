@@ -19,7 +19,9 @@ func run():
 		for a in game.players.values():
 			for b in game.players.values():
 				assert(a==b or a.position.distance_to(b.position)>28)
-		for i in 14400:
+		for i in 28800:
+			if i%3600==0:
+				print("Time ",i/60," stages ",game.players.values().map(func(p):return p.weapon+1))
 			await physics_frame
 			if game.finished:
 				break

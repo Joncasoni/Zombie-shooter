@@ -44,6 +44,18 @@ const ARENA_STARTS = [
 	Vector3(0,0.1,18), Vector3(-4,4.1,-18)
 ]
 const RESPAWN_DELAY := 3.0
+const KNIFE_REACH := 1.65
+const ARENA_KNIFE_DAMAGE := 25
+# Body damage per projectile, in stage order. Shotguns fire 8 and 9 pellets.
+# At 100 HP the sustained guns take roughly 1.6–2.0 s of uninterrupted hits.
+const ARENA_POWER := [14,5,5,4,17,4,6,6,82,90,64]
+
+func arena_head_multiplier(gun: int) -> float:
+	if gun in [2,5]:
+		return 1.0
+	if gun==Actor.BOW:
+		return 1.6
+	return 1.35
 
 func equip_stage(p: Actor, stage: int):
 	p.blade_time = 0
@@ -84,7 +96,7 @@ func launch_match():
 func arena_hit(p: Actor, victim: Actor, bolt: Plasma, head: bool):
 	if finished or waiting or countdown>0 or p.dead or p==victim or bolt.weapon_id!=p.weapon or not players.values().has(p):
 		return
-	arena_damage(p,victim,roundi(bolt.damage*(2.2 if head else 1.0)),false)
+	arena_damage(p,victim,roundi(bolt.damage*(arena_head_multiplier(bolt.weapon_id) if head else 1.0)),false)
 
 func arena_damage(p: Actor, victim: Actor, damage: int, demote: bool, source_stage := -1):
 	if finished or waiting or countdown>0 or p.dead or victim.dead or victim==p:
@@ -775,7 +787,7 @@ func shoot(p: Actor,spec: Array):
 		var spread := 0.0 if not i else (0.062 if p.buttons&AIM else 0.115)
 		rays.append(direction * Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1))
 	var muzzle := direction*Vector3(0 if p.buttons&AIM else 0.16,-0.12,-0.52)
-	var power: float = spec[1]*(1.3 if Actor.Mod.DAMAGE in p.mods[p.slot] else 1.0)
+	var power: float = ARENA_POWER[p.weapon] if gun_game else spec[1]*(1.3 if Actor.Mod.DAMAGE in p.mods[p.slot] else 1.0)
 	launch_bolts(p,start,rays,muzzle,p.weapon,power)
 	if online and multiplayer.get_peers().size():
 		trace.rpc(players.find_key(p),start,rays,muzzle,p.weapon)
@@ -957,7 +969,7 @@ func advance_drops(dt: float):
 func knife_contact(p: Actor):
 	var forward := -p.basis.z
 	var best: Actor
-	var distance := 3.15 if p.sword_active else 1.65
+	var distance := 3.15 if p.sword_active else KNIFE_REACH
 	var targets := players if gun_game else infected
 	for z: Actor in targets.values():
 		if z==p or z.dead:
@@ -980,7 +992,7 @@ func knife_contact(p: Actor):
 	if best:
 		if gun_game:
 			var sword := p.weapon==Actor.SWORD
-			arena_damage(p,best,Actor.WEAPONS[Actor.SWORD][1] if sword else 25,not sword)
+			arena_damage(p,best,Actor.WEAPONS[Actor.SWORD][1] if sword else ARENA_KNIFE_DAMAGE,not sword)
 			return
 		best.hp -= 120
 		p.hit += 1
