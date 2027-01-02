@@ -21,8 +21,8 @@ These are visual references for original work. Keep Relay Nine's extraterrestria
 | 26B · Approved | Extend the approved lighting to six wings and the upper gallery. | Inspect all 10 preview cameras with power off and on. Compare frame times in the busiest room on Windows. |
 | 27 · Approved | Differentiate ceramic, rubber and metal on the pistol, Bandrunner and one doorway. Add roughness variation, wear around handles and grime in recesses. | Inspect at normal field of view and during reloads. Keep details that survive movement. |
 | 28 · Approved | Improve alien weight and attack readability with planted turns, upper-body anticipation and clearer group spacing in animation. | Record a mixed wave and a Needleback rush in grayscale. Check that players can read attack starts without changing damage timing. |
-| 29 · Test | Give Garrison, Power Hall and the airlock distinct silhouettes, equipment and wear patterns. | Sprint a loop without relying on room names. Keep door, switch, vent and pickup locations fixed. |
-| 30 · Test | Add exterior depth through distant terrain, restrained dust and more convincing window reflections. | Compare from indoors and outdoors. Retain sightlines and check performance on the densest wave. |
+| 29 · Approved | Give Garrison, Power Hall and the airlock distinct silhouettes, equipment and wear patterns. | Sprint a loop without relying on room names. Keep door, switch, vent and pickup locations fixed. |
+| 30 · Approved | Add exterior depth through distant terrain, restrained dust and more convincing window reflections. | Compare from indoors and outdoors. Retain sightlines and check performance on the densest wave. |
 
 ## Pass 26 review
 
@@ -36,9 +36,19 @@ The automated checks cover power changes, shadow settings, mesh reuse and contac
 
 Compare the same Watch Floor view during a reload and while aiming past the door. Look for glare on the Pip-9 jacket and check that the Bandrunner hood frames the target without catching distracting highlights. The preview cycles through both guns, a wall display and a door. Use Space to compare live and emergency light. Compare both sides of the moving door during a run. Check the six charge indicators after firing and the price after buying another door.
 
-## After Pass 30
+## Mechanics roadmap
 
-Review a full survival loop with friends before choosing the next roadmap. Compare combat clarity, room navigation and performance against the remaining frustrations in progression, weapon balance and co-op play. Recommend mechanics or visuals as the next priority and explain which playtest observations support the choice.
+In a two-player simulation, 16 of the first 20 rounds were exclusively Hunters. Pass 31 reduces that to seven. Check how the new mix feels with friends, especially when a Warden speeds up Hunters during a revive. These simulations check composition, not human difficulty.
+
+| Pass | Focus | Playtest question |
+| --- | --- | --- |
+| 31 · Test | Gradual mixed survival waves | Can both players spot the new threat and change tactics before it reaches them? |
+| 32 · Proposed | Weapon-specific workbench upgrades | Can two builds of the same weapon reward different play styles? |
+| 33 · Proposed | Equipment and shield choices | Do players have a reason to choose different equipment? |
+| 34 · Proposed | Oracle encounter | Can players read boss attacks through a crowd? |
+| 35 · Proposed | Optional co-op objectives | Is the reward worth splitting up for? |
+| 36 · Proposed | Gun Game balance and multiplayer options | Can a player recover from a knife setback? |
+| 37 · Proposed | Windows performance and visual polish | Do crowded waves stay smooth on the host and guest? |
 
 ## Review routine
 

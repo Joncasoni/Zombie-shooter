@@ -302,6 +302,25 @@ func remove_player(id: int):
 
 var elite_budget := 0
 var oracle_pending := false
+var wave_spawned := 0
+var mixed_slots: Dictionary[int,int] = {}
+
+# Key the small plan by actual emergence order. Sealed vents can delay
+# a breach after it has already been deducted from remaining.
+static func plan_mixed_wave(number: int, squad: int, total: int) -> Dictionary[int,int]:
+	var slots: Dictionary[int,int] = {}
+	if number<6 or number%5==0 or number%10 in [1,7]:
+		return slots
+	# Introduce one threat at a time before the first Needleback rush.
+	var count := 1
+	if number>=12:
+		count = mini(5,2+int((number-12)/10.0)+int(squad>=3))
+	var warden_first := number%10 in [3,8]
+	for index in count:
+		var order := roundi((index+1)*total/float(count+1))
+		var heavy := warden_first if index%2==0 else not warden_first
+		slots[order] = Actor.Species.WARDEN if heavy else Actor.Species.SIPHON
+	return slots
 
 func needle_round() -> bool:
 	return wave%20==10
@@ -315,6 +334,8 @@ func next_wave():
 	oracle_pending = oracle_round()
 	countdown = 7 if wave>1 else 5
 	remaining = 4+2*players.size()+(wave-1)*(2+players.size())
+	wave_spawned = 0
+	mixed_slots = plan_mixed_wave(wave,players.size(),remaining)
 	spawn_delay = 0
 	for id in players:
 		var p: Actor = players[id]
@@ -1056,6 +1077,7 @@ func breaches(dt: float,live: Array):
 			serial += 1
 			var z := spawn_at(Station.VENTS[i],true)
 			z.rotation.y = PI if z.position.z<0 else 0
+			wave_spawned += 1
 			z.hp = 120+9*(wave-1)
 			if oracle_pending:
 				oracle_pending = false
@@ -1066,10 +1088,14 @@ func breaches(dt: float,live: Array):
 				z.specialize(Actor.Species.NEEDLEBACK)
 				z.hp = roundi(z.hp*0.75)
 			elif elite_budget>0:
-				var heavy := elite_budget%2==0
-				z.specialize(Actor.Species.WARDEN if heavy else Actor.Species.SIPHON)
-				z.hp = roundi(z.hp*(2.2 if heavy else 1.45))
+				z.specialize(Actor.Species.WARDEN if elite_budget%2==0 else Actor.Species.SIPHON)
 				elite_budget -= 1
+			elif mixed_slots.has(wave_spawned):
+				z.specialize(mixed_slots[wave_spawned])
+			if z.species==Actor.Species.WARDEN:
+				z.hp = roundi(z.hp*2.2)
+			elif z.species==Actor.Species.SIPHON:
+				z.hp = roundi(z.hp*1.45)
 			start_entry(z,i,0.0)
 			infected[serial] = z
 

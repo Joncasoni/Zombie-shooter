@@ -52,7 +52,11 @@ Use this version on every computer. The network format has changed.
 
 Sprint lasts four seconds at 6.35 m/s. Crouch during a grounded sprint to spend 0.6 seconds of stamina on a slide. Hold crouch to finish low. Stamina recovers at 1.32 seconds per second after 0.85 seconds off sprint. Three quick hits down a healthy player. After 2.8 seconds without a hit, health recovers at 28 HP per second. Another hit restarts the delay.
 
-Every fifth round is a special encounter. Cyan Siphons drain stamina on contact. Magenta Wardens accelerate ordinary Hunters within five metres and line of sight by 30%. Solo introduces the Siphon on round 5 and both on round 15. Every round adds 9 base HP and 0.12 m/s to Hunters until speed caps at 4.55 m/s. There is no final round.
+Every fifth round is a special encounter. Cyan Siphons drain stamina on contact. Magenta Wardens accelerate ordinary Hunters within five metres and line of sight by 30%. Solo introduces the Siphon on round 5. Every round adds 9 base HP and 0.12 m/s to Hunters until speed caps at 4.55 m/s. There is no final round.
+
+Between special rounds, the host replaces a few Hunters with other species. A Siphon arrives midway through rounds 6 and 9, and a Warden arrives midway through round 8. Rounds 1–4 and later rounds ending in 1 or 7 are Hunter-only. From round 12, mixed rounds spread two variants through the wave, plus one for squads of three or four. The count rises by one every ten rounds up to five. A sealed vent delays an emergence without skipping a variant.
+
+For solo practice open tests/preview_mixed.tscn, choose Start Round on the root in the Inspector and press F6. Round 6 is the default. From round 2 onward this practice scene starts with the Bandrunner, pistol and 1,850 points. Normal matches still start on round 1.
 
 On rounds 10, 30, 50 and every 20 rounds thereafter, only Needlebacks emerge. Sidestep during the half-second tail windup. On rounds 20, 40, 60 and every 20 rounds thereafter, one Eclipse Oracle leads regular Hunters. Shoot its central eye and duck or take cover during the sweep. The final kill on either encounter still awards Max Ammo.
 
@@ -162,6 +166,7 @@ godot --headless --script tests/survival.gd
 godot --headless --script tests/opening.gd
 godot --headless --script tests/actions.gd
 godot --headless --script tests/surge.gd
+godot --headless --script tests/mixed_waves.gd
 godot --headless --script tests/loadout.gd
 godot --headless --script tests/ammo.gd
 godot --headless --script tests/drops.gd

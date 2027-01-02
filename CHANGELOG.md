@@ -1,5 +1,10 @@
 # Unreleased
 
+## Pass 31 · Mixed waves
+
+- Spread Siphons and Wardens through selected regular survival rounds from round 6. Hunter-only breaks, Surge encounters, Needleback rushes, Oracle fights and Max Ammo timing are preserved.
+- Added an F6 practice scene and solo and LAN tests for spawn order and variant health.
+
 ## Airlock fit revision
 
 - Recessed both airlock collars into their bulkheads and added deck footings, scrubber mounts and braced lintels. Check the two oblique views with Left from the first route preview camera.
