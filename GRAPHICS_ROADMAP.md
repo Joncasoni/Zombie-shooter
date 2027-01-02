@@ -20,8 +20,8 @@ These are visual references for original work. Keep Relay Nine's extraterrestria
 | 26 · Approved | Relight the Watch Floor and Power Hall as a pilot. Group the lights, reduce competing trim, add contact shading near feet and vents. | Compare identical views before and after with power on and off. Track a Hunter's hands at 5 and 12 meters. Verify that an unpowered exit is still legible. |
 | 26B · Approved | Extend the approved lighting to six wings and the upper gallery. | Inspect all 10 preview cameras with power off and on. Compare frame times in the busiest room on Windows. |
 | 27 · Approved | Differentiate ceramic, rubber and metal on the pistol, Bandrunner and one doorway. Add roughness variation, wear around handles and grime in recesses. | Inspect at normal field of view and during reloads. Keep details that survive movement. |
-| 28 · Test | Improve alien weight and attack readability with planted turns, upper-body anticipation and clearer group spacing in animation. | Record a mixed wave and a Needleback rush in grayscale. Check that players can read attack starts without changing damage timing. |
-| 29 | Give Garrison, Power Hall and the airlock distinct silhouettes, equipment and wear patterns. | Sprint a loop without relying on room names. Keep door, switch, vent and pickup locations fixed. |
+| 28 · Approved | Improve alien weight and attack readability with planted turns, upper-body anticipation and clearer group spacing in animation. | Record a mixed wave and a Needleback rush in grayscale. Check that players can read attack starts without changing damage timing. |
+| 29 · Test | Give Garrison, Power Hall and the airlock distinct silhouettes, equipment and wear patterns. | Sprint a loop without relying on room names. Keep door, switch, vent and pickup locations fixed. |
 | 30 | Add exterior depth through distant terrain, restrained dust and more convincing window reflections. | Compare from indoors and outdoors. Retain sightlines and check performance on the densest wave. |
 
 ## Pass 26 review

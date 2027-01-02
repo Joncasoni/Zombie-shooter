@@ -1,5 +1,10 @@
 # Unreleased
 
+## Relay Nine pass 29
+
+- Added strapped rescue packs above the Garrison bunks, copper induction arches in Power Hall and ceramic pressure seals on both faces of each airlock. The strips follow station power.
+- Open tests/preview_route.tscn with F6, cycle views with the arrow keys and toggle power with Space.
+
 ## Relay Nine pass 28
 
 - Aliens plant their feet through turns, lean into direction changes and flex their knees under impacts. Neighboring spawns begin on different strides.

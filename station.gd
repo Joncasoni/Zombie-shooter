@@ -356,6 +356,7 @@ func _ready():
 	viewport_wall(Vector3(0,0,34),PI,16,13,3.7,5.2)
 	window(Vector3(0,3.7,33.78),PI,13,5.2)
 	preload("res://extension.gd").new().build(self)
+	preload("res://landmarks.gd").new().build(self)
 	# Assemble every bank before connecting the power circuit.
 	lighting.install(self)
 	set_power(false)

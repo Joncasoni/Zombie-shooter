@@ -19,6 +19,13 @@ func run():
 	check(s.kit.meshes.size()==11,"one mesh per moving assembly")
 	var size: Vector3 = s.lighting.profile.get_aabb().size
 	check(Vector2(size.x,size.y).is_equal_approx(Vector2(2,1)),"light scatter dimensions")
+	var landmarks = s.get_node("Landmarks")
+	check(landmarks.get_child_count()==10,"four cradles, two coils and four seal faces")
+	check(landmarks.find_children("*","CollisionObject3D",true,false).is_empty(),"visuals leave paths intact")
+	for rig in landmarks.get_children():
+		var piece = rig.get_child(0)
+		check(piece.mesh.get_surface_count()==1 and piece.material_override==landmarks.finish,"single shared finish")
+		check(piece.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"shadow budget")
 	var lamps := []
 	for node in s.get_children():
 		if node is OmniLight3D and node.light_color == s.lighting.EMERGENCY:
@@ -27,6 +34,7 @@ func run():
 	var count: int = s.get_child_count()
 	for on in [true,true,false]:
 		s.set_power(on)
+		check(landmarks.finish.get_shader_parameter("live")==on,"inductor responds to breaker")
 		for lamp in lamps:
 			check((lamp.light_color != s.lighting.EMERGENCY) == on,"grid lamp color")
 		check(s.get_child_count() == count,"reuse fixtures across grid changes")
