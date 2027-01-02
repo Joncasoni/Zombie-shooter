@@ -1,0 +1,91 @@
+name: Inspect Relay Nine route
+on:
+  push:
+    branches: ['testing/route-check-*']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import and render player views
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  /tmp/godot.zip" | sha512sum -c -
+          unzip -q /tmp/godot.zip -d /tmp
+          mv /tmp/Godot_v4.8-stable_linux.x86_64 /tmp/godot
+          chmod +x /tmp/godot
+          /tmp/godot --headless --import > /tmp/import.log
+          /tmp/godot --headless --script tests/architecture.gd
+          /tmp/godot --headless --script tests/surface.gd
+          cat >/tmp/combat.gd <<'GD'
+          extends SceneTree
+          var game
+          var n := 0
+          func _process(_dt):
+              if p and n<120:
+                  RenderingServer.frame_post_draw.connect(record,CONNECT_ONE_SHOT)
+              return false
+          
+          func record():
+              root.get_texture().get_image().save_jpg("/tmp/frame%03d.jpg"%n,.83)
+              n+=1
+          var p
+          func _initialize():
+              run.call_deferred()
+          
+          func run():
+              game = load("res://main.tscn").instantiate()
+              root.add_child(game)
+              game.begin("solo")
+              game.station.set_doors(127)
+              game.station.set_power(true)
+              game.station.advance(2)
+              game.countdown = 0
+              game.spawn_delay = 3600
+              p = game.players[1]
+              p.suited = true
+              p.guns[0] = 1
+              p.magazines[0] = 32
+              p.position = Vector3(0,.05,8.6)
+              p.rotation.y = PI
+              for i in 600:
+                  if i==300:
+                      p.position = Vector3(21,.05,22)
+                      p.rotation.y = PI
+                      p.magazines[0] = 32
+                  if i%300 in [0,60,145]:
+                      var z=game.spawn_at(Vector3(0,.05,19.4) if i<300 else Vector3(21,.05,32),true)
+                      z.position.x += [-1.8,1.6,0.0][int(i%300/60)]
+                      z.specialize(0)
+                      z.hp=130
+                      game.serial+=1
+                      game.infected[game.serial]=z
+                  if not game.infected.is_empty():
+                      var z=game.infected.values()[0]
+                      var d: Vector3=z.position-p.position
+                      p.rotation.y=lerp_angle(p.rotation.y,atan2(-d.x,-d.z),.125)
+                      p.pitch=lerpf(p.pitch,atan2(-.24,d.length()),.15)
+                      if i%300>60 and i%2==0 and p.cooldown<=0:
+                          p.buttons = game.FIRE
+                          game.handle_gun(p,.0)
+                  else:
+                      p.pitch=lerpf(p.pitch,.23,.032)
+                      p.rotation.y=lerp_angle(p.rotation.y,PI,.043)
+                  await physics_frame
+              print("Kills ",p.kills)
+              game.leave()
+              game.queue_free()
+              await create_timer(.6).timeout
+              quit()
+          GD
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a /tmp/godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 640x360 --fixed-fps 12 --script /tmp/combat.gd
+          test -s /tmp/frame119.jpg
+          python -m pip install --quiet imageio-ffmpeg
+          "$(python -c 'import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())')" -loglevel error -framerate 12 -i /tmp/frame%03d.jpg -c:v libx264 -crf 20 -pix_fmt yuv420p -movflags +faststart /tmp/combat.mp4
+          echo BEGIN_combat.mp4
+          base64 -w 4096 /tmp/combat.mp4
+          echo END_VIEW
