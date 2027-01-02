@@ -39,7 +39,11 @@ func model(gun: int) -> ArrayMesh:
 		collect(source,Transform3D(Basis(Vector3.UP,-PI/2),Vector3.ZERO),groups)
 		var baked := ArrayMesh.new()
 		for material in groups:
-			groups[material].set_material(material)
+			var finish: Material = material
+			if material is ShaderMaterial and material.shader==preload("res://service.gdshader"):
+				finish = material.duplicate()
+				finish.set_shader_parameter("rack",true)
+			groups[material].set_material(finish)
 			groups[material].commit(baked)
 		source.free()
 		models[gun] = baked

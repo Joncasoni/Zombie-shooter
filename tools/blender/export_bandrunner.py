@@ -3,6 +3,9 @@ from pathlib import Path
 import bpy
 
 folder = Path(__file__).resolve().parent
+if Path(bpy.data.filepath).stem.lower() in ('pip9','bandrunner','bulkhead'):
+    import runpy
+    runpy.run_path(str(folder/'finish_masks.py'))
 for name in ("Frame","Slide","Magazine"):
     collection = bpy.data.collections[name]
     for mat in list(bpy.data.materials):

@@ -1,5 +1,11 @@
 # Unreleased
 
+## Relay Nine pass 27
+
+- Pip-9 and Bandrunner now distinguish brushed metal, grippy rubber and worn ceramic or paint. The same finishes appear on the wall rack and the weapons carried by other players.
+- Pressure doors have scuffed bevels, grime near the deck and fasteners, and alignment marks on the outer rails. The price, indicators and opening sequence remain live.
+- Open tests/preview_service.tscn with F6. Left and Right select the two reloads, Bandrunner rack and pressure door. Space switches lighting.
+
 ## Relay Nine pass 26B
 
 - Extended the lighting pilot to Long Range, Radar Ops, Garrison, Aegis Foundry, Workshop and Suit Bay. All 14 vent lights respond to station power. The six new banks use one shadow caster each.

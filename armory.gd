@@ -96,6 +96,13 @@ func show_charge(fraction: float,kick: float):
 # Keep the finish fixed to each independently moving part. The runtime
 # override leaves the editable Blender materials and source GLB untouched.
 static var finishes := {}
+static var service_finishes := {}
+
+static func service_finish(source: StandardMaterial3D) -> Material:
+	if not service_finishes.has(source):
+		service_finishes[source] = preload("res://service.gd").finish(source.albedo_color)
+	return service_finishes[source]
+
 
 static func surface_finish(source: StandardMaterial3D) -> StandardMaterial3D:
 	if source.resource_name in ["glow","ink","rubber"]:
@@ -154,7 +161,8 @@ func build(gun: int, _tier: int):
 			mount = pump_grip
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# The rack and vending preview batch pieces by material override.
-		piece.material_override = surface_finish(piece.mesh.surface_get_material(0))
+		var source := piece.mesh.surface_get_material(0) as StandardMaterial3D
+		piece.material_override = service_finish(source) if gun in [0,1] else surface_finish(source)
 		piece.owner = null
 		piece.reparent(mount,false)
 	imported.free()

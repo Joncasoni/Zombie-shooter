@@ -18,9 +18,9 @@ These are visual references for original work. Keep Relay Nine's extraterrestria
 | --- | --- | --- |
 | 25 · Approved | Directional deaths, five additional Blender clips and short-lived residue | Fire from opposite sides. Bodies should react differently, stop blocking immediately and leave the floor clear of lasting clutter. |
 | 26 · Pilot approved | Relight the Watch Floor and Power Hall as a pilot. Group the lights, reduce competing trim, add contact shading near feet and vents. | Compare identical views before and after with power on and off. Track a Hunter's hands at 5 and 12 meters. Verify that an unpowered exit is still legible. |
-| 26B · Test | Extend the approved lighting to six wings and the upper gallery. | Inspect all 10 preview cameras with power off and on. Compare frame times in the busiest room on Windows. |
-| 27 · Next | Differentiate ceramic, rubber and metal on the pistol, Bandrunner and one doorway. Add roughness variation, wear around handles and grime in recesses. | Inspect at normal field of view and during reloads. Keep details that survive movement. |
-| 28 | Improve alien weight and attack readability with planted turns, upper-body anticipation and clearer group spacing in animation. | Record a mixed wave and a Needleback rush in grayscale. Check that players can read attack starts without changing damage timing. |
+| 26B · Reviewed | Extend the approved lighting to six wings and the upper gallery. | Inspect all 10 preview cameras with power off and on. Compare frame times in the busiest room on Windows. |
+| 27 · Test | Differentiate ceramic, rubber and metal on the pistol, Bandrunner and one doorway. Add roughness variation, wear around handles and grime in recesses. | Inspect at normal field of view and during reloads. Keep details that survive movement. |
+| 28 · Next | Improve alien weight and attack readability with planted turns, upper-body anticipation and clearer group spacing in animation. | Record a mixed wave and a Needleback rush in grayscale. Check that players can read attack starts without changing damage timing. |
 | 29 | Give Garrison, Power Hall and the airlock distinct silhouettes, equipment and wear patterns. | Sprint a loop without relying on room names. Keep door, switch, vent and pickup locations fixed. |
 | 30 | Add exterior depth through distant terrain, restrained dust and more convincing window reflections. | Compare from indoors and outdoors. Retain sightlines and check performance on the densest wave. |
 
@@ -31,6 +31,10 @@ In the Pass 25 captures, Power Hall's yellow bands were brighter than the approa
 Open tests/preview_light.tscn with F6. Use Left and Right to change cameras, Space for power and M for lateral movement. The near Hunter starts 5 m away and the far Hunter in Power Hall starts 12 m away. Test whether the far Hunter's hands stay visible beside the turbine. Compare the lit pistol against the dark vent view and watch for lost detail in its white finish.
 
 The automated checks cover power changes, shadow settings, mesh reuse and contact placement. Godot Compatibility captures use software rendering. Assess frame times on Windows with the normal renderer before merging the wing lighting.
+
+## Pass 27 review
+
+Compare the same Watch Floor view during a reload and while aiming past the door. Look for glare on the Pip-9 jacket and check that the Bandrunner hood frames the target without catching distracting highlights. The preview cycles through both guns, a wall display and a door. Use Space to compare live and emergency light. Compare both sides of the moving door during a run. Check the six charge indicators after firing and the price after buying another door.
 
 ## Review routine
 

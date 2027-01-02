@@ -216,3 +216,17 @@ Run `godot --headless --import` before opening tests/preview_light.tscn. The lig
 ## Long Range gallery (pass 26B)
 
 Run `blender -b --factory-startup --python-exit-code 1 -P tools/blender/forge.py -- gallery` from the project root, then `godot --headless --import`. The origin sits on the underside of the balcony. The two trays share one frame mesh after station batching. Inspect Long Range in tests/preview_light.tscn with power off and on.
+
+## Service finishes (pass 27)
+
+The Pip-9, Bandrunner and bulkhead use their original editable Blender sources. Export with the commands below from the project root. The exporters run finish_masks.py on the in-memory copy before joining by material. Do not save that converted copy over the source.
+
+```sh
+blender -b tools/blender/pip9.blend --python-exit-code 1 -P tools/blender/export_asset.py
+blender -b tools/blender/Bandrunner.blend --python-exit-code 1 -P tools/blender/export_bandrunner.py
+blender -b tools/blender/bulkhead.blend --python-exit-code 1 -P tools/blender/export_asset.py
+godot --headless --import
+godot --headless --script tests/service.gd
+```
+
+UV0.x encodes the finish ID and whether the face came from a bevel modifier. UV0.y gives each original part a stable texture offset. Keep the class table in sync with service.gdshader when adding a paint. The material shader projects patina and scuffs in local space. The rack copy undoes the quarter-turn used by Outfitter so the markings stay in place.

@@ -11,6 +11,7 @@ const FIXTURE = preload("res://art/armory/luminaire.glb")
 # colors and its emission mask in UV. Repeated instances share the geometry.
 var meshes := {}
 var paints := {}
+var door_finish: ShaderMaterial
 
 func geometry(scene: PackedScene, joint: String) -> ArrayMesh:
 	var key := scene.resource_path+joint
@@ -36,9 +37,10 @@ func geometry(scene: PackedScene, joint: String) -> ArrayMesh:
 		var normal: PackedVector3Array = surface[Mesh.ARRAY_NORMAL]
 		vertices.append_array(piece.transform*pos)
 		normals.append_array(Transform3D(piece.basis,Vector3.ZERO)*normal)
+		var finish_uv = surface[Mesh.ARRAY_TEX_UV]
 		for i in pos.size():
 			colors.append(tint)
-			masks.append(mask)
+			masks.append(finish_uv[i] if scene==BULKHEAD else mask)
 		if surface[Mesh.ARRAY_INDEX]==null:
 			for i in pos.size(): indices.append(offset+i)
 		else:
@@ -65,7 +67,12 @@ func mount(parent: Node3D, scene: PackedScene, at: Vector3, tint: Color, joint:=
 		mat.set_shader_parameter("light_color",tint)
 		mat.set_shader_parameter("wear_map",preload("res://art/armory/scuffs.webp"))
 		paints[tint] = mat
-	part.material_override = paints[tint]
+	if scene==BULKHEAD:
+		if not door_finish:
+			door_finish = preload("res://service.gd").finish(tint,true)
+		part.material_override = door_finish
+	else:
+		part.material_override = paints[tint]
 	part.position = at
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(part)
