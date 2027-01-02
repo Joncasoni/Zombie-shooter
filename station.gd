@@ -435,6 +435,8 @@ func window(pos: Vector3,angle: float,w: float,h: float):
 	var pane := MeshInstance3D.new()
 	var glass := ShaderMaterial.new()
 	glass.shader = preload("res://glass.gdshader")
+	glass.set_shader_parameter("film",preload("res://art/armory/scuffs.webp"))
+	lighting.grid.append(func(on: bool): glass.set_shader_parameter("live",on))
 	var quad := QuadMesh.new()
 	quad.size = Vector2(w,h)
 	pane.mesh = quad

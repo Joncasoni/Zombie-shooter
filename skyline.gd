@@ -51,6 +51,7 @@ func build(station: Node3D, env: Environment):
 	ground.position.y = -0.15
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	station.add_child(ground)
+	horizon(station)
 	rng.seed = 619
 	scatter("Frame",32,255,51,39)
 	scatter("Frame",19,152,26,19)
@@ -106,3 +107,35 @@ func advance(dt: float, powered: bool):
 		var rig := arrays[i]
 		rig.get_node("Fork").rotation.y = yaw
 		rig.get_node("Dish").rotation = Vector3(elevation,yaw,0)
+
+# The south-east deck corner lies at radius 46.7. Keep even the closest
+# drift beyond it, with no new collision, particles or per-frame scripts.
+func horizon(station: Node3D):
+	var rim := preload("res://art/caldera.glb").instantiate()
+	rim.name = "Caldera"
+	station.add_child(rim)
+	var stone := ShaderMaterial.new()
+	stone.shader = preload("res://caldera.gdshader")
+	stone.set_shader_parameter("mineral",preload("res://art/cast.webp"))
+	var ledge := rim.get_child(0) as MeshInstance3D
+	ledge.material_override = stone
+	ledge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sheet := CylinderMesh.new()
+	sheet.top_radius = 53
+	sheet.bottom_radius = 53
+	sheet.height = 6
+	sheet.cap_top = false
+	sheet.cap_bottom = false
+	sheet.radial_segments = 96
+	sheet.rings = 1
+	var wind := ShaderMaterial.new()
+	wind.shader = preload("res://drift.gdshader")
+	wind.set_shader_parameter("billow",preload("res://art/cast.webp"))
+	wind.render_priority = -2
+	var drift := MeshInstance3D.new()
+	drift.name = "RimDust"
+	drift.mesh = sheet
+	drift.material_override = wind
+	drift.position.y = 2.8
+	drift.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	station.add_child(drift)

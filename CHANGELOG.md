@@ -1,5 +1,10 @@
 # Unreleased
 
+## Relay Nine pass 30
+
+- Added a stratified caldera beyond the station, low drifting dust and clearer glazing with simulated ceiling reflections that follow the power grid.
+- The F6 route preview now includes five more views of the planet, windows and exterior terrain.
+
 ## Relay Nine pass 29
 
 - Added strapped rescue packs above the Garrison bunks, copper induction arches in Power Hall and ceramic pressure seals on both faces of each airlock. The strips follow station power.

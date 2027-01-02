@@ -5,6 +5,11 @@ const VIEWS = [
 	[Vector3(0,.04,8.4),PI,.18],
 	[Vector3(-.5,.04,28),-PI/2,.14],
 	[Vector3(22,.04,27),0,.12],
+	[Vector3(21,.04,28),PI,.23],
+	[Vector3(27,.04,0),-PI/2,.16],
+	[Vector3(-27,.04,0),PI/2,.17],
+	[Vector3(1,.04,30),PI,.16],
+	[Vector3(28,.04,28),-PI/2,.08],
 ]
 var game
 var index := 0

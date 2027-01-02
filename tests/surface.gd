@@ -24,6 +24,22 @@ func run():
 		check(rig.get_node("Dish").mesh==sky.arrays[0].get_node("Dish").mesh,"shared antenna geometry")
 		var material = rig.get_node("Dish").mesh.surface_get_material(0)
 		check(material.albedo_color.r<0.3,"dark carbon frame")
+	var rim = s.get_node("Caldera")
+	var dust = s.get_node("RimDust")
+	check(rim.get_child(0).mesh.get_surface_count()==1,"continuous tiered rim")
+	check(rim.find_children("*","CollisionObject3D",true,false).is_empty(),"no terrain collision")
+	check(dust.mesh.bottom_radius>Vector2(32,34).length() and not dust.mesh.cap_top,"open sky over playable deck")
+	check(dust.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"dust casts no shadows")
+	var panes := []
+	for node in s.find_children("*","MeshInstance3D",true,false):
+		var mat = node.material_override
+		if mat is ShaderMaterial and mat.shader==preload("res://glass.gdshader"):
+			panes.append(mat)
+	check(panes.size()==7,"station glazing")
+	for on in [true,false]:
+		s.set_power(on)
+		for pane in panes:
+			check(pane.get_shader_parameter("live")==on,"window highlights follow grid")
 	var initial: Basis = sky.arrays[0].get_node("Dish").basis
 	s.advance(1.0)
 	check(initial.is_equal_approx(sky.arrays[0].get_node("Dish").basis),"idle without power")
