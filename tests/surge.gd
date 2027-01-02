@@ -37,6 +37,7 @@ func run():
 	g.station.set_doors(15)
 	p.position = g.Station.STATIONS[2]+Vector3.BACK
 	p.points = 950
+	p.offer = 4 # A gun fills slot two. A random Cyber Grenade would leave it empty.
 	p.buttons = g.USE
 	g.handle_gun(p,0.016)
 	check(p.slot==0 and p.points==950,"offline")

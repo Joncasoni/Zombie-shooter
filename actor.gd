@@ -582,6 +582,13 @@ func animate(dt: float, _speed: float):
 		stride_blend = clampf(distance/maxf(dt*CRAWL_SPEED,0.001),0,1)
 		cadence = 7.0
 	if enemy:
+		if not is_finite(last_facing):
+			# Stagger neighbors without consuming gameplay RNG.
+			step = fposmod(position.x*3.1+position.z*1.7,TAU)
+		if travel.length_squared()>0.85*0.85:
+			last_facing = INF
+			anchors.fill(Vector3.INF)
+			turn_lag = 0.0
 		cadence = 4.91 if species in [Species.SIPHON,Species.NEEDLEBACK] else 4.13
 	step = fmod(step+distance*cadence,TAU)
 	var sway := sin(step)*stride_blend
@@ -746,6 +753,37 @@ func ground_contact():
 		contact.position = Vector3(0,deck+0.014-position.y,0)
 		contact.scale = Vector3(width,1.0,width*0.83)
 
+const Brace = preload("res://art/creatures/brace.gd")
+var last_facing := INF
+var turn_lag := 0.0
+var anchors: Array[Vector3] = [Vector3.INF,Vector3.INF]
+var brace_frame := 0.0
+
+func brace_angle(joint: int) -> Vector3:
+	if brace_frame<=0:
+		return Vector3.ZERO
+	var clip: Array = Brace.CLIPS[species]
+	var index := floori(brace_frame)
+	return clip[index][joint].lerp(clip[mini(index+1,Brace.END)][joint],brace_frame-index)
+
+func update_balance(dt: float, entry: bool, elapsed: float, heavy: bool):
+	# Only lag the mesh. The host's facing still defines the sting cone.
+	if is_finite(last_facing):
+		turn_lag += angle_difference(rotation.y,last_facing)
+	last_facing = rotation.y
+	turn_lag = clampf(turn_lag,-0.64,0.64)*exp(-dt*(8.0 if heavy else 13.0))
+	brace_frame = 0.0
+	if entry:
+		turn_lag = 0.0
+		return
+	if elapsed<0:
+		var window := STING_WINDUP if tail else 0.38
+		brace_frame = Brace.END*clampf(1.0+elapsed/window,0,1)
+	elif cooldown>0 and cooldown<0.42 and not tail:
+		brace_frame = Brace.END*(1.0-cooldown/0.42)
+	if elapsed<0.18:
+		turn_lag = 0.0
+
 func animate_alien(dt: float, pulse: float):
 	ground_contact()
 	var entry := entry_vent>=0
@@ -764,6 +802,7 @@ func animate_alien(dt: float, pulse: float):
 	var plant := absf(cos(step))*stride_blend
 	var breath := pulse*0.018
 	var elapsed := STRIKE_INTERVAL-cooldown
+	update_balance(dt,entry,elapsed,heavy)
 	# An initial rake, then a visible windup before the next contact.
 	var duration := 0.57 if heavy else (0.29 if swift else 0.42)
 	var strike := 1.0-smoothstep(0.015,duration,elapsed) if elapsed>=0 else 0.0
@@ -789,13 +828,23 @@ func animate_alien(dt: float, pulse: float):
 		pitch_angle = (-0.055 if heavy else (-0.28 if swift else -0.12))+breath
 		pitch_angle -= stride_blend*(0.10 if swift else 0.055)
 		twist = arc*(0.09 if heavy else 0.19)
-	model.rotation = Vector3(pitch_angle,twist,bank)+hit_pose[0]
+	var load_weight := sin(PI*brace_frame/Brace.END)*(1.0-stride_blend)
+	var lean := turn_lag*(0.26 if heavy else 0.40)
+	model.rotation = Vector3(pitch_angle,twist+turn_lag,bank+lean)+hit_pose[0]+brace_angle(0)*(1.0-stride_blend)
 	if authored:
 		model.rotation += joint_angle(0)
 	var hips := HIP+Vector3(-bank*0.47,(plant-0.94*stride_blend)*(0.094 if heavy else 0.085)-0.052*strike,0)
 	if authored:
 		hips.x = weight*(0.06 if heavy else 0.035)
 		hips.y -= 0.048*coil
+	hips.x -= 0.25*lean
+	hips.y -= 0.075*absf(turn_lag)+load_weight*(0.11 if tail else 0.055)
+	hips.z += 0.08*load_weight
+	# Absorb a hit through the knees as the chest recoils. Scale from
+	# the blended pose so automatic fire cannot accumulate displacement.
+	if hit_age<1.0:
+		var sink := minf(hit_pose[0].length(),0.45)*(0.10 if heavy else 0.17)
+		hips += Vector3(-hit_pose[0].z*0.11,-sink,sink*0.65)
 	if entry:
 		var emerge := smoothstep(0.0,Breach.PLANT,frame)
 		var face := Basis(Vector3.UP,angle_difference(rotation.y,entry_yaw))
@@ -815,7 +864,8 @@ func animate_alien(dt: float, pulse: float):
 		skull.rotation += entry_angle(5,frame)
 		if tail:
 			tail.rotation.x += 0.82*(1.0-smoothstep(2,15,frame))
-	skull.rotation += hit_pose[5]
+	skull.rotation += hit_pose[5]+brace_angle(5)*(1.0-stride_blend)
+	skull.rotation -= Vector3(0,turn_lag*0.85,lean*0.65)
 	brood_material.set_shader_parameter("flare",0.1*pulse+0.57*coil)
 	skull.position.z = -0.18-(0.22 if swift else 0.08)*strike
 	for i in 2:
@@ -841,8 +891,8 @@ func animate_alien(dt: float, pulse: float):
 		if entry:
 			arms[i].rotation += entry_angle(1+i,frame)
 			forearms[i].rotation += entry_angle(3+i,frame)
-		arms[i].rotation += hit_pose[1+i]
-		forearms[i].rotation += hit_pose[3+i]
+		arms[i].rotation += hit_pose[1+i]+brace_angle(1+i)*(1.0-stride_blend)
+		forearms[i].rotation += hit_pose[3+i]+brace_angle(3+i)*(1.0-stride_blend)
 
 const Falls = preload("res://art/creatures/falls.gd")
 const Reversals = preload("res://art/creatures/reversals.gd")
@@ -1118,15 +1168,31 @@ func specialize(kind: int):
 	for part_mesh in rig.find_children("*","MeshInstance3D"):
 		part_mesh.material_override = brood_material
 
-# Solve the two leg segments in the actor's sagittal plane. Offset the bind
+# Roll the leg plane toward the support ankle. Offset the bind
 # angles so the sole stays level even as the chest pitches into a strike.
 func place_foot(i: int, swing: float, lift: float):
 	var thigh := legs[i]
 	var calf := shins[i]
 	var hip := model.transform*thigh.position
 	var stride := 0.32 if species in [Species.SIPHON,Species.NEEDLEBACK] else 0.38
-	var forward := hip.z+stride*swing
+	# Hold the support ankle in world space until toe-off. Release on a
+	# stop, vent exit or an unreachable step instead of stretching a limb.
+	var offset := Vector3(0,0,-hip.z-stride*swing)
+	if lift>0.001 or stride_blend<0.72 or entry_vent>=0:
+		anchors[i] = Vector3.INF
+	else:
+		if not anchors[i].is_finite():
+			anchors[i] = transform*(hip+offset)
+		var planted := transform.inverse()*anchors[i]-hip
+		planted.y = 0
+		if absf(planted.x)>0.24 or absf(planted.z)>stride+0.085:
+			anchors[i] = Vector3.INF
+		else:
+			offset = planted
+	var forward := -offset.z
 	var drop := hip.y-0.083-lift*(0.105 if species in [Species.WARDEN,Species.ORACLE] else 0.155)
+	var roll := atan2(offset.x,drop)
+	drop = Vector2(offset.x,drop).length()
 	var reach := clampf(Vector2(forward,drop).length(),0.36,0.85)
 	const UPPER := 0.37643
 	const LOWER := 0.47675
@@ -1134,6 +1200,6 @@ func place_foot(i: int, swing: float, lift: float):
 	var angle := atan2(forward,drop)+atan2(LOWER*sin(bend),UPPER+LOWER*cos(bend))
 	var upper_rotation := angle-atan2(0.203,0.317)
 	var lower_rotation := angle-bend+atan2(0.163,0.448)
-	thigh.basis = model.basis.inverse()*Basis(Vector3.RIGHT,upper_rotation)
+	thigh.basis = model.basis.inverse()*Basis(Vector3.BACK,roll)*Basis(Vector3.RIGHT,upper_rotation)
 	calf.rotation.x = lower_rotation-upper_rotation
-	feet[i].rotation.x = -lower_rotation-0.34*lift
+	feet[i].basis = Basis(Vector3.RIGHT,-lower_rotation)*Basis(Vector3.BACK,-roll)*Basis(Vector3.RIGHT,-0.34*lift)

@@ -1,6 +1,6 @@
 # Relay Nine art direction
 
-January 2027 · Lighting pilot
+January 2027 · Alien movement
 
 The test scene in tests/preview_falls.tscn puts the five species under one set of lights. This is useful for silhouette and movement checks. A staged lineup cannot tell us whether a player can read a full wave. Repeat the comparison during combat before signing off on lighting.
 
@@ -17,10 +17,10 @@ These are visual references for original work. Keep Relay Nine's extraterrestria
 | Pass | Work | How to judge it |
 | --- | --- | --- |
 | 25 · Approved | Directional deaths, five additional Blender clips and short-lived residue | Fire from opposite sides. Bodies should react differently, stop blocking immediately and leave the floor clear of lasting clutter. |
-| 26 · Pilot approved | Relight the Watch Floor and Power Hall as a pilot. Group the lights, reduce competing trim, add contact shading near feet and vents. | Compare identical views before and after with power on and off. Track a Hunter's hands at 5 and 12 meters. Verify that an unpowered exit is still legible. |
-| 26B · Reviewed | Extend the approved lighting to six wings and the upper gallery. | Inspect all 10 preview cameras with power off and on. Compare frame times in the busiest room on Windows. |
-| 27 · Test | Differentiate ceramic, rubber and metal on the pistol, Bandrunner and one doorway. Add roughness variation, wear around handles and grime in recesses. | Inspect at normal field of view and during reloads. Keep details that survive movement. |
-| 28 · Next | Improve alien weight and attack readability with planted turns, upper-body anticipation and clearer group spacing in animation. | Record a mixed wave and a Needleback rush in grayscale. Check that players can read attack starts without changing damage timing. |
+| 26 · Approved | Relight the Watch Floor and Power Hall as a pilot. Group the lights, reduce competing trim, add contact shading near feet and vents. | Compare identical views before and after with power on and off. Track a Hunter's hands at 5 and 12 meters. Verify that an unpowered exit is still legible. |
+| 26B · Approved | Extend the approved lighting to six wings and the upper gallery. | Inspect all 10 preview cameras with power off and on. Compare frame times in the busiest room on Windows. |
+| 27 · Approved | Differentiate ceramic, rubber and metal on the pistol, Bandrunner and one doorway. Add roughness variation, wear around handles and grime in recesses. | Inspect at normal field of view and during reloads. Keep details that survive movement. |
+| 28 · Test | Improve alien weight and attack readability with planted turns, upper-body anticipation and clearer group spacing in animation. | Record a mixed wave and a Needleback rush in grayscale. Check that players can read attack starts without changing damage timing. |
 | 29 | Give Garrison, Power Hall and the airlock distinct silhouettes, equipment and wear patterns. | Sprint a loop without relying on room names. Keep door, switch, vent and pickup locations fixed. |
 | 30 | Add exterior depth through distant terrain, restrained dust and more convincing window reflections. | Compare from indoors and outdoors. Retain sightlines and check performance on the densest wave. |
 
@@ -35,6 +35,10 @@ The automated checks cover power changes, shadow settings, mesh reuse and contac
 ## Pass 27 review
 
 Compare the same Watch Floor view during a reload and while aiming past the door. Look for glare on the Pip-9 jacket and check that the Bandrunner hood frames the target without catching distracting highlights. The preview cycles through both guns, a wall display and a door. Use Space to compare live and emergency light. Compare both sides of the moving door during a run. Check the six charge indicators after firing and the price after buying another door.
+
+## After Pass 30
+
+Review a full survival loop with friends before choosing the next roadmap. Compare combat clarity, room navigation and performance against the remaining frustrations in progression, weapon balance and co-op play. Recommend mechanics or visuals as the next priority and explain which playtest observations support the choice.
 
 ## Review routine
 

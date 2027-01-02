@@ -1,5 +1,11 @@
 # Unreleased
 
+## Relay Nine pass 28
+
+- Aliens plant their feet through turns, lean into direction changes and flex their knees under impacts. Neighboring spawns begin on different strides.
+- Five additive poses from Blender emphasize existing melee windups, including the Needleback crouch before a sting. Damage timing, collision, paths and networking stay unchanged.
+- Run tests/preview_balance.tscn with F6 for a staged mixed pursuit and Needleback rush. Run godot --headless --script tests/balance.gd for ankle drift, pivot, contact, hit and teleport checks.
+
 ## Relay Nine pass 27
 
 - Pip-9 and Bandrunner now distinguish brushed metal, grippy rubber and worn ceramic or paint. The same finishes appear on the wall rack and the weapons carried by other players.
