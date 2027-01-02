@@ -33,6 +33,11 @@ var direction: Vector3
 var damage: float
 var pistol: bool
 var pvp := false
+var evolved := false
+var charged := false
+var pierced: Array[RID] = []
+var initial_power := 0.0
+const EvoFX = preload("res://evo_fx.gd")
 var weapon_id: int
 var number: int
 var travelled := 0.0
@@ -82,7 +87,8 @@ func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: 
 	primary = main
 	offset = muzzle
 	position = start+muzzle
-	color = COLORS[gun]
+	var enhanced := evolved and not pvp and gun<EvoFX.TINT.size()
+	color = EvoFX.TINT[gun] if enhanced else COLORS[gun]
 	add_child(streak)
 	look_at(position+direction,Vector3.UP)
 	rod(streak,Vector3(0.042,0.042,0.49),Color.WHITE,1)
@@ -95,6 +101,8 @@ func launch(owner_actor: CharacterBody3D, start: Vector3, ray: Vector3, muzzle: 
 		rod(streak,Vector3(0.087,0.087,0.55),Color("ffba55"),0.88)
 	elif gun==Actor.BOW:
 		streak.scale = Vector3(0.5,0.5,1.25)
+	if enhanced:
+		EvoFX.decorate(streak,gun,main)
 	# Grow the luminous envelope after it clears the barrel. Full scale at
 	# spawn would put the back of the cannon bolt inside the camera.
 	flight_scale = streak.scale
@@ -137,6 +145,8 @@ func step(dt: float) -> Dictionary:
 		end.y -= 0.5*ARROW_GRAVITY*age*age
 		look_at(position+(end-start),Vector3.UP)
 	var q := PhysicsRayQueryParameters3D.create(start,end,3 if pvp else 5)
+	if not pierced.is_empty():
+		q.exclude = pierced
 	if pvp and is_instance_valid(shooter):
 		q.exclude = [shooter.get_rid()]
 	var result := get_world_3d().direct_space_state.intersect_ray(q)
@@ -159,7 +169,14 @@ func step(dt: float) -> Dictionary:
 		wake.global_basis = Basis.looking_at(tangent,up_axis).rotated(tangent.normalized(),age*12.0).scaled_local(Vector3(width,width,tangent.length()))
 	if not result.is_empty():
 		# Apply once before the host resolves headshots and rounds damage.
-		damage *= range_factor(weapon_id,origin.distance_to(result.position))
+		if pierced.is_empty():
+			initial_power = damage
+		damage = initial_power*range_factor(weapon_id,origin.distance_to(result.position))
+		if evolved and weapon_id==4 and result.collider is Actor and pierced.size()<3:
+			pierced.append(result.rid)
+			travelled = origin.distance_to(result.position)
+			position = result.position
+			return result
 		wake.hide()
 		position = result.position+result.normal*0.04
 		faded = true

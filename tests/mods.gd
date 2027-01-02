@@ -37,8 +37,13 @@ func run():
 				check(p.mods[0].count(newest)==1,"no duplicates")
 				check(p.magazines[0]==3+p.max_magazine()-Actor.GUNS[gun][2],"only fill extra magazine space")
 				check(p.reserves[0]==7+p.max_reserve()-Actor.GUNS[gun][6],"only fill extra reserves")
+			p.points = 7499
+			check(p.mod_price()==7500 and not p.modify_weapon() and p.points==7499,"evolution cost")
+			p.points += 1
+			check(p.modify_weapon() and p.points==0 and p.is_evolved(),"evolution purchased")
 			p.points = 10000
 			check(not p.modify_weapon() and p.points==10000 and p.mods[0].size()==3,"cap does not charge")
+			p.evolved[0] = false
 	check(seen.size()==5,"all five mods available")
 	p.guns = [1,2]
 	p.mods = [[Actor.Mod.MAGAZINE,Actor.Mod.RESERVE,Actor.Mod.RELOAD],[Actor.Mod.DAMAGE,Actor.Mod.RATE]]
@@ -94,7 +99,7 @@ func run():
 	game.handle_gun(p,0.016)
 	game.handle_gun(p,0.016)
 	game.view.update_display(p,0.01)
-	check("FULLY MODIFIED" in game.view.prompt.text and p.points==0,"bench shows cap")
+	check("Supernova" in game.view.prompt.text and "7500" in game.view.prompt.text and p.points==0,"bench shows cap")
 	game.leave()
 	game.feedback.menu_music.stop()
 	game.feedback.map_music.stop()

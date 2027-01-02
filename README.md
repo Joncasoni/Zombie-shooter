@@ -98,6 +98,23 @@ Each player can take a free suit from either locker. The suit lasts through deat
 
 Use the Workshop bench with a gun equipped to install one random improvement for 2,500, then 3,500, then 4,500 points per gun. Each copy can gain three different effects from damage, fire rate, reload speed, magazine size and reserve capacity. Revives preserve upgrades. Replacing a weapon or bleeding out removes its upgrades.
 
+At three mods the bench offers a fixed evolution for another 7,500 points (18,000 total). Each gun keeps all three mods. Evolutions are exclusive to Survival. Use the same build on every LAN machine.
+
+| Gun | Evolution | Effect |
+| --- | --- | --- |
+| Pip-9 | Supernova | 45 splash damage within 2 m, including wall impacts |
+| Bandrunner | Arc Runner | Jumps to three more targets within 4 m per hop for 32, 22 and 14 damage |
+| Hatchjaw | Hellfire | 22 damage every half second for 3 seconds. Additional pellets refresh the burn |
+| Chattercoil | Overdrive | Sustained fire ramps up to 35% faster after ten shots |
+| Fartrace | Railbreaker | Pierces up to four aliens, with distance falloff per target |
+| Sunmaul | Solar Collapse | Kills explode for 180 damage within 3 m. Explosion kills continue the chain |
+| Gridhammer | Thunder Siege | Every 15th shot delivers 95 damage and a 1.2-second stun within 4 m |
+| Null Choir | Event Horizon | Every 25th shot pulls aliens within 5 m for 2 seconds, then deals 400 damage |
+
+The Oracle resists stuns and pulls. Secondary effects respect walls. Charge belongs to each individual copy, even across weapon swaps and reloads.
+
+**Practice** — Open `tests/preview_evolutions.tscn` in Godot and press F6. Number keys 1–8 equip the guns in table order. Swap between the evolution and its ordinary counterpart with identical mods. This scene starts on round 12 with doors open and a pressure suit.
+
 Restore the grid in Power Hall, enter Garrison and head through its north door to Aegis Foundry. The shield station beneath the suspended ring charges 1,000 points per shield. It supplies 50 points of protection before health takes damage. After four seconds without a hit it restores 10 shield points per second. Going down removes the emitter immediately. Buy it again after a rescue or respawn.
 
 Only unlocked sectors spawn attackers. The station has 14 air returns. Red strobes warn that a breach is underway. Once the attacker gets out, hold interact nearby to restore up to three panels. Each panel slows the next breach by 0.62 s. The first six panels per player per round award 10 points each. Further repairs still delay enemies.

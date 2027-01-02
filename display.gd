@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const Actor = preload("res://actor.gd")
+const EvolutionVisual = preload("res://evolution_visual.gd")
 const Controls = preload("res://controls.gd")
 var controls := Controls.new()
 var heading := VBoxContainer.new()
@@ -64,6 +65,7 @@ var plume: MeshInstance3D
 var flash: OmniLight3D
 var current := -1
 var current_tier := -1
+var evolution_glow: StandardMaterial3D
 var driven := false
 var last_shot := 0
 var last_hit := 0
@@ -162,12 +164,14 @@ func setup(session):
 	ammo.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	ammo.position += Vector2(-289,20)
 	ammo.size.x = 264
+	ammo.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	text(reserve,hud,"",16)
 	plate(reserve,Color("758c99"))
 	reserve.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	reserve.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	reserve.position += Vector2(-289,90)
 	reserve.size.x = 264
+	reserve.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	text(equipment,hud,"",15)
 	plate(equipment,Color("53deff"))
 	equipment.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -481,11 +485,14 @@ func perspective(mine: Actor) -> Actor:
 		watching = alive[(alive.find(watching)+1)%alive.size()]
 	return game.players[watching]
 
+func mod_progress(p: Actor, index: int) -> int:
+	return p.mods[index].size()+int(not game.gun_game and p.is_evolved(index))
+
 func attach(p: Actor):
 	watching = 0
 	swap_held = false
 	previous_focus = 0
-	mod_counts = [p.mods[0].size(),p.mods[1].size()]
+	mod_counts = [mod_progress(p,0),mod_progress(p,1)]
 	mod_notice_time = 0.0
 	camera = Camera3D.new()
 	camera.near = 0.025
@@ -513,6 +520,7 @@ func equip(p: Actor):
 		weapon.queue_free()
 	current = p.weapon
 	current_tier = p.tier
+	evolution_glow = null
 	knife.use_arena_sword(current==Actor.SWORD)
 	if current==Actor.SWORD:
 		weapon = null
@@ -522,6 +530,8 @@ func equip(p: Actor):
 	weapon.position = Vector3(0.21,-0.215,-0.385)
 	camera.add_child(weapon)
 	weapon.build(current,current_tier if current else 0)
+	if not game.gun_game and p.is_evolved():
+		evolution_glow = EvolutionVisual.mount(weapon,current)
 	hands = Hands.new(weapon,current)
 	flash.light_color = Armory.Plasma.COLORS[current]
 	plume = Discharge.part(weapon,Discharge.SHAPE[current],flash.light_color)
@@ -637,10 +647,11 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		last_hit = p.hit
 		kick = 0
 		marker = 0
-		mod_counts = [p.mods[0].size(),p.mods[1].size()]
+		mod_counts = [mod_progress(p,0),mod_progress(p,1)]
 		mod_notice_time = 0
 	rescue_markers(p)
-	if current!=p.weapon or current_tier!=p.tier:
+	var evolved: bool = not game.gun_game and p.is_evolved()
+	if current!=p.weapon or current_tier!=p.tier or evolved!=(evolution_glow!=null):
 		equip(p)
 	var fired := last_shot!=p.shots
 	if fired:
@@ -672,6 +683,8 @@ func update_display(p: Actor,dt: float,spectating:=false):
 	reticle.visible = focus<0.1 and p.hp>0
 	if current!=Actor.SWORD:
 		weapon.visible = focus<0.6 and p.hp>0 and p.blade_time<0.5 and not p.sword_active
+		if evolution_glow:
+			evolution_glow.emission_energy_multiplier = 0.85 + 2.4*kick
 		weapon.show_charge(1.0 if p.infinite_time>0 else float(p.magazines[p.slot])/p.max_magazine(),kick)
 		var dest := Vector3(0,-Hands.SIGHT[current],-0.31) if ads else Vector3(0.21,-0.215,-0.385)
 		dest.y -= focus*0.7
@@ -745,10 +758,14 @@ func update_display(p: Actor,dt: float,spectating:=false):
 	# Compare both slots so a swap on the purchase tick still reports the upgrade.
 	mod_notice_time = maxf(0.0,mod_notice_time-dt)
 	for i in 2:
-		if p.mods[i].size()>mod_counts[i]:
-			mod_notice = "%s    /    %s"%[Actor.GUNS[p.guns[i]][0],Actor.MOD_DETAILS[p.mods[i].back()]]
+		var progress := mod_progress(p,i)
+		if progress>mod_counts[i]:
+			if progress>Actor.MOD_LIMIT:
+				mod_notice = "%s    /    %s"%[p.evolution_name(i),EvolutionVisual.EFFECTS[p.guns[i]]]
+			else:
+				mod_notice = "%s    /    %s"%[Actor.GUNS[p.guns[i]][0],Actor.MOD_DETAILS[p.mods[i].back()]]
 			mod_notice_time = 3.0
-		mod_counts[i] = p.mods[i].size()
+		mod_counts[i] = progress
 	if mod_notice_time>0:
 		if not bonus.text.is_empty():
 			bonus.text += "\n"
@@ -756,6 +773,9 @@ func update_display(p: Actor,dt: float,spectating:=false):
 	bonus.visible = p.hp>0 and not bonus.text.is_empty()
 	ammo.text = "%d    %s    %s\n%s"%[p.slot+1,Actor.WEAPONS[current][0],Actor.TIERS[p.tier],rounds]
 	ammo.modulate = Actor.TINTS[p.tier] if current else Color.WHITE
+	if evolved:
+		ammo.text = "%d    %s\n%s"%[p.slot+1,p.evolution_name(),rounds]
+		ammo.modulate = Armory.Plasma.COLORS[current]
 	reserve.position.y = 90
 	if not p.mods[p.slot].is_empty() and p.sword_time<=0:
 		var tags := PackedStringArray()
@@ -764,13 +784,16 @@ func update_display(p: Actor,dt: float,spectating:=false):
 		ammo.text += "\n"+"  •  ".join(tags)
 		reserve.position.y = 118
 	if p.sword_time>0:
-		ammo.text = "PLASMA SWORD\nReturns to "+Actor.WEAPONS[current][0]
+		ammo.text = "PLASMA SWORD\nReturns to "+(p.evolution_name() if evolved else Actor.WEAPONS[current][0])
 		ammo.modulate = Color("83eaff")
 	reserve.text = "%d    EMPTY"%[other+1]
 	reserve.modulate = Color("b1c1ce")
 	if p.guns[other]>=0:
 		reserve.text = "[%s]    %d    %s    %d/%d"%[controls.label_for("swap",driven),other+1,Actor.GUNS[p.guns[other]][0],p.magazines[other],p.reserves[other]]
 		reserve.modulate = Actor.TINTS[Actor.RARITY[p.guns[other]]]
+		if not game.gun_game and p.is_evolved(other):
+			reserve.text = "[%s]  %s  %d/%d"%[controls.label_for("swap",driven),p.evolution_name(other),p.magazines[other],p.reserves[other]]
+			reserve.modulate = Armory.Plasma.COLORS[p.guns[other]]
 	equipment.visible = p.grenades>=0 and not p.dead
 	if equipment.visible:
 		equipment.position.y = reserve.position.y+40
@@ -854,11 +877,15 @@ func update_display(p: Actor,dt: float,spectating:=false):
 	elif game.station.at_bench(p.position):
 		if p.sword_time>0:
 			prompt.text = "MOD BENCH   /   Wait for your gun to return"
+		elif evolved:
+			prompt.text = "%s   /   EVOLVED\n%s"%[p.evolution_name(),EvolutionVisual.EFFECTS[current]]
+			prompt.modulate = Armory.Plasma.COLORS[current]
 		elif p.mods[p.slot].size()>=Actor.MOD_LIMIT:
-			prompt.text = "%s   /   FULLY MODIFIED   •   3/3"%Actor.WEAPONS[current][0]
+			prompt.text = key+"Evolve into %s    •    %d PTS\n%s"%[p.evolution_name(),Actor.EVOLUTION_COST,EvolutionVisual.EFFECTS[current]]
+			prompt.modulate = Color.SALMON if p.points<Actor.EVOLUTION_COST else Color.AQUAMARINE
 		else:
 			prompt.text = key+"Random mod for %s    •    %d PTS"%[Actor.WEAPONS[current][0],p.mod_price()]
-			prompt.text += "\n%d/3 installed    /    No duplicate mods"%p.mods[p.slot].size()
+			prompt.text += "\n%d/3 installed    /    Evolution unlocks at 3/3"%p.mods[p.slot].size()
 			prompt.modulate = Color.SALMON if p.points<p.mod_price() else Color.AQUAMARINE
 	elif game.station.at_shields(p.position):
 		if p.shield>=0:

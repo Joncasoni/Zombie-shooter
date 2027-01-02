@@ -107,6 +107,25 @@ const MOD_LIMIT := 3
 const MOD_TAGS := ["DMG", "RPM", "RLD", "MAG", "RES"]
 const MOD_DETAILS := ["+30% damage", "+20% fire rate", "−25% reload time", "+40% magazine capacity", "+50% reserve capacity"]
 var mods := [[],[]]
+const EVOLUTION_COST := 7500
+const EVOLUTION_NAMES := ["Supernova","Arc Runner","Hellfire","Overdrive","Railbreaker","Solar Collapse","Thunder Siege","Event Horizon"]
+var evolved := [false,false]
+var evo_charge := [0,0]
+var spin := 0
+var stunned := 0.0
+
+func evolution_name(index: int = slot) -> String:
+	return EVOLUTION_NAMES[guns[index]] if guns[index]>=0 and guns[index]<GUNS.size() else ""
+
+func is_evolved(index: int = slot) -> bool:
+	return evolved[index] and not evolution_name(index).is_empty()
+
+# Count trigger pulls on the host, independently of pellet count, swaps and reloads.
+func charged_shot() -> bool:
+	if not is_evolved() or weapon not in [6,7]:
+		return false
+	evo_charge[slot] = (evo_charge[slot]+1) % (15 if weapon==6 else 25)
+	return evo_charge[slot]==0
 var magazines := [GUNS[0][2],0]
 var reserves := [GUNS[0][6],0]
 var tiers: Array:
@@ -195,6 +214,9 @@ func bleed_out():
 	slot = 0
 	guns = [0,EMPTY]
 	mods = [[],[]]
+	evolved = [false,false]
+	evo_charge = [0,0]
+	spin = 0
 	magazines = [GUNS[0][2],0]
 	reserves = [GUNS[0][6],0]
 	infinite_time = 0
@@ -279,6 +301,9 @@ func buy(which: int):
 		slot = 1
 	guns[slot] = offer if which == 2 else which+1
 	mods[slot] = []
+	evolved[slot] = false
+	evo_charge[slot] = 0
+	spin = 0
 	magazines[slot] = max_magazine()
 	reserves[slot] = max_reserve()
 	reload_time = 0
@@ -312,14 +337,21 @@ func reload_duration() -> float:
 	return WEAPONS[weapon][4]*(0.75 if Mod.RELOAD in mods[slot] else 1.0)
 
 func fire_interval() -> float:
-	return WEAPONS[weapon][3]/(1.2 if Mod.RATE in mods[slot] else 1.0)
+	var boost := 1.0+spin*0.035 if weapon==3 and is_evolved() else 1.0
+	return WEAPONS[weapon][3]/boost/(1.2 if Mod.RATE in mods[slot] else 1.0)
 
 func mod_price() -> int:
+	if mods[slot].size()==MOD_LIMIT:
+		return EVOLUTION_COST
 	return 2500+1000*mods[slot].size()
 
 func modify_weapon() -> bool:
-	if hp<=0 or sword_time>0 or weapon==EMPTY or mods[slot].size()>=MOD_LIMIT or points<mod_price():
+	if hp<=0 or sword_time>0 or evolution_name().is_empty() or is_evolved() or points<mod_price():
 		return false
+	if mods[slot].size()==MOD_LIMIT:
+		points -= EVOLUTION_COST
+		evolved[slot] = true
+		return true
 	var available := Mod.values()
 	for installed in mods[slot]:
 		available.erase(installed)
@@ -337,6 +369,7 @@ func modify_weapon() -> bool:
 func swap_guns():
 	if guns[1-slot]==EMPTY:
 		return
+	spin = 0
 	slot = 1-slot
 	cooldown = 0.24
 	reload_time = 0
@@ -1054,7 +1087,7 @@ func walk(dt: float):
 	move_and_slide()
 
 func pack() -> Array:
-	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time,max_ammo_notice,shield,shield_delay,bleed_left,revive_progress,dead,rescuer_id,mods,suited,grenades]
+	return [position,rotation.y,hp,points,kills,slot,guns,magazines,tiers,offer,quality,shots,hit,reload_time,hurt,patches,patch_time,blade_time,stamina,eye,slide_left,slide_dir,recovery,exhausted,crouched,sprinting,reserves,refills,infinite_time,sword_time,max_ammo_notice,shield,shield_delay,bleed_left,revive_progress,dead,rescuer_id,mods,suited,grenades,evolved,evo_charge]
 
 func unpack(s: Array):
 	target = s[0]
@@ -1095,6 +1128,8 @@ func unpack(s: Array):
 	mods = s[37]
 	suited = s[38]
 	grenades = s[39] if s.size()>39 and s[39] is int else -1
+	evolved = s[40] if s.size()>40 and s[40] is Array else [false,false]
+	evo_charge = s[41] if s.size()>41 and s[41] is Array else [0,0]
 	collision_layer = 0 if dead else 2
 
 var skull: Node3D

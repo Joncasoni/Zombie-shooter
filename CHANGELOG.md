@@ -1,5 +1,11 @@
 # Unreleased
 
+## Pass 32 · Weapon evolutions
+
+- Added a final Workshop purchase for each Survival gun, with new Blender receiver kits, projectiles, HUD names and effects. Firing sounds are unchanged pending selection.
+- Added a practice scene and solo and LAN regression tests. Host and guests should use the same revision.
+- Recorded the proposed next map in MAP_02.md.
+
 ## Pass 31 · Mixed waves
 
 - Spread Siphons and Wardens through selected regular survival rounds from round 6. Hunter-only breaks, Surge encounters, Needleback rushes, Oracle fights and Max Ammo timing are preserved.

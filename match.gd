@@ -109,7 +109,18 @@ func arena_damage(p: Actor, victim: Actor, damage: int, demote: bool, source_sta
 	else:
 		equip_stage(p,p.weapon+1)
 
+var evolutions := preload("res://evolution.gd").new()
+var evolution_root := Node3D.new()
+
+@rpc("authority","call_remote","unreliable",3)
+func evolution_fx(gun: int, at: Vector3, end: Vector3):
+	if active and not gun_game:
+		preload("res://evo_fx.gd").burst(evolution_root,gun,at,end)
+
 func reset_station():
+	evolutions.clear()
+	for effect in evolution_root.get_children():
+		effect.queue_free()
 	gun_game = false
 	bots.clear()
 	station.arena_layout(false)
@@ -160,6 +171,7 @@ var send_timer := 0.0
 var input_age := {}
 
 func _ready():
+	add_child(evolution_root)
 	add_child(social)
 	add_child(bolts)
 	add_child(cyber)
@@ -517,6 +529,8 @@ func _physics_process(dt: float):
 	station.show_vents(seals,pressure,dt)
 	if not finished:
 		advance_bolts(dt)
+		if multiplayer.is_server() and not gun_game:
+			evolutions.advance(self,dt)
 		cyber.advance(self,dt)
 		if waiting and multiplayer.is_server() and not view.overlay.visible:
 			if view.controls.down("launch"):
@@ -703,6 +717,8 @@ func simulate(dt: float):
 		next_wave()
 
 func handle_gun(p: Actor,dt: float):
+	if not (p.buttons & FIRE) or p.reload_time>0 or p.sword_time>0:
+		p.spin = 0
 	p.recharge(dt)
 	p.throw_delay = maxf(0,p.throw_delay-dt)
 	p.infinite_time = maxf(0.0,p.infinite_time-dt)
@@ -797,18 +813,24 @@ func shoot(p: Actor,spec: Array):
 		rays.append(direction * Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1))
 	var muzzle := direction*Vector3(0 if p.buttons&AIM else 0.16,-0.12,-0.52)
 	var power: float = spec[1]*(1.3 if Actor.Mod.DAMAGE in p.mods[p.slot] else 1.0)
-	launch_bolts(p,start,rays,muzzle,p.weapon,power)
+	var upgraded := not gun_game and p.is_evolved()
+	if upgraded and p.weapon==3:
+		p.spin = mini(10,p.spin+1)
+	var charged := upgraded and p.charged_shot()
+	launch_bolts(p,start,rays,muzzle,p.weapon,power,upgraded,charged)
 	if online and multiplayer.get_peers().size():
-		trace.rpc(players.find_key(p),start,rays,muzzle,p.weapon)
+		trace.rpc(players.find_key(p),start,rays,muzzle,p.weapon,upgraded,charged)
 
 @rpc("authority","call_remote","unreliable",3)
-func trace(id: int,start: Vector3,rays: PackedVector3Array,muzzle: Vector3,gun: int):
+func trace(id: int,start: Vector3,rays: PackedVector3Array,muzzle: Vector3,gun: int,upgraded: bool,charged: bool):
 	if active and players.has(id):
-		launch_bolts(players[id],start,rays,muzzle,gun,0)
+		launch_bolts(players[id],start,rays,muzzle,gun,0,upgraded,charged)
 
-func launch_bolts(p: Actor,start: Vector3,rays: PackedVector3Array,muzzle: Vector3,gun: int,power: float):
+func launch_bolts(p: Actor,start: Vector3,rays: PackedVector3Array,muzzle: Vector3,gun: int,power: float,upgraded := false,charged := false):
 	for i in rays.size():
 		var bolt := Plasma.new()
+		bolt.evolved = upgraded
+		bolt.charged = charged
 		bolt.pvp = gun_game
 		bolts.add_child(bolt)
 		bolt.launch(p,start,rays[i],muzzle,gun,power,p.shots,i==0)
@@ -846,6 +868,8 @@ func advance_bolts(dt: float):
 			cannon_impact(bolt,result)
 			continue
 		if not result.collider is Actor:
+			if bolt.evolved and is_instance_valid(bolt.shooter):
+				evolutions.impact(self,bolt,null,result)
 			continue
 		var z: Actor = result.collider
 		if not is_instance_valid(bolt.shooter) or z.hp<=0:
@@ -863,6 +887,8 @@ func advance_bolts(dt: float):
 			if p.scored.size()>48:
 				p.scored.pop_front()
 		resolve_kill(p,z,bolt.direction)
+		if bolt.evolved:
+			evolutions.impact(self,bolt,z,result)
 
 func round_cleared() -> bool:
 	return remaining==0 and infected.is_empty() and incoming()==0
@@ -1116,6 +1142,10 @@ func incoming() -> int:
 const EARLY_WINDUP := [0.55,0.46,0.38]
 
 func chase(z: Actor,live: Array,dt: float):
+	if z.stunned>0:
+		z.stunned = maxf(0,z.stunned-dt)
+		z.velocity = Vector3.ZERO
+		return
 	# Re-evaluate between attacks, including allies downed earlier this tick.
 	var prey: Actor
 	var nearest := INF
