@@ -1,0 +1,184 @@
+name: Relay Nine Windows playtest
+on:
+  push:
+    branches: [release/relay-windows-b988019]
+permissions:
+  contents: write
+jobs:
+  release:
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Prepare Godot 4.8 and approved source
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -fsSL --retry 3 "$base/Godot_v4.8-stable_linux.x86_64.zip" -o editor.zip
+          curl -fsSL --retry 3 "$base/Godot_v4.8-stable_export_templates.tpz" -o templates.zip
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  editor.zip" | sha512sum -c -
+          echo "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307  templates.zip" | sha512sum -c -
+          unzip -q editor.zip
+          mv Godot_v4.8-stable_linux.x86_64 godot
+          chmod +x godot
+          echo "$PWD" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          unzip -qj templates.zip 'templates/windows*' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+          curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.8-stable/LICENSE.txt -o godot-license
+          curl -fsSL --retry 3 https://codeload.github.com/Joncasoni/Zombie-shooter/zip/b98801974ce8d75d565fcb521c90c2994c83e748 -o source.zip
+          unzip -q source.zip
+          mv Zombie-shooter-* game
+          ./godot --headless --path game --import
+      - name: Gun Game LAN match
+        run: |
+          set -euo pipefail
+          cd game
+          trap 'cat ../host.log ../guest.log' EXIT
+          timeout 60 godot --headless --script tests/lan_gun_game.gd -- --host --gun-game >../host.log 2>&1 &
+          host=$!
+          sleep 2
+          timeout 60 godot --headless --script tests/lan_gun_game.gd -- --join 127.0.0.1 >../guest.log 2>&1
+          wait "$host"
+          for log in ../host.log ../guest.log; do
+            grep -q 'Gun Game winner synced' "$log"
+            if grep -Eq 'SCRIPT ERROR|Assertion failed' "$log"; then exit 1; fi
+          done
+      - name: Package Windows x64
+        id: pack
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cat >game/export_presets.cfg <<'PRESET'
+          [preset.0]
+          name="Windows Desktop"
+          platform="Windows Desktop"
+          runnable=true
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter="tests/*,tools/*,audio/future/*"
+          export_path="../dist/AlienSurvival.exe"
+          
+          [preset.0.options]
+          binary_format/architecture="x86_64"
+          binary_format/embed_pck=false
+          application/modify_resources=false
+          debug/export_console_wrapper=0
+          PRESET
+          godot --headless --path game --export-release "Windows Desktop" "$PWD/dist/AlienSurvival.exe"
+          test -s dist/AlienSurvival.exe && test -s dist/AlienSurvival.pck
+          cat >dist/README.txt <<'HELP'
+          ALIEN SURVIVAL  /  DEAD SIGNAL • RELAY NINE
+          Windows x64 playtest · Pass 30 · b988019
+          
+          Extract the entire ZIP to a folder. Open AlienSurvival.exe there.
+          Keep the PCK and any DLLs with the executable. Godot is not required.
+          
+          For survival choose Deploy solo or Host squad. For Gun Game choose Bots
+          or Host LAN (2-4 people). For LAN play, everyone needs the same
+          game version and a separate computer on the same private network.
+          Guests choose Join squad or Gun Game, enter the host's local IPv4 address and connect.
+          The host presses F or D-pad up to start once everyone has joined.
+          LAN friends is optional. Gameplay uses UDP 24680 and discovery uses UDP 24681.
+          
+          Made with Godot 4.8. Engine and third-party notices at https://godotengine.org/license/
+          Includes CC0 materials from Poly Haven (Metal Plate) and ambientCG (Metal 001).
+          HELP
+          cp godot-license dist/Godot-LICENSE.txt
+          (cd dist && zip -q -r ../AlienSurvival-Windows-x64.zip .)
+          unzip -t AlienSurvival-Windows-x64.zip
+          sha256sum AlienSurvival-Windows-x64.zip
+          echo "digest=$(sha256sum AlienSurvival-Windows-x64.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Generate Pass 28 to 30 update
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/Joncasoni/Zombie-shooter/releases/download/relay-75f1c3e/AlienSurvival-Windows-x64.zip -o old.zip
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/release/Update.cs" -o Update.cs
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/release/delta.py" -o delta.py
+          python3 delta.py
+          cp dist/README.txt help.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater
+          path: |
+            delta.bin
+            Build.cs
+            help.txt
+          retention-days: 2
+      - name: Publish playtest ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create relay-b988019 AlienSurvival-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --target b98801974ce8d75d565fcb521c90c2994c83e748 --prerelease --title "Alien Survival • Relay Nine Windows playtest" --notes "Extract the full ZIP and launch AlienSurvival.exe. Solo or LAN for up to four players. Pass 30, build b988019. For the original Pass 28 installation only, close the game and extract the smaller update ZIP beside AlienSurvival.exe. Run Update-to-Pass-30.exe once."
+  windows:
+    needs: release
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: updater
+      - name: Build and validate offline update on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          curl.exe -fsSL --retry 3 https://github.com/Joncasoni/Zombie-shooter/releases/download/relay-75f1c3e/AlienSurvival-Windows-x64.zip -o old.zip
+          Expand-Archive old.zip game
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /target:exe /platform:x64 /resource:delta.bin,delta /resource:help.txt,help /out:Update-to-Pass-30.exe Build.cs
+          if ($LASTEXITCODE) {throw 'Compile error'}
+          Compress-Archive Update-to-Pass-30.exe AlienSurvival-Update-28-to-30.zip
+          Expand-Archive AlienSurvival-Update-28-to-30.zip game
+          $old = (Get-FileHash game/AlienSurvival.pck).Hash
+          'invalid' | Set-Content game/AlienSurvival.pck
+          $bad = (Get-FileHash game/AlienSurvival.pck).Hash
+          & ./game/Update-to-Pass-30.exe | Out-Host
+          if ($LASTEXITCODE -ne 1 -or (Get-FileHash game/AlienSurvival.pck).Hash -ne $bad) {throw 'Modified installation check failed'}
+          Expand-Archive old.zip game -Force
+          1..2 | ForEach-Object {
+            & ./game/Update-to-Pass-30.exe | Out-Host
+            if ($LASTEXITCODE) {throw 'Update failed'}
+          }
+          if ((Get-FileHash game/AlienSurvival.pck.pass28.bak).Hash -ne $old) {throw 'Backup mismatch'}
+      - name: Check Windows ZIP against Godot 4.8 host on loopback
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          curl.exe -fsSL --retry 3 https://github.com/Joncasoni/Zombie-shooter/releases/download/relay-b988019/AlienSurvival-Windows-x64.zip -o build.zip
+          if ((Get-FileHash build.zip -Algorithm SHA256).Hash -ne '${{ needs.release.outputs.digest }}') {throw 'Download mismatch'}
+          Expand-Archive build.zip fresh
+          foreach ($file in Get-ChildItem fresh -File) {
+            if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash "game/$($file.Name)").Hash) {throw "Mismatch in $file"}
+          }
+          Get-ChildItem *.zip | Format-Table Name,Length
+          curl.exe -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip -o editor.zip
+          if ((Get-FileHash editor.zip -Algorithm SHA512).Hash -ne '77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a') {throw 'Editor mismatch'}
+          Expand-Archive editor.zip editor
+          curl.exe -fsSL --retry 3 https://codeload.github.com/Joncasoni/Zombie-shooter/zip/b98801974ce8d75d565fcb521c90c2994c83e748 -o source.zip
+          Expand-Archive source.zip source
+          $project = (Get-ChildItem source -Directory)[0].FullName
+          $editor = (Get-ChildItem editor -Filter '*win64.exe')[0].FullName
+          $import = Start-Process $editor -WorkingDirectory $project -ArgumentList '--headless --import --log-file import.log' -Wait -PassThru
+          if ($import.ExitCode -ne 0) {throw 'Import failed'}
+          $server = Start-Process $editor -WorkingDirectory $project -ArgumentList '--headless --log-file host.log --script tests/lan_encounters.gd -- --host' -PassThru
+          Start-Sleep 2
+          $client = Start-Process "$PWD/game/AlienSurvival.exe" -WorkingDirectory "$PWD/game" -ArgumentList '--headless --log-file guest.log -- --join 127.0.0.1' -PassThru
+          try {
+            if (!$server.WaitForExit(50000)) { throw 'Server timeout' }
+            Get-Content "$project/host.log"
+            Get-Content game/guest.log
+            if ($server.ExitCode -ne 0 -or !(Select-String 'LAN encounters passed on host' "$project/host.log") -or $client.HasExited -or (Select-String 'SCRIPT ERROR|ERROR:' game/guest.log)) { throw 'Failed Windows LAN check' }
+          } finally {
+            if (!$client.HasExited) {Stop-Process -Id $client.Id}
+            if (!$server.HasExited) {Stop-Process -Id $server.Id}
+          }
+      - name: Publish tested update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release upload relay-b988019 AlienSurvival-Update-28-to-30.zip --repo "$env:GITHUB_REPOSITORY"
+          if ($LASTEXITCODE) {throw 'Upload failed'}
+          curl.exe -fsSL --retry 3 https://github.com/Joncasoni/Zombie-shooter/releases/download/relay-b988019/AlienSurvival-Update-28-to-30.zip -o check.zip
+          if ((Get-FileHash check.zip).Hash -ne (Get-FileHash AlienSurvival-Update-28-to-30.zip).Hash) {throw 'Patch mismatch'}
